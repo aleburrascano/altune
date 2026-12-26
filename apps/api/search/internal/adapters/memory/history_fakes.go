@@ -58,12 +58,3 @@ func NewClearHistory(t TB, eraser ports.HistoryEraser) *shellhistory.Clearer {
 	}
 	return svc
 }
-
-func NewListHistory(t TB, reader ports.HistoryReader) *shellhistory.Lister {
-	t.Helper()
-	svc, err := shellhistory.NewLister(reader)
-	if err != nil {
-		t.Fatalf("history.NewLister: %v", err)
-	}
-	return svc
-}

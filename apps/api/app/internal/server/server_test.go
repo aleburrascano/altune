@@ -339,8 +339,8 @@ func TestRouter_CORSExposesTheCorrelationIDAndRetryAfterToTheAllowedOrigin(t *te
 func TestRouter_CORSPreflightRefusesTheRetiredAnalyticsHeader(t *testing.T) {
 	const allowed = "http://127.0.0.1:8081"
 	r := newRouter(server.RouterSettings{CORSOrigins: []string{allowed}})
-	r.Post("/v1/discovery/events", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodOptions, "/v1/discovery/events", nil)
+	r.Post("/v1/search/events", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodOptions, "/v1/search/events", nil)
 	req.Header.Set("Origin", allowed)
 	req.Header.Set("Access-Control-Request-Method", "POST")
 	req.Header.Set("Access-Control-Request-Headers", "authorization,x-altune-analytics")
@@ -372,7 +372,7 @@ func TestV1ResponseHeaders_HandlerCacheControlOverridesDefault(t *testing.T) {
 		w.Header().Set("Cache-Control", "private, no-store")
 	}))
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/discovery/search", nil))
+	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/search", nil))
 	if got := rec.Header().Get("Cache-Control"); got != "private, no-store" {
 		t.Errorf("Cache-Control = %q, want handler value private, no-store", got)
 	}

@@ -2,7 +2,6 @@ import type { AlbumReleaseType } from '@features/search/core/albumPage';
 import { releaseTypeText } from '@features/search/core/albumPage';
 import type { FeaturedArtist, Hit, HitKind } from '@features/search/core/hit';
 import type { RelatedGroup } from '@features/search/core/resultPage';
-import type { SuggestionKind } from '@features/search/core/searchQuery';
 import { strings } from '@generated/strings';
 
 export function relatedTitle({ relationship, relatedTo }: RelatedGroup): string {
@@ -70,20 +69,6 @@ export function noneFoundText(kind: Exclude<HitKind, 'other' | 'playlist'>): str
       return strings.search.results.albums.empty;
     case 'artist':
       return strings.search.results.artists.empty;
-  }
-}
-
-export function suggestionLabel(kind: SuggestionKind): string {
-  switch (kind) {
-    case 'artist':
-      return strings.search.kind.artist.title;
-    case 'track':
-      return strings.search.kind.track.title;
-    case 'album':
-      return strings.search.kind.album.title;
-    case 'query':
-    case 'other':
-      return strings.search.suggestion.query.title;
   }
 }
 

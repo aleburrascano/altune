@@ -85,29 +85,6 @@ func (a *jobStarter) startAcquisitionPrune(ctx context.Context, module *download
 		module.PruneAcquisitionRows, "interval", acquisitionPruneInterval.String())
 }
 
-func (a *jobStarter) startVocabularyRefresh(ctx context.Context, vocabStore search.SpellingHintsStore, charts []search.ChartProvider) {
-	if vocabStore == nil || len(charts) == 0 {
-		return
-	}
-	const (
-		vocabRefreshInterval = 6 * time.Hour
-		vocabChartDepth      = 50
-	)
-	refresh := search.NewVocabularyRefreshService(
-		charts, vocabStore, vocabChartDepth,
-	)
-	a.startSimpleJob(ctx, jobs.SpellingHintsRefresh, vocabRefreshInterval, refresh.RunOnce)
-}
-
-const unreleasedRefreshInterval = 30 * time.Minute
-
-func (a *jobStarter) startUnreleasedRefresh(ctx context.Context, disc *search.Module) {
-	if !disc.HasUnreleasedRefresh() {
-		return
-	}
-	a.startSimpleJob(ctx, jobs.UnreleasedRefresh, unreleasedRefreshInterval, disc.RefreshDueUnreleased, "interval", unreleasedRefreshInterval.String())
-}
-
 const sourceCanaryInterval = time.Hour
 
 func (a *jobStarter) startSourceCanary(ctx context.Context, module *download.Module) {
@@ -134,14 +111,6 @@ func (a *jobStarter) startAcquisitionUpgrade(ctx context.Context, module *downlo
 	}
 	a.jobs.StartTicker(ctx, jobs.AcquisitionUpgrade, interval, plan,
 		"interval", interval.String())
-}
-
-func (a *jobStarter) startTrainingCapture(ctx context.Context, disc *search.Module) {
-	interval := a.cfg.DiscoveryCaptureInterval
-	if !disc.HasTrainingCapture() || interval <= 0 {
-		return
-	}
-	a.startSimpleJob(ctx, jobs.TrainingCapture, interval, disc.CaptureTraining, "interval", interval.String())
 }
 
 func (a *jobStarter) startSearchStoreFill(ctx context.Context, disc *search.Module) {
@@ -171,11 +140,8 @@ func (a *jobStarter) startSearchUnreleasedBuild(ctx context.Context, disc *searc
 }
 
 func (a *jobStarter) startDiscoveryBackgroundJobs(ctx context.Context, disc *search.Module) {
-	a.startTrainingCapture(ctx, disc)
 	a.startSearchStoreFill(ctx, disc)
 	a.startSearchCatalogFeed(ctx, disc)
 	a.startSearchUnreleasedBuild(ctx, disc)
-	a.startUnreleasedRefresh(ctx, disc)
 	a.startDiscographyPrune(ctx, disc)
-	a.startVocabularyRefresh(ctx, disc.SpellingHints, disc.Charts)
 }

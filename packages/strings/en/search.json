@@ -50,16 +50,6 @@
     "platforms": ["ios"],
     "why": "The iOS clear button is an icon with no visible text, so VoiceOver reads this name; the web button shows Clear"
   },
-  "search.suggestions.label": {
-    "text": "Suggestions",
-    "platforms": ["web"],
-    "why": "The iOS suggestion rows are not grouped under a label"
-  },
-  "search.suggestion.query.title": {
-    "text": "Search",
-    "platforms": ["web"],
-    "why": "The iOS search box shows recent searches and no suggestions"
-  },
   "search.kind.track.title": "Song",
   "search.kind.album.title": "Album",
   "search.kind.artist.title": "Artist",
@@ -367,16 +357,6 @@
   },
   "search.wrongAlbum.action": "Wrong album?",
   "search.wrongAlbum.thanks.status": "Thanks, noted",
-  "search.track.related.title": {
-    "text": "Related songs",
-    "platforms": ["web"],
-    "why": "The iOS song page shows the found song's own facts and no Related list (#4481)"
-  },
-  "search.track.related.empty": {
-    "text": "No related songs found.",
-    "platforms": ["web"],
-    "why": "The iOS song page shows the found song's own facts and no Related list (#4481)"
-  },
   "search.album.playAll.action": {
     "text": "Play {count}",
     "args": {
@@ -860,11 +840,6 @@
     "text": "About",
     "platforms": ["web"],
     "why": "The iOS artist page does not show the biography yet"
-  },
-  "search.enrichment.degraded.status": {
-    "text": "Some details could not be loaded right now.",
-    "platforms": ["web"],
-    "why": "The iOS detail pages do not say when details are missing yet"
   },
   "search.source.open.action": {
     "text": "Open in {provider}",

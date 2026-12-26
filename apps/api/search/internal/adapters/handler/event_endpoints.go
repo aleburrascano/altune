@@ -11,6 +11,7 @@ import (
 	"altune/api/shared/ids"
 	"altune/api/shared/requestuser"
 	"altune/api/shared/telemetry"
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -18,6 +19,14 @@ import (
 
 	"github.com/go-chi/chi/v5"
 )
+
+type ClientEventSink interface {
+	Emit(ctx context.Context, event telemetry.ClientEvent)
+}
+
+type NoClientEvents struct{}
+
+func (NoClientEvents) Emit(context.Context, telemetry.ClientEvent) {}
 
 type EventHandler struct {
 	recorder     *shellevent.Recorder

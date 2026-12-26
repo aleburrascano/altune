@@ -4,7 +4,6 @@ import (
 	"altune/api/platform/monitoring/internal/adapters/handler"
 	"altune/api/platform/monitoring/internal/core"
 	"altune/api/platform/monitoring/internal/ports"
-	"altune/api/shared/clock"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -24,36 +23,6 @@ func (f fakeAcquisitionReader) Status(_ context.Context) ports.DownloadStatusRep
 	return f.status
 }
 
-type fakeDiscographyReader struct {
-	gotSince    time.Time
-	gotGroupBy  ports.DiscographyGroupBy
-	gotLimit    int
-	gotDeadline time.Time
-	cases       []ports.DiscographyCase
-	suspect     ports.DiscographySuspectRate
-}
-
-func (f *fakeDiscographyReader) DiscographyQuality(ctx context.Context, since time.Time, groupBy ports.DiscographyGroupBy, limit int) ([]ports.DiscographyCase, error) {
-	f.gotSince = since
-	f.gotGroupBy = groupBy
-	f.gotLimit = limit
-	if deadline, ok := ctx.Deadline(); ok {
-		f.gotDeadline = deadline
-	}
-	return f.cases, nil
-}
-
-func (f *fakeDiscographyReader) SuspectRate(_ context.Context, _ time.Time) (ports.DiscographySuspectRate, error) {
-	return f.suspect, nil
-}
-
-const (
-	qualityLatestN           = 200
-	qualityQueryBudget       = 5 * time.Second
-	defaultQualityWindowDays = 30
-	maxQualityWindowDays     = 365
-)
-
 type acquisitionJob struct {
 	TrackID   string `json:"track_id"`
 	SourceURL string `json:"source_url"`
@@ -65,18 +34,6 @@ type acquisitionStatus struct {
 	QueueCapacity int              `json:"queue_capacity"`
 	ActiveJobs    []acquisitionJob `json:"jobs"`
 	Recent        []acquisitionJob `json:"recent"`
-}
-
-type discographyCase struct {
-	ArtistRef      string         `json:"artist_ref"`
-	ProviderCounts map[string]int `json:"provider_counts"`
-}
-
-type discographyQuality struct {
-	WindowDays  int               `json:"window_days"`
-	GroupBy     string            `json:"group_by"`
-	Cases       []discographyCase `json:"cases"`
-	SuspectRate float64           `json:"suspect_rate"`
 }
 
 type evalStatus struct {
@@ -306,199 +263,11 @@ func TestReadsAcquisition_NilReaderAnswers200WithEmptyStatus(t *testing.T) {
 	}
 }
 
-func TestReadsQuality_AnUnknownGroupingIsABadRequestAndNeverReachesTheReader(t *testing.T) {
-	reader := &fakeDiscographyReader{}
-
-	rec := serveRead(t, handler.Deps{Discography: reader}, "/quality/discography?by=genre")
-
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want 400 (body %s)", rec.Code, rec.Body.String())
-	}
-	if !strings.Contains(rec.Body.String(), "observe.invalid_group_by") {
-		t.Errorf("body = %s, want the observe.invalid_group_by code", rec.Body.String())
-	}
-	if reader.gotLimit != 0 {
-		t.Errorf("the reader was asked for %d cases, want no call for a grouping nobody defined", reader.gotLimit)
-	}
-}
-
-func TestReadsQuality_NoGroupingMeansByArtist(t *testing.T) {
-	reader := &fakeDiscographyReader{}
-
-	rec := serveRead(t, handler.Deps{Discography: reader}, "/quality/discography")
-
-	if rec.Code != http.StatusOK || reader.gotGroupBy != ports.GroupByArtist {
-		t.Fatalf("status = %d, grouping = %q, want 200 and %q", rec.Code, reader.gotGroupBy, ports.GroupByArtist)
-	}
-}
-
-func TestReadsQuality_ServesTheWindowedCases(t *testing.T) {
-	seen := time.Date(2026, 9, 15, 12, 0, 0, 0, time.UTC)
-	reader := &fakeDiscographyReader{
-		cases: []ports.DiscographyCase{{
-			ArtistRef:      "spotify:artist",
-			Releases:       4,
-			SingleProvider: 1,
-			ProviderCounts: map[string]int{"spotify": 4},
-			LastSeen:       seen,
-		}},
-		suspect: ports.DiscographySuspectRate{Rate: 0.5, LastSample: seen},
-	}
-
-	rec := serveRead(t, handler.Deps{Discography: reader}, "/quality/discography?window_days=7&by=provider")
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200 (body %s)", rec.Code, rec.Body.String())
-	}
-	var got discographyQuality
-	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if got.WindowDays != 7 || got.GroupBy != string(ports.GroupByProvider) {
-		t.Errorf("window_days/group_by = %d/%q, want 7/provider", got.WindowDays, got.GroupBy)
-	}
-	if len(got.Cases) != 1 || got.Cases[0].ArtistRef != "spotify:artist" {
-		t.Errorf("cases = %+v, want the one case", got.Cases)
-	}
-	if got.SuspectRate != 0.5 {
-		t.Errorf("suspect_rate = %v, want 0.5", got.SuspectRate)
-	}
-	if reader.gotLimit != qualityLatestN {
-		t.Errorf("limit = %d, want %d", reader.gotLimit, qualityLatestN)
-	}
-	if got.Cases[0].ProviderCounts["spotify"] != 4 {
-		t.Errorf("provider_counts = %v, want spotify: 4", got.Cases[0].ProviderCounts)
-	}
-	if d := clock.Now().Sub(reader.gotSince); d < 6*24*time.Hour || d > 8*24*time.Hour {
-		t.Errorf("store window since = %v (%v ago), want ~7 days", reader.gotSince, d)
-	}
-}
-
-func TestReadsQuality_QueryDeadlineIsFiveSeconds(t *testing.T) {
-	reader := &fakeDiscographyReader{}
-	before := clock.Now()
-	rec := serveRead(t, handler.Deps{Discography: reader}, "/quality/discography")
-	after := clock.Now()
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200 (body %s)", rec.Code, rec.Body.String())
-	}
-	if reader.gotDeadline.IsZero() {
-		t.Fatal("query ran with no deadline, want a bounded context")
-	}
-	minDeadline := before.Add(qualityQueryBudget)
-	maxDeadline := after.Add(qualityQueryBudget)
-	if reader.gotDeadline.Before(minDeadline) || reader.gotDeadline.After(maxDeadline) {
-		t.Errorf("deadline = %v, want ~%v after the call", reader.gotDeadline, qualityQueryBudget)
-	}
-}
-
-func TestReadsQuality_NilProviderCountsBecomesAnEmptyObject(t *testing.T) {
-	reader := &fakeDiscographyReader{cases: []ports.DiscographyCase{{ArtistRef: "spotify:artist"}}}
-	rec := serveRead(t, handler.Deps{Discography: reader}, "/quality/discography")
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200 (body %s)", rec.Code, rec.Body.String())
-	}
-	body := decodeObject(t, rec.Body.Bytes())
-	var cases []json.RawMessage
-	if err := json.Unmarshal(body["cases"], &cases); err != nil {
-		t.Fatalf("decode cases: %v", err)
-	}
-	if len(cases) != 1 {
-		t.Fatalf("cases = %d, want 1", len(cases))
-	}
-	case0 := decodeObject(t, cases[0])
-	if string(case0["provider_counts"]) != "{}" {
-		t.Errorf("provider_counts = %s, want an empty object, never null", case0["provider_counts"])
-	}
-}
-
-func TestReadsQuality_NilReaderAnswersEmptyCases(t *testing.T) {
-	rec := serveRead(t, handler.Deps{}, "/quality/discography")
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200 (body %s)", rec.Code, rec.Body.String())
-	}
-	var got discographyQuality
-	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if len(got.Cases) != 0 || got.WindowDays != defaultQualityWindowDays {
-		t.Errorf("body = %+v, want empty cases and the default window", got)
-	}
-}
-
-func TestReadsQuality_ABadWindowDaysIsA400ProblemNotADefault(t *testing.T) {
-	for _, raw := range []string{"-5", "0", "not-a-number", "1.5", "%20"} {
-		t.Run(raw, func(t *testing.T) {
-			reader := &fakeDiscographyReader{}
-			rec := serveRead(t, handler.Deps{Discography: reader}, "/quality/discography?window_days="+raw)
-
-			if rec.Code != http.StatusBadRequest {
-				t.Fatalf("status = %d, want 400 (body %s)", rec.Code, rec.Body.String())
-			}
-			if !strings.Contains(rec.Body.String(), `"code":"observe.invalid_window_days"`) {
-				t.Errorf("body = %s, want code observe.invalid_window_days", rec.Body.String())
-			}
-			if !reader.gotSince.IsZero() {
-				t.Errorf("reader was queried since %v, want no query for a rejected request", reader.gotSince)
-			}
-		})
-	}
-}
-
-func TestReadsQuality_WindowDaysPastTheMaximumIsRejected(t *testing.T) {
-	for _, raw := range []string{"999999999", "366"} {
-		t.Run(raw, func(t *testing.T) {
-			reader := &fakeDiscographyReader{}
-			rec := serveRead(t, handler.Deps{Discography: reader}, "/quality/discography?window_days="+raw)
-
-			if rec.Code != http.StatusBadRequest {
-				t.Fatalf("status = %d, want 400 (body %s)", rec.Code, rec.Body.String())
-			}
-			if !strings.Contains(rec.Body.String(), `"code":"observe.invalid_window_days"`) {
-				t.Errorf("body = %s, want code observe.invalid_window_days", rec.Body.String())
-			}
-			if !reader.gotSince.IsZero() {
-				t.Errorf("reader was queried since %v, want no query for a rejected request", reader.gotSince)
-			}
-		})
-	}
-}
-
-func TestReadsQuality_WindowDaysWithinTheBoundsIsUsed(t *testing.T) {
-	cases := []struct {
-		raw  string
-		want int
-	}{
-		{raw: "1", want: 1},
-		{raw: "365", want: 365},
-	}
-	for _, tc := range cases {
-		t.Run(tc.raw, func(t *testing.T) {
-			reader := &fakeDiscographyReader{}
-			rec := serveRead(t, handler.Deps{Discography: reader}, "/quality/discography?window_days="+tc.raw)
-
-			if rec.Code != http.StatusOK {
-				t.Fatalf("status = %d, want 200 (body %s)", rec.Code, rec.Body.String())
-			}
-			var got discographyQuality
-			if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
-				t.Fatalf("decode: %v", err)
-			}
-			if got.WindowDays != tc.want {
-				t.Errorf("window_days = %d, want %d", got.WindowDays, tc.want)
-			}
-		})
-	}
-}
-
 func TestReadsRoutes_NoPostRoute(t *testing.T) {
 	r := chi.NewRouter()
 	observe(handler.Deps{}).Register(r)
 
-	for _, path := range []string{"/metrics/live", "/eval", "/acquisition", "/quality/discography"} {
+	for _, path := range []string{"/metrics/live", "/eval", "/acquisition"} {
 		rec := httptest.NewRecorder()
 		r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, nil))
 		if rec.Code != http.StatusMethodNotAllowed {

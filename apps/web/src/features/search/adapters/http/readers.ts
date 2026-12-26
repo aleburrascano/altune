@@ -1,12 +1,5 @@
-import type {
-  FeaturedArtist,
-  FeaturedRole,
-  HitKind,
-  HitSource,
-  SourceLink,
-} from '@features/search/core/hit';
+import type { HitKind, HitSource, SourceLink } from '@features/search/core/hit';
 import { UNKNOWN_PROVIDER } from '@features/search/core/providers';
-import type { Fields } from '@shared/apiClient';
 import { fieldsOf, listOrNone, numberOf, oneOf, textOf, textOrNull } from '@shared/apiClient';
 import type { AcquisitionStatus } from '@shared/ui';
 import { webUrlOrNull } from '@shared/ui';
@@ -18,8 +11,6 @@ const ACQUISITION_STATUSES: readonly AcquisitionStatus[] = [
   'failed',
   'unknown',
 ];
-const FEATURED_ROLES: readonly FeaturedRole[] = ['featured', 'unknown'];
-const NO_FIELDS: Fields = Object.freeze({});
 
 export function hitKindOf(value: unknown): HitKind {
   return oneOf(value, HIT_KINDS, 'other');
@@ -30,14 +21,6 @@ export function parseSource(value: unknown, at: string): HitSource {
   return {
     provider: textOf(fields.provider, `${at}.provider`),
     externalId: textOf(fields.external_id, `${at}.external_id`),
-  };
-}
-
-export function parseFeaturedArtist(value: unknown, at: string): FeaturedArtist {
-  const fields = fieldsOf(value, at);
-  return {
-    name: textOf(fields.name, `${at}.name`),
-    role: oneOf(fields.role, FEATURED_ROLES, 'unknown'),
   };
 }
 
@@ -70,11 +53,6 @@ export function parseOwned(value: unknown, at: string): OwnedTrack | null {
   };
 }
 
-export function ownedStatusOf(extras: Fields, at: string): AcquisitionStatus | null {
-  if (textOrNull(extras.owned_track_id, `${at}.owned_track_id`) === null) return null;
-  return acquisitionStatusOf(extras.owned_acquisition_status);
-}
-
 export interface Rating {
   readonly value: number;
   readonly votes: number;
@@ -87,8 +65,4 @@ export function parseRating(value: unknown, at: string): Rating | null {
     value: numberOf(fields.value, `${at}.value`),
     votes: numberOf(fields.votes, `${at}.votes`),
   };
-}
-
-export function optionalFields(value: unknown, at: string): Fields {
-  return value === undefined || value === null ? NO_FIELDS : fieldsOf(value, at);
 }

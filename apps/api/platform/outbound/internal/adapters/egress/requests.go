@@ -30,14 +30,6 @@ func (e StatusError) RateLimited() bool { return e.Status == http.StatusTooManyR
 
 func (e StatusError) ServerFailure() bool { return e.Status >= http.StatusInternalServerError }
 
-type PersistentAuthError struct{ Cause error }
-
-func (e PersistentAuthError) Error() string { return e.Cause.Error() }
-
-func (e PersistentAuthError) Unwrap() error { return e.Cause }
-
-func (PersistentAuthError) PersistentAuthFailure() bool { return true }
-
 type BadPayloadError struct{ Cause error }
 
 func (e BadPayloadError) Error() string { return e.Cause.Error() }

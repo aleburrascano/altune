@@ -203,7 +203,9 @@ Built and on `main` (search + artwork + charts + content), thin projection only 
 **unconditionally wired** (no `cfg.HasDeezer()` gate, unlike MB/Discogs; the public API needs
 no key):
 
-- `apps/api/search/internal/adapters/deezer/adapter.go` — `DeezerAdapter`: `Search` /
+- Superseded by #4481: search no longer asks Deezer. Deezer serves only lyrics, from
+  `apps/api/playback/internal/adapters/deezer/lyrics.go`. What follows is the old search adapter.
+- `DeezerAdapter` (removed): `Search` /
   `SearchStructured` / `searchKind` (track/album/artist), `Resolve` (`ArtworkResolver`, 1000px `_xl`,
   placeholder-skipping), `GetAlbumTracks` / `GetArtistTopTracks` / `GetArtistAlbums`
   (`Album/ArtistContentProvider`), `FetchCharts` (`ChartProvider`). Maps

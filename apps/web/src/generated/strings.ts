@@ -1921,11 +1921,6 @@ export const strings = {
         title: "We couldn't find that",
       },
     },
-    enrichment: {
-      degraded: {
-        status: 'Some details could not be loaded right now.',
-      },
-    },
     fact: {
       album: {
         title: 'Album',
@@ -2353,14 +2348,6 @@ export const strings = {
         },
       },
     },
-    suggestion: {
-      query: {
-        title: 'Search',
-      },
-    },
-    suggestions: {
-      label: 'Suggestions',
-    },
     topMatch: {
       failed: (a: SearchTopMatchFailedArgs) =>
         `Couldn't search for ${a.name}. ${a.reason} Try again.`,
@@ -2371,10 +2358,6 @@ export const strings = {
     track: {
       featuring: {
         label: (a: SearchTrackFeaturingLabelArgs) => `Songs featuring ${a.name}`,
-      },
-      related: {
-        empty: 'No related songs found.',
-        title: 'Related songs',
       },
     },
     unreleased: {

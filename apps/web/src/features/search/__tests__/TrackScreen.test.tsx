@@ -4,21 +4,12 @@ import {
   renderDetail,
 } from '@features/search/__tests__/detailHarness';
 import type { FavoriteEntry } from '@features/search/core/favorites';
-import type { HitList } from '@features/search/core/listView';
 import type { SavedTrack } from '@features/search/core/owned';
 import type { WrongAlbumReport } from '@features/search/ports/searchPorts';
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
-import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
-import {
-  creditsOf,
-  hitListOf,
-  hitOf,
-  pageOf,
-  recordingPlayback,
-  releaseFactsOf,
-} from '@testing/searchFakes';
+import { hitOf, pageOf, recordingPlayback } from '@testing/searchFakes';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -31,32 +22,17 @@ const FAILED = hitOf({ ownedTrackId: TRACK_ID, ownedStatus: 'failed' });
 const TWO_ATTEMPTS = 2;
 const SAVE_BUTTON = 'Save First Light to your library';
 
-function relatedOf(list: HitList) {
-  return { relatedTracks: () => Promise.resolve(list) };
-}
-
 describe('the events the song page sends', () => {
-  it('sends detail_shown, then detail_settled with the related tracks it shows, and detail_left on leaving', async () => {
+  it('sends detail_shown and no detail_settled, since a song page has no list it settles', async () => {
     const recorded = recordingTelemetry();
-    const user = renderDetail(
-      PATH,
-      portsResolving(UNOWNED, {
-        detail: relatedOf(hitListOf([hitOf({ title: 'Second Light' })])),
-      }),
-      recorded.telemetry,
-    );
+    renderDetail(PATH, portsResolving(UNOWNED), recorded.telemetry);
 
-    await screen.findByText('Second Light', OUTSIDE_ARTWORK);
+    await screen.findByRole('heading', { name: 'First Light' });
 
     await waitFor(() => {
-      expect(recorded.events.map((event) => event.type)).toEqual(
-        expect.arrayContaining(['detail_shown', 'detail_settled']),
-      );
+      expect(recorded.events.map((event) => event.type)).toContain('detail_shown');
     });
-    expect(recorded.events.find((event) => event.type === 'detail_settled')).toMatchObject({
-      payload: { content_status: 'ok', content_kind: 'related_tracks', shown_count: 1 },
-    });
-    expect(user).toBeDefined();
+    expect(recorded.events.map((event) => event.type)).not.toContain('detail_settled');
   });
 });
 
@@ -337,49 +313,12 @@ describe('the song page', () => {
     expect(await screen.findByRole('button', { name: 'Thanks, noted' })).toBeDisabled();
   });
 
-  it('lists related tracks as links to their own pages', async () => {
-    const related = hitOf({
-      title: 'Second Light',
-      sources: [{ provider: 'deezer', externalId: '7' }],
-    });
-    renderDetail(PATH, portsResolving(UNOWNED, { detail: relatedOf(hitListOf([related])) }));
+  it('lists no related tracks', async () => {
+    renderDetail(PATH, portsResolving(UNOWNED));
+    await screen.findByRole('heading', { name: 'First Light' });
 
-    expect(await screen.findByRole('link', { name: 'Second Light' })).toHaveAttribute(
-      'href',
-      expect.stringContaining('/track/deezer/7'),
-    );
-  });
-
-  it('says related tracks are still loading when the source has not answered yet', async () => {
-    renderDetail(
-      PATH,
-      portsResolving(UNOWNED, { detail: relatedOf(hitListOf([], { outcome: 'pending' })) }),
-    );
-
-    expect(await screen.findByText('Still loading, check back in a moment.')).toBeVisible();
-  });
-
-  it('[track-detail.list.retry] offers a retry when the related tracks could not be loaded', async () => {
-    let attempts = 0;
-    const recorded = recordingTelemetry();
-    const ports = portsResolving(UNOWNED, {
-      detail: {
-        relatedTracks: () => {
-          attempts += 1;
-          return Promise.resolve(
-            attempts === 1
-              ? hitListOf([], { outcome: 'failed' })
-              : hitListOf([hitOf({ title: 'Second Light', sources: [] })]),
-          );
-        },
-      },
-    });
-    const user = renderDetail(PATH, ports, recorded.telemetry);
-
-    await user.click(await screen.findByRole('button', { name: 'Try again' }));
-
-    expect(await screen.findByText('Second Light', OUTSIDE_ARTWORK)).toBeVisible();
-    expect(performedActions(recorded)).toEqual([{ action: 'track-detail.list.retry' }]);
+    expect(screen.queryByRole('heading', { name: 'Related songs' })).not.toBeInTheDocument();
+    expect(screen.queryByText('No related songs found.')).not.toBeInTheDocument();
   });
 
   it('[artist-detail.wrong-album.report] reports a wrong album once, with the signature, and thanks the person', async () => {
@@ -484,43 +423,15 @@ describe('the song page', () => {
     expect(screen.queryByRole('button', { name: 'Wrong album?' })).not.toBeInTheDocument();
   });
 
-  it('takes the year from MusicBrainz and the guests from Deezer when the result has none', async () => {
+  it('takes the year and the guests from the result itself', async () => {
     renderDetail(
       PATH,
-      portsResolving(hitOf({ year: 2021 }), {
-        detail: {
-          releaseFacts: () => Promise.resolve(releaseFactsOf({ year: 2019 })),
-          credits: () =>
-            Promise.resolve(
-              creditsOf({ featuredArtists: [{ name: 'Bo Guest', role: 'featured' }] }),
-            ),
-        },
-      }),
-    );
-
-    expect(await screen.findByText('2019')).toBeVisible();
-    expect(await screen.findByRole('link', { name: 'Songs featuring Bo Guest' })).toBeVisible();
-    expect(screen.queryByText('2021')).not.toBeInTheDocument();
-  });
-
-  it('still shows the page when the enrichment calls fail', async () => {
-    renderDetail(
-      PATH,
-      portsResolving(hitOf({ year: 2021 }), {
-        detail: {
-          releaseFacts: () => Promise.reject(new Error('down')),
-          credits: () => Promise.reject(new Error('down')),
-        },
-      }),
+      portsResolving(
+        hitOf({ year: 2021, featuredArtists: [{ name: 'Bo Guest', role: 'featured' }] }),
+      ),
     );
 
     expect(await screen.findByText('2021')).toBeVisible();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
-
-  it('says there are no related tracks when the source answered with none', async () => {
-    renderDetail(PATH, portsResolving(UNOWNED, { detail: relatedOf(hitListOf([])) }));
-
-    expect(await screen.findByText('No related songs found.')).toBeVisible();
+    expect(await screen.findByRole('link', { name: 'Songs featuring Bo Guest' })).toBeVisible();
   });
 });

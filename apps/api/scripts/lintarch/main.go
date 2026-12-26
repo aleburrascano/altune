@@ -16,7 +16,7 @@ import (
 	"strings"
 )
 
-const usage = "usage: go run ./scripts/lintarch [--summary] [--tables] [--owned <module>] [<go-api dir>]\n  --tables prints every table the migrations leave, one per line as the table, a space and its owner (empty when it has none or several), and exits 0\n  checks that only the module that owns a table writes it, that every written table and every table a migration creates has exactly one owner, and that a repo function with two or more write statements runs them in one database.InTx, and exits 1 on any violation; the owner is the module whose adapters/persistence/*_repo.go files write the table, read from the folders with no config file; --summary prints the count per module; --owned <module> prints the tables that module owns, one per line"
+const usage = "usage: go run ./scripts/lintarch [--summary] [--tables] [--owned <module>] [<go-api dir>]\n  --tables prints every table the migrations leave, one per line as the table, a space and its owner (empty when it has none or several), and exits 0\n  checks that only the module that owns a table writes it, that every written table and every table a migration creates has exactly one owner, and that a repo function with two or more write statements runs them in one database.InTx, and that each table scripts/lintarch/retiring.txt keeps for a switch back still exists and has no writer, and exits 1 on any violation; the owner is the module whose adapters/persistence/*_repo.go files write the table, read from the folders with no config file; --summary prints the count per module; --owned <module> prints the tables that module owns, one per line"
 
 const repoDir = "internal/adapters/persistence"
 
@@ -61,8 +61,13 @@ type linter struct {
 	repos    []repoFile
 	writes   []write
 	owners   map[string]map[string]bool
-	retiring map[string]string
+	retiring []retiringLine
 	found    []violation
+}
+
+type retiringLine struct {
+	line  int
+	table string
 }
 
 func main() {
@@ -184,12 +189,37 @@ func newLinter(root string) (*linter, error) {
 	return l, nil
 }
 
+var retiringTicket = regexp.MustCompile(`^#\d+$`)
+
 func (l *linter) loadRetiring() error {
-	l.retiring = map[string]string{}
-	if _, err := os.ReadFile(filepath.Join(l.root, retiringList)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	body, err := os.ReadFile(filepath.Join(l.root, retiringList))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
 		return fmt.Errorf("read %s: %w", retiringList, err)
 	}
+	for i, text := range strings.Split(string(body), "\n") {
+		text = strings.TrimSpace(text)
+		if text == "" || strings.HasPrefix(text, "#") {
+			continue
+		}
+		entry := retiringLine{line: i + 1}
+		if words := strings.Fields(text); len(words) == 2 && retiringTicket.MatchString(words[1]) {
+			entry.table = words[0]
+		}
+		l.retiring = append(l.retiring, entry)
+	}
 	return nil
+}
+
+func (l *linter) isRetiring(table string) bool {
+	for _, entry := range l.retiring {
+		if entry.table == table {
+			return true
+		}
+	}
+	return false
 }
 
 func discoverGroups(root string) (map[string]bool, error) {
@@ -633,7 +663,7 @@ func (l *linter) checkTransactions() {
 
 func (l *linter) checkCreatedTables() {
 	for _, table := range sortedKeys(l.tables) {
-		if len(l.owners[table]) > 0 {
+		if len(l.owners[table]) > 0 || l.isRetiring(table) {
 			continue
 		}
 		at := l.created[table]
@@ -649,7 +679,18 @@ func (l *linter) relative(file string) string {
 	return filepath.ToSlash(rel)
 }
 
-func (l *linter) checkRetiring() {}
+func (l *linter) checkRetiring() {
+	for _, entry := range l.retiring {
+		switch writers := sortedKeys(l.owners[entry.table]); {
+		case entry.table == "":
+			l.add(retiringList, entry.line, "retiring", "scripts", "a line is a table and the ticket that stops its writes, such as `search_models #4481`")
+		case !l.tables[entry.table]:
+			l.add(retiringList, entry.line, "retiring", "scripts", fmt.Sprintf("%s is listed as kept for a rollback, but no migration leaves it; remove the line", entry.table))
+		case len(writers) > 0:
+			l.add(retiringList, entry.line, "retiring", "scripts", fmt.Sprintf("%s is listed as kept for a rollback, but %s writes it; remove the line", entry.table, strings.Join(writers, ", ")))
+		}
+	}
+}
 
 func (l *linter) check() {
 	l.checkRetiring()

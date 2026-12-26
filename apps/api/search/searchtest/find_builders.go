@@ -8,6 +8,7 @@ import (
 	"altune/api/shared/errtest"
 	"altune/api/shared/ids"
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"sync/atomic"
@@ -110,6 +111,22 @@ func tracksOver(t memory.TB, catalog ports.LiveCatalog, mem shellfind.Memory) *s
 		t.Fatalf("find tracks: %v", err)
 	}
 	return tracks
+}
+
+func NewRecordingFind(t memory.TB, bg *background.Tracker, events ports.EventStore) func(ctx context.Context, user ids.UserId, text string) error {
+	t.Helper()
+	finder, err := shellfind.New(FindDeps(t, bg, &memory.LiveCatalog{}, linkedMemory{}, events))
+	if err != nil {
+		t.Fatalf("find: %v", err)
+	}
+	return func(ctx context.Context, user ids.UserId, text string) error {
+		query, err := findcore.NewQuery(text)
+		if err != nil {
+			return fmt.Errorf("find query: %w", err)
+		}
+		_, err = finder.Find(ctx, user, query)
+		return errtest.Surface(err)
+	}
 }
 
 func FindDeps(t memory.TB, bg *background.Tracker, catalog ports.LiveCatalog, mem shellfind.Memory, events ports.EventStore) shellfind.Deps {

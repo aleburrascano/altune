@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"altune/api/search/internal/core"
 	shellevent "altune/api/search/internal/shell/event"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/apispec"
@@ -9,21 +10,32 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 )
 
-type authFailureHandler struct {
+type AuthFailureHandler struct {
 	eventSvc *shellevent.Recorder
+	limit    RequestLimit
 	now      clock.Func
+}
+
+func NewAuthFailureHandler(recorder *shellevent.Recorder, limit RequestLimit, now clock.Func) (*AuthFailureHandler, error) {
+	if recorder == nil {
+		return nil, fmt.Errorf("%w: event recorder", core.ErrHandlerServiceRequired)
+	}
+	if now == nil {
+		return nil, core.ErrHandlerClockRequired
+	}
+	if !limit.complete() {
+		return nil, fmt.Errorf("%w: auth failure rate limit", core.ErrHandlerServiceRequired)
+	}
+	return &AuthFailureHandler{eventSvc: recorder, limit: limit, now: now}, nil
 }
 
 const (
 	maxAuthFailureBodyBytes = 512
 )
-
-var DefaultAuthFailureLimit = RequestLimit{Max: 10, Window: time.Minute}
 
 var authFailureReasons = map[AuthFailureReason]struct{}{
 	AuthFailureReasonInvalidCredentials: {},
@@ -45,7 +57,7 @@ func validAuthFailure(req authFailureRequest) bool {
 	return authFailureAppVersion.MatchString(*req.AppVersion)
 }
 
-func (h *authFailureHandler) handleAuthFailure(w http.ResponseWriter, r *http.Request) {
+func (h *AuthFailureHandler) handleAuthFailure(w http.ResponseWriter, r *http.Request) {
 	var req authFailureRequest
 	if !httpserver.DecodeJSONWithCode(w, r, &req, apierror.CodeAuthFailureInvalidBody) {
 		return
@@ -64,8 +76,8 @@ func (h *authFailureHandler) handleAuthFailure(w http.ResponseWriter, r *http.Re
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h *authFailureHandler) mount(r chi.Router, limit RequestLimit) {
-	apispec.Post(r.With(newClientRateLimiter(limit, h.now), httpserver.MaxBodySize(maxAuthFailureBodyBytes)),
+func (h *AuthFailureHandler) Mount(r chi.Router) {
+	apispec.Post(r.With(newClientRateLimiter(h.limit, h.now), httpserver.MaxBodySize(maxAuthFailureBodyBytes)),
 		"/public/auth-failures", h.handleAuthFailure, apispec.Body[authFailureRequest](), apispec.Status(http.StatusNoContent),
 		apispec.Auth(apispec.AuthPublic), apispec.Rate(rateAuthFailure), apispec.Write(apispec.WriteOnce),
 		apispec.Errors(apierror.CodeInternal, apierror.CodeAuthFailureInvalidBody, apierror.CodeRequestTooLarge, apierror.CodeDiscoveryRateLimited))

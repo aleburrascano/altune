@@ -56,6 +56,15 @@ extension ClientEvent {
         )
     }
 
+    public static func buildScrolledToEndOfPage(
+        searchID: String? = nil
+    ) -> ClientEvent {
+        ClientEvent(
+            type: .scrolledToEndOfPage,
+            searchID: searchID
+        )
+    }
+
     public static func buildActionPerformed(
         action: ActionName
     ) -> ClientEvent {

@@ -4,7 +4,6 @@ import (
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/core"
-	"altune/api/search/searchtest"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"net/http"
@@ -19,10 +18,14 @@ import (
 
 const validAuthFailureBody = `{"reason":"invalid_credentials","app_version":"1.2.3"}`
 
-func buildAuthFailureRouter(t *testing.T, store *recordingEventStore, limit handler.RequestLimit) chi.Router {
-	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Event: memory.NewRecordEvent(t, store)}), clock.Now)
+func buildAuthFailureRouter(t *testing.T, store *memory.FakeEventStore, limit handler.RequestLimit) chi.Router {
+	t.Helper()
+	h, err := handler.NewAuthFailureHandler(memory.NewRecordEvent(t, store), limit, clock.Now)
+	if err != nil {
+		t.Fatalf("NewAuthFailureHandler: %v", err)
+	}
 	r := chi.NewRouter()
-	h.PublicRoutes(r, limit)
+	h.Mount(r)
 	return r
 }
 
@@ -35,16 +38,16 @@ func postAuthFailure(t *testing.T, r chi.Router, body, remoteAddr string) *httpt
 }
 
 func TestAuthFailureEndpoint_RecordsAnonymousEvent(t *testing.T) {
-	store := &recordingEventStore{}
-	r := buildAuthFailureRouter(t, store, handler.DefaultAuthFailureLimit)
+	store := &memory.FakeEventStore{}
+	r := buildAuthFailureRouter(t, store, handler.DefaultDiscoveryRateLimits.AuthFailure)
 
 	rec := postAuthFailure(t, r, validAuthFailureBody, "203.0.113.5:1000")
 
 	discAssertStatus(t, rec, http.StatusNoContent)
-	if len(store.events) != 1 {
-		t.Fatalf("appended %d events, want 1", len(store.events))
+	if len(store.Events) != 1 {
+		t.Fatalf("appended %d events, want 1", len(store.Events))
 	}
-	got := store.events[0]
+	got := store.Events[0]
 	if got.Type != core.InteractionTypeAuthFailed || got.UserId != ids.AnonymousUserId() {
 		t.Errorf("event = %v for %v, want auth_failed for the anonymous user", got.Type, got.UserId)
 	}
@@ -55,7 +58,7 @@ func TestAuthFailureEndpoint_RecordsAnonymousEvent(t *testing.T) {
 }
 
 func TestAuthFailureEndpoint_RateLimitsPerClientIP(t *testing.T) {
-	store := &recordingEventStore{}
+	store := &memory.FakeEventStore{}
 	r := buildAuthFailureRouter(t, store, handler.RequestLimit{Max: 2, Window: time.Minute})
 
 	for range 2 {
@@ -66,22 +69,22 @@ func TestAuthFailureEndpoint_RateLimitsPerClientIP(t *testing.T) {
 	if rec.Header().Get("Retry-After") == "" {
 		t.Error("429 carries no Retry-After header")
 	}
-	if len(store.events) != 2 {
-		t.Errorf("appended %d events, want 2 (the rejected call records nothing)", len(store.events))
+	if len(store.Events) != 2 {
+		t.Errorf("appended %d events, want 2 (the rejected call records nothing)", len(store.Events))
 	}
 
 	discAssertStatus(t, postAuthFailure(t, r, validAuthFailureBody, "203.0.113.6:1000"), http.StatusNoContent)
 }
 
 func TestAuthFailureEndpoint_OversizedBodyIsTooLarge(t *testing.T) {
-	store := &recordingEventStore{}
-	r := buildAuthFailureRouter(t, store, handler.DefaultAuthFailureLimit)
+	store := &memory.FakeEventStore{}
+	r := buildAuthFailureRouter(t, store, handler.DefaultDiscoveryRateLimits.AuthFailure)
 
 	rec := postAuthFailure(t, r, `{"reason":"network","app_version":"1.2.3","pad":"`+strings.Repeat("x", 600)+`"}`, "203.0.113.5:1000")
 
 	discAssertStatus(t, rec, http.StatusRequestEntityTooLarge)
-	if len(store.events) != 0 {
-		t.Errorf("appended %d events, want 0", len(store.events))
+	if len(store.Events) != 0 {
+		t.Errorf("appended %d events, want 0", len(store.Events))
 	}
 }
 
@@ -98,8 +101,8 @@ func TestAuthFailureEndpoint_RejectsInvalidBodies(t *testing.T) {
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
-			store := &recordingEventStore{}
-			r := buildAuthFailureRouter(t, store, handler.DefaultAuthFailureLimit)
+			store := &memory.FakeEventStore{}
+			r := buildAuthFailureRouter(t, store, handler.DefaultDiscoveryRateLimits.AuthFailure)
 
 			rec := postAuthFailure(t, r, body, "203.0.113.5:1000")
 
@@ -107,8 +110,8 @@ func TestAuthFailureEndpoint_RejectsInvalidBodies(t *testing.T) {
 			if !strings.Contains(rec.Body.String(), "auth_failure.invalid_body") {
 				t.Errorf("body = %s, want code %s", rec.Body.String(), "auth_failure.invalid_body")
 			}
-			if len(store.events) != 0 {
-				t.Errorf("appended %d events, want 0", len(store.events))
+			if len(store.Events) != 0 {
+				t.Errorf("appended %d events, want 0", len(store.Events))
 			}
 		})
 	}

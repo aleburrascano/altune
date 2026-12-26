@@ -9,14 +9,13 @@ import (
 	"altune/api/shared/config"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
-	"altune/api/shared/logging"
+	"altune/api/shared/requestuser"
 	"altune/api/shared/telemetry"
 	"altune/api/shared/timingtest"
 	"bufio"
 	"context"
 	"errors"
 	"io"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -25,6 +24,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
@@ -66,9 +66,9 @@ func TestDiscovery_RequestPathProviderCallsAreCountedOnce(t *testing.T) {
 		name   string
 		target string
 	}{
-		{"album content", "/v1/discovery/albums/deezer/1/tracks"},
-		{"lyrics", "/v1/discovery/lyrics?title=song&subtitle=artist"},
-		{"enrichment", "/v1/discovery/enrichment?kind=album&title=album"},
+		{"find", "/v1/search?q=probe+song"},
+		{"artist page", "/v1/search/artists/UCr_iyUANcn9OX_yy9piYoLw"},
+		{"album page", "/v1/search/albums/MPREb_4pL8gzRtw1p"},
 	}
 	for _, route := range routes {
 		t.Run(route.name, func(t *testing.T) {
@@ -93,22 +93,6 @@ func TestDiscovery_RequestPathProviderCallsAreCountedOnce(t *testing.T) {
 	}
 }
 
-func TestUnreleasedRefresh_AGeniusTokenStartsItEveryThirtyMinutes(t *testing.T) {
-	cfg := jwksConfig(t)
-	cfg.GeniusAccessToken = "genius-token"
-
-	want := `level=INFO msg="unreleased refresh started" interval=30m0s` + "\n"
-	if logged := assembleLogging(t, cfg).logs.String(); !strings.Contains(logged, want) {
-		t.Errorf("want %q in\n%s", want, logged)
-	}
-}
-
-func TestUnreleasedRefresh_NoUnreleasedSourceStartsNoRefresh(t *testing.T) {
-	if logged := assembleLogging(t, jwksConfig(t)).logs.String(); strings.Contains(logged, "unreleased refresh started") {
-		t.Errorf("the unreleased refresh started without Genius or the tracker sheets configured:\n%s", logged)
-	}
-}
-
 func TestNewTracker_RefusesACapBelowOne(t *testing.T) {
 	_, err := wiring.NewTracker(&config.Config{})
 	if !errors.Is(err, background.ErrTrackerLimit) {
@@ -116,31 +100,31 @@ func TestNewTracker_RefusesACapBelowOne(t *testing.T) {
 	}
 }
 
-func TestNewEvalDiscovery_RefusesAMissingTracker(t *testing.T) {
-	_, err := wiring.NewEvalDiscovery(t.Context(), &config.Config{}, wiring.EvalHandles{Pool: unreachablePool(t), Transport: refuseEgress{}})
-	if err == nil || !strings.Contains(err.Error(), "Tracker") {
-		t.Fatalf("NewEvalDiscovery = %v, want an error naming the missing Tracker", err)
-	}
-}
-
 func TestNewEvalDiscovery_RefusesAMissingTransport(t *testing.T) {
-	_, err := wiring.NewEvalDiscovery(t.Context(), &config.Config{}, wiring.EvalHandles{Pool: unreachablePool(t), Tracker: testTracker(t)})
+	_, err := wiring.NewEvalDiscovery(t.Context(), &config.Config{BackgroundMaxInFlight: 64}, wiring.EvalHandles{Pool: unreachablePool(t)})
 	if err == nil || !strings.Contains(err.Error(), "Transport") {
 		t.Fatalf("NewEvalDiscovery = %v, want an error naming the missing Transport", err)
 	}
 }
 
-func TestNewEvalDiscovery_SearchesThroughTheGivenTransport(t *testing.T) {
-	logs := logging.CaptureText(t, slog.LevelInfo)
-
-	disc, err := wiring.NewEvalDiscovery(t.Context(), &config.Config{DiscoveryFactsTimeout: time.Second, DiscoveryFactsWriteTimeout: time.Second, DiscoveryFactsQueueSize: 8}, wiring.EvalHandles{Pool: unreachablePool(t), Transport: refuseEgress{}, Tracker: testTracker(t)})
+func TestNewEvalDiscovery_FindsThroughTheGivenTransport(t *testing.T) {
+	rt := &countingProviderRT{}
+	disc, err := wiring.NewEvalDiscovery(t.Context(), &config.Config{BackgroundMaxInFlight: 64}, wiring.EvalHandles{Pool: unreachablePool(t), Transport: rt})
 	if err != nil {
 		t.Fatalf("NewEvalDiscovery: %v", err)
 	}
-	query := &search.SearchQuery{Raw: "probe song", Kinds: search.ResultKindSet{search.ResultKindAlbum: true}}
-	disc.RankingOnlySearch().InspectSearchWithStatuses(t.Context(), query)
-	if !strings.Contains(logs.String(), "test transport: provider egress refused") {
-		t.Errorf("a ranking search never went through the given transport; logs:\n%s", logs.String())
+	router := chi.NewRouter()
+	router.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r.WithContext(requestuser.ContextWithUserID(r.Context(), ids.NewUserId(ids.Real()))))
+		})
+	})
+	disc.Routes().Bounded(router)
+
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/search?q=probe+song", nil))
+
+	if rt.roundTrips() == 0 {
+		t.Error("a find through the eval module never went through the given transport")
 	}
 }
 
@@ -225,7 +209,7 @@ func eventStreamLines(t *testing.T, srv *httptest.Server, token string) <-chan s
 func postScreenView(t *testing.T, srv *httptest.Server, token, eventID string) {
 	t.Helper()
 	body := `{"type":"screen_view","event_id":"` + eventID + `"}`
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, srv.URL+"/v1/discovery/events", strings.NewReader(body))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, srv.URL+"/v1/search/events", strings.NewReader(body))
 	if err != nil {
 		t.Fatalf("event request: %v", err)
 	}
@@ -237,7 +221,7 @@ func postScreenView(t *testing.T, srv *httptest.Server, token, eventID string) {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("POST /v1/discovery/events = %d, want 204", resp.StatusCode)
+		t.Fatalf("POST /v1/search/events = %d, want 204", resp.StatusCode)
 	}
 }
 

@@ -6,7 +6,6 @@ import {
   playlistLabel,
   relatedTitle,
   seeAllLabel,
-  suggestionLabel,
 } from '@features/search/core/display';
 import { NO_DETAILS } from '@features/search/core/hit';
 import { strings } from '@generated/strings';
@@ -92,14 +91,6 @@ describe('the words a result is shown with', () => {
     expect(noneFoundText('track')).toBe(strings.search.results.tracks.empty);
     expect(noneFoundText('album')).toBe(strings.search.results.albums.empty);
     expect(noneFoundText('artist')).toBe(strings.search.results.artists.empty);
-  });
-
-  it('labels a suggestion by its kind, and a query or unknown kind as a search', () => {
-    expect(suggestionLabel('artist')).toBe(strings.search.kind.artist.title);
-    expect(suggestionLabel('track')).toBe(strings.search.kind.track.title);
-    expect(suggestionLabel('album')).toBe(strings.search.kind.album.title);
-    expect(suggestionLabel('query')).toBe(strings.search.suggestion.query.title);
-    expect(suggestionLabel('other')).toBe(strings.search.suggestion.query.title);
   });
 
   it.each([

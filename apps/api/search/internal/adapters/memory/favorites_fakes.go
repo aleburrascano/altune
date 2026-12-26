@@ -2,8 +2,6 @@ package memory
 
 import (
 	"altune/api/search/internal/core"
-	"altune/api/search/internal/ports"
-	shellfavorite "altune/api/search/internal/shell/favorite"
 	"altune/api/shared/ids"
 	"context"
 )
@@ -31,14 +29,6 @@ func (f *FakeFavoritesRepo) ListForUser(_ context.Context, _ ids.UserId) ([]core
 	return f.Favorites, f.Err
 }
 
-func Subtitles(results []core.SearchResult) []string {
-	out := make([]string, len(results))
-	for i, r := range results {
-		out[i] = r.Subtitle
-	}
-	return out
-}
-
 func FavoriteOf(kind core.ResultKind, title, subtitle string) core.Favorite {
 	return core.Favorite{
 		Kind:     kind,
@@ -46,13 +36,4 @@ func FavoriteOf(kind core.ResultKind, title, subtitle string) core.Favorite {
 		Title:    title,
 		Subtitle: subtitle,
 	}
-}
-
-func NewFavorites(t TB, repo ports.FavoritesRepository) *shellfavorite.Service {
-	t.Helper()
-	svc, err := shellfavorite.New(repo)
-	if err != nil {
-		t.Fatalf("favorite.New: %v", err)
-	}
-	return svc
 }

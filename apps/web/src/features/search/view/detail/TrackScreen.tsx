@@ -1,12 +1,8 @@
 import { hitLine } from '@features/search/core/display';
-import type { Enrichment } from '@features/search/core/enrichment';
-import { guestsOf } from '@features/search/core/enrichment';
-import { detailsDegraded, trackFacts } from '@features/search/core/facts';
+import { trackFacts } from '@features/search/core/facts';
 import type { Hit, HitSource } from '@features/search/core/hit';
-import { listViewOf } from '@features/search/core/listView';
 import type { SaveState } from '@features/search/core/owned';
 import { saveStateOf } from '@features/search/core/owned';
-import { relatedTracksOptions } from '@features/search/core/queries';
 import { featuringPath } from '@features/search/core/routes';
 import type { FactRow } from '@features/search/view/detail/FactList';
 import { FactList } from '@features/search/view/detail/FactList';
@@ -16,25 +12,17 @@ import type { OwnTone } from '@features/search/view/detail/OwnLine';
 import { OwnLine } from '@features/search/view/detail/OwnLine';
 import { SourceLinks } from '@features/search/view/detail/SourceLinks';
 import { useDetailHit } from '@features/search/view/detail/useDetailHit';
-import { useEnrichment } from '@features/search/view/detail/useEnrichment';
 import type { WrongAlbumControl } from '@features/search/view/detail/useWrongAlbum';
 import { useWrongAlbum } from '@features/search/view/detail/useWrongAlbum';
 import { FailedActionNotices } from '@features/search/view/FailedActionNotices';
 import { HitControls } from '@features/search/view/hit/Controls';
-import { HitListSection } from '@features/search/view/hit/ListSection';
 import { HitNotes } from '@features/search/view/hit/Notes';
-import { useSearchPorts } from '@features/search/view/SearchProvider';
-import {
-  subjectOf,
-  useDetailSession,
-  useDetailSettled,
-} from '@features/search/view/useDiscoverySignals';
+import { subjectOf, useDetailSession } from '@features/search/view/useDiscoverySignals';
 import { useRowActions } from '@features/search/view/useRowActions';
 import { strings } from '@generated/strings';
 import { ActionButton, ActionLink } from '@shared/actions';
 import type { IconName } from '@shared/icons';
 import { ActionMessages } from '@shared/ui';
-import { useQuery } from '@tanstack/react-query';
 
 interface Ownership {
   readonly text: string;
@@ -95,9 +83,9 @@ function FeaturedLinks({ names }: FeaturedLinksProps) {
   );
 }
 
-function factsOf(hit: Hit, enrichment: Enrichment): readonly FactRow[] {
-  const guests = guestsOf(hit, enrichment);
-  const facts = trackFacts(hit, enrichment);
+function factsOf(hit: Hit): readonly FactRow[] {
+  const guests = hit.featuredArtists;
+  const facts = trackFacts(hit);
   if (guests.length === 0) return facts;
   return [
     ...facts,
@@ -115,25 +103,16 @@ interface TrackBodyProps {
 }
 
 function TrackBody({ hit, source, backTo }: TrackBodyProps) {
-  const { detail } = useSearchPorts();
   const { actions, failed, notice } = useRowActions();
-  const subject = subjectOf(source);
-  useDetailSession(hit.kind, subject);
-  const related = useQuery(relatedTracksOptions(detail, source));
-  useDetailSettled(subject, {
-    kind: 'related_tracks',
-    status: related.status,
-    count: related.data?.items.length ?? 0,
-  });
-  const enrichment = useEnrichment(hit);
+  useDetailSession(hit.kind, subjectOf(source));
   const wrongAlbum = useWrongAlbum(hit);
-  const facts = factsOf(hit, enrichment);
+  const facts = factsOf(hit);
   const ownership = ownershipOf(saveStateOf(hit));
   return (
     <div className="sx-wrap">
       <DetailHeader
         title={hit.title}
-        line={hitLine(hit, guestsOf(hit, enrichment))}
+        line={hitLine(hit, hit.featuredArtists)}
         imageUrl={hit.imageUrl}
         shape="square"
         backTo={backTo}
@@ -164,21 +143,6 @@ function TrackBody({ hit, source, backTo }: TrackBodyProps) {
         )}
       </DetailHeader>
       <FactList facts={facts} />
-      {detailsDegraded(enrichment) && (
-        <p role="status" className="muted">
-          {strings.search.enrichment.degraded.status}
-        </p>
-      )}
-      <HitListSection
-        title={strings.search.track.related.title}
-        view={listViewOf({ status: related.status, list: related.data, error: related.error })}
-        emptyText={strings.search.track.related.empty}
-        actions={actions}
-        retryAction="track-detail.list.retry"
-        onRetry={() => {
-          void related.refetch();
-        }}
-      />
     </div>
   );
 }

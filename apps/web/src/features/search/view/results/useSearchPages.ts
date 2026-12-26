@@ -60,7 +60,7 @@ export function useSearchPages(query: string): SearchPages {
   const results = useInfiniteQuery(searchResultsOptions(search, query));
   const pages = results.data?.pages ?? NO_PAGES;
   const first = pages[0];
-  const scrolled = useNextPageEvents(pages.length, first?.searchId ?? null);
+  const scrolled = useNextPageEvents(first?.searchId ?? null);
   useReportQueryFailure(results.error, 'search');
   const view = viewOf({
     query,

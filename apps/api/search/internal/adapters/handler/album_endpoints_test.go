@@ -8,7 +8,6 @@ import (
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/shell"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
 	"context"
@@ -69,7 +68,7 @@ func attachShelf(t *testing.T, library *shellalbum.Library, shelf *listenerShelf
 	if shelf == nil {
 		return
 	}
-	if err := library.Attach(shell.NewOwnershipReader(*shelf)); err != nil {
+	if err := library.Attach(shellalbum.NewOwnershipReader(*shelf)); err != nil {
 		t.Fatalf("Attach: %v", err)
 	}
 }

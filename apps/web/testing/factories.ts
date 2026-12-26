@@ -44,18 +44,6 @@ export const tokenBodyFactory = Factory.define<Schemas['TokenBody']>(() => ({
   user: userBodyFactory.build(),
 }));
 
-export const searchResultFactory = Factory.define<Schemas['SearchResultDTO']>(() => ({
-  confidence: 'high',
-  extras: {},
-  favorite_key: 'fav-1',
-  identity_key: 'id-1',
-  kind: 'track',
-  result_signature: 'sig-1',
-  sources: [{ provider: 'deezer', external_id: '100', url: 'https://example.com/100' }],
-  subtitle: 'Ada Artist',
-  title: 'First Light',
-}));
-
 export const favoriteDtoFactory = Factory.define<Schemas['FavoriteDTO']>(() => ({
   key: 'fav-1',
   kind: 'track',
@@ -67,22 +55,6 @@ export const favoritesResponseFactory = Factory.define<Schemas['FavoritesRespons
   items: [],
   total: 0,
 }));
-
-export const discoverySearchResponseFactory = Factory.define<Schemas['DiscoverySearchResponse']>(
-  () => ({
-    cache: { fetched_at: null, hit: false },
-    has_more: false,
-    offset: 0,
-    partial: false,
-    providers: [],
-    query: 'first light',
-    query_norm: 'first light',
-    results: [],
-    search_id: 'search-1',
-    sections: [],
-    total: 0,
-  }),
-);
 
 export const foundItemFactory = Factory.define<Schemas['FoundItemDTO']>(() => ({
   artists: ['Ada Artist'],
@@ -357,47 +329,6 @@ export const resyncFrameFactory = Factory.define<Schemas['ResyncFrame']>(() => (
   data: {},
 }));
 
-export const contentFetchFactory = Factory.define<Schemas['ContentFetchResponseDTO']>(() => ({
-  items: [],
-  partial: false,
-  provider_name: 'deezer',
-  status: 'ok',
-}));
-
-export const enrichmentFactory = Factory.define<Schemas['EnrichmentResponseDTO']>(() => ({
-  artwork_url: '',
-  degraded: false,
-  external_ids: null,
-  genres: [],
-  has_content: true,
-  mbid: 'mb-1',
-  primary_type: '',
-  rating: 0,
-  rating_votes: 0,
-  secondary_types: [],
-  year: 0,
-}));
-
-export const deezerEnrichmentFactory = Factory.define<Schemas['DeezerEnrichmentResponseDTO']>(
-  () => ({
-    bpm: 0,
-    degraded: false,
-    explicit: false,
-    gain: 0,
-    genres: [],
-    has_content: true,
-    label: '',
-    record_type: 'album',
-    upc: '',
-  }),
-);
-
-export const relatedGroupFactory = Factory.define<Schemas['RelatedGroupDTO']>(() => ({
-  items: [],
-  related_to: 'Dawn',
-  relationship: 'album_tracks',
-}));
-
 export const unreleasedVersionFactory = Factory.define<Schemas['UnreleasedSongVersion']>(() => ({
   audio_links: [],
   title: 'Demo',
@@ -427,16 +358,6 @@ export const unreleasedSearchItemFactory = Factory.define<Schemas['UnreleasedSon
 export const unreleasedSearchResponseFactory = Factory.define<Schemas['UnreleasedHitsResponse']>(
   () => ({ items: [] }),
 );
-
-export const suggestionFactory = Factory.define<Schemas['SuggestionDTO']>(() => ({
-  kind: 'artist',
-  popularity: 1,
-  text: 'Ada Artist',
-}));
-
-export const suggestResponseFactory = Factory.define<Schemas['SuggestResponse']>(() => ({
-  suggestions: [],
-}));
 
 export const searchHistoryItemFactory = Factory.define<Schemas['SearchHistoryItemDTO']>(() => ({
   executed_at: LONG_AGO,
@@ -495,17 +416,4 @@ export const albumTrackFactory = Factory.define<Schemas['AlbumTrackDTO']>(() => 
 export const albumPageResponseFactory = Factory.define<Schemas['AlbumPageResponse']>(() => ({
   album: albumFactory.build(),
   tracks: [],
-}));
-
-export const providerStatusFactory = Factory.define<Schemas['ProviderStatusDTO']>(() => ({
-  latency_ms: 0,
-  provider: 'deezer',
-  result_count: 0,
-  status: 'ok',
-}));
-
-export const resultSectionFactory = Factory.define<Schemas['ResultSectionDTO']>(() => ({
-  has_more: false,
-  items: [],
-  kind: 'track',
 }));

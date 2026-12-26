@@ -54,7 +54,6 @@ func (rt Routes) Bounded(r chi.Router) {
 	playback := rt.queue.Routes()
 	rt.lyrics.mount(playback)
 	r.Mount("/playback", playback)
-	rt.lyrics.mountOld(r)
 }
 
 func (rt Routes) LongLived(chi.Router) {}

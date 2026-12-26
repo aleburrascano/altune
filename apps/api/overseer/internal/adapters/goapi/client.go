@@ -273,11 +273,3 @@ func (c *Client) AdminSLOs(ctx context.Context) (core.SLOReport, error) {
 	}
 	return fromSLOs(out), nil
 }
-
-func (c *Client) AdminDiscographyQuality(ctx context.Context) (core.DiscographyQuality, error) {
-	var out DiscographyQualityResponse
-	if err := c.get(ctx, observeDiscographyQualityPath, &out); err != nil {
-		return core.DiscographyQuality{}, err
-	}
-	return fromDiscographyQuality(out), nil
-}

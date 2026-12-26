@@ -62,21 +62,17 @@ cd apps/api
 go run ./cmd/providerschema -provider deezer -env .env.development
 ```
 
-It fetches the reference (Apple Music, Google Sheets) and every fixture, merges the fields, re-marks
+It fetches the reference (Google Sheets) and every fixture, merges the fields, re-marks
 the read flags and rewrites the ledger. On any error it writes nothing. A refresh of an unchanged
 provider gives a byte-identical file. A diff means the provider changed what it sends.
 
 | Needs | Providers |
 |---|---|
-| nothing | applemusic, deezer, itunes, musicbrainz, spotify, ytmusic |
-| a key from `-env` | discogs (`DISCOGS_TOKEN`), genius (`GENIUS_ACCESS_TOKEN`), fanarttv (`FANARTTV_API_KEY`), trackers (`GOOGLE_SHEETS_API_KEY`) |
-| `yt-dlp` on `PATH` | soundcloud |
-
-TheAudioDB uses `THEAUDIODB_API_KEY` when it is set, and its public test key `123` otherwise.
+| nothing | deezer, musicbrainz, ytmusic |
+| a key from `-env` | genius (`GENIUS_ACCESS_TOKEN`), trackers (`GOOGLE_SHEETS_API_KEY`) |
 
 Known moving parts:
 
-- SoundCloud's `track_related` rotates its results, so a rare field can come and go between refreshes.
 - Search entities follow live rankings. Fixtures are exact phrases to keep them stable.
 - `trackers` has no live fixtures yet, so only its reference side is checked.
 

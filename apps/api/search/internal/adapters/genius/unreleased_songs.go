@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -30,6 +31,7 @@ var (
 const (
 	geniusAPI       = "https://api.genius.com"
 	maxSongPages    = 10
+	songsPerPage    = 50
 	artistPagesPath = "/artists/"
 )
 
@@ -165,8 +167,47 @@ func (g *UnreleasedSongs) SongDetail(ctx context.Context, song core.GeniusID) (u
 	if err := g.get(ctx, fmt.Sprintf("/songs/%d", song), &body); err != nil {
 		return unreleased.Detail{}, err
 	}
-	d := body.detail()
-	return unreleased.Detail{Released: d.OnStreamingSite, Album: d.AlbumTitle, AlbumCover: d.AlbumCoverURL, HasMedia: d.HasMedia, AudioLinks: d.AudioLinks}, nil
+	return body.detail(), nil
+}
+
+type geniusSongDetailBody struct {
+	Response struct {
+		Song struct {
+			AppleMusicID string `json:"apple_music_id"`
+			Album        *struct {
+				Name        string `json:"name"`
+				CoverArtURL string `json:"cover_art_url"`
+			} `json:"album"`
+			Media []struct {
+				Provider string `json:"provider"`
+				URL      string `json:"url"`
+			} `json:"media"`
+		} `json:"song"`
+	} `json:"response"`
+}
+
+func (b geniusSongDetailBody) detail() unreleased.Detail {
+	song := b.Response.Song
+	detail := unreleased.Detail{Released: song.AppleMusicID != ""}
+	if song.Album != nil {
+		detail.Album = song.Album.Name
+	}
+	if song.Album != nil && !isPlaceholderImage(song.Album.CoverArtURL) {
+		detail.AlbumCover = song.Album.CoverArtURL
+	}
+	for _, m := range song.Media {
+		host := core.AudioProvider(m.Provider)
+		detail.HasMedia = detail.HasMedia || host == core.AudioProviderYouTube || host == core.AudioProviderSoundCloud
+		detail.Released = detail.Released || core.Provider(m.Provider) == core.ProviderSpotify
+		if link, ok := normalizeAudioLink(m.Provider, m.URL); ok && !slices.Contains(detail.AudioLinks, link) {
+			detail.AudioLinks = append(detail.AudioLinks, link)
+		}
+	}
+	return detail
+}
+
+func isPlaceholderImage(img string) bool {
+	return strings.Contains(img, "default") || strings.Contains(img, "no_image")
 }
 
 func (g *UnreleasedSongs) Budget() unreleased.Budget {

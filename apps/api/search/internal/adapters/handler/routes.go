@@ -8,16 +8,14 @@ import (
 )
 
 type Routes struct {
-	discovery *DiscoveryHandler
-	parts     Parts
+	parts Parts
 }
 
-func NewRoutes(discovery *DiscoveryHandler, parts Parts) Routes {
-	return Routes{discovery: discovery, parts: parts}
+func NewRoutes(parts Parts) Routes {
+	return Routes{parts: parts}
 }
 
 func (rt Routes) Bounded(r chi.Router) {
-	r.Mount("/discovery", rt.discovery.Routes())
 	rt.parts.History.Mount(r)
 	rt.parts.Favorite.Mount(r)
 	rt.parts.Event.Mount(r)
@@ -33,7 +31,6 @@ func (rt Routes) LongLived(chi.Router) {}
 
 const (
 	rateSearch          = "search"
-	rateSuggest         = "suggest"
 	rateSearchHistory   = "search-history"
 	rateDiscoveryEvents = "discovery-events"
 	rateFavorites       = "favorites"
@@ -60,17 +57,5 @@ func bodyErrors(extra ...apierror.Code) apispec.Option {
 	return discoveryErrors(append([]apierror.Code{
 		apierror.CodeDiscoveryInvalidBody,
 		apierror.CodeRequestTooLarge,
-	}, extra...)...)
-}
-
-func contentErrors(extra ...apierror.Code) apispec.Option {
-	return discoveryErrors(append([]apierror.Code{
-		apierror.CodeDiscoveryInvalidProvider,
-		apierror.CodeDiscoveryInvalidParam,
-		apierror.CodeDiscoveryContentUnserved,
-		apierror.CodeDiscoveryProviderTimeout,
-		apierror.CodeDiscoveryProviderRateLimited,
-		apierror.CodeDiscoveryProviderCircuitOpen,
-		apierror.CodeDiscoveryProviderError,
 	}, extra...)...)
 }

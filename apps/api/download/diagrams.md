@@ -6,9 +6,9 @@ Drawn from the code by `go run ./scripts/diagrams .` in `apps/api`. `apps/api/ch
 
 ```mermaid
 flowchart LR
-  m_app["app"] -->|19| m_download["download"]
+  m_app["app"] -->|20| m_download["download"]
   m_download -->|7| m_platform_outbound["platform/outbound"]
-  m_download -->|317| shared["shared"]
+  m_download -->|338| shared["shared"]
   m_download --> h_api_acoustid_org(["api.acoustid.org"])
   m_download --> h_api_deezer_com(["api.deezer.com"])
   m_download --> h_api_soundcloud_com(["api.soundcloud.com"])
@@ -24,18 +24,18 @@ flowchart LR
 | childprocess | 8 |
 | clock | 46 |
 | correlation | 7 |
-| database | 10 |
+| database | 15 |
 | errtest | 1 |
-| events | 10 |
+| events | 12 |
 | expiringcache | 3 |
-| httpserver | 2 |
-| ids | 62 |
+| httpserver | 3 |
+| ids | 73 |
 | logging | 52 |
-| music | 53 |
+| music | 54 |
 | parallel | 5 |
 | random | 8 |
 | redact | 26 |
-| requestuser | 2 |
+| requestuser | 3 |
 | resilience | 4 |
 | telemetry | 1 |
 
@@ -46,27 +46,30 @@ flowchart LR
   door["door"] -->|1| wiring["wiring"]
   door -->|1| ports["ports"]
   door -->|1| core["core"]
-  door -->|4| adapters["adapters (17)"]
+  door -->|3| adapters["adapters (16)"]
   wiring -->|3| shell["shell"]
   wiring -->|1| ports
   wiring -->|1| core
   wiring -->|12| adapters
-  shell -->|42| ports
-  shell -->|69| core
+  shell -->|43| ports
+  shell -->|68| core
   ports -->|1| core
-  adapters -->|35| ports
-  adapters -->|46| core
-  contracttest["contracttest"] -->|10| ports
-  contracttest -->|10| core
+  adapters -->|40| ports
+  adapters -->|51| core
+  contracttest["contracttest"] -->|12| ports
+  contracttest -->|12| core
+  contracttest -->|1| adapters
   test_door["test door"] -->|5| shell
   test_door -->|6| ports
   test_door -->|10| core
-  test_door -->|15| adapters
+  test_door -->|14| adapters
   test_door -->|1| contracttest
 ```
 
 | Port | Filled by |
 |---|---|
+| ports.AcquisitionEvidence | memory.AcquisitionEvidence, persistence.PostgresAcquisitionEvidence |
+| ports.AttemptFinder | memory.RunningJobs, persistence.PostgresRunningJobs |
 | ports.AudioIdentifier | chromaprint.Identifier, memory.noopAudioIdentifier |
 | ports.AudioProber | ytdlp.FfprobeProber |
 | ports.AudioRefLookup | memory.Ledger, memory.Library |
@@ -80,9 +83,9 @@ flowchart LR
 | ports.ISRCLookup | memory.noopISRCLookup |
 | ports.InPlaceState | memory.UpgradeState, persistence.PostgresUpgradeStore |
 | ports.InPlaceStore | none |
-| ports.InPlaceVerdicts | none |
+| ports.InPlaceVerdicts | memory.InPlaceVerdicts |
 | ports.JobNotifier | memory.neverWakes, persistence.PostgresJobNotifier |
-| ports.LibraryTracks | memory.Ledger, memory.Library |
+| ports.LibraryTracks | memory.Ledger |
 | ports.OrphanedAudioRecorder | none |
 | ports.OutcomeRecorder | memory.OutcomeRepo, memory.forgetsOutcomes, persistence.PostgresOutcomeStore |
 | ports.PipelineEventRecorder | memory.PipelineEvents |
@@ -98,12 +101,14 @@ flowchart LR
 | ports.RerecordingFinder | memory.noopRerecordingFinder |
 | ports.RerecordingLookup | memory.noopRerecordingLookup |
 | ports.RetentionPruner | memory.EventOutbox, memory.keepsEverything, persistence.PostgresEventOutbox, persistence.PostgresOutcomeStore, persistence.PostgresRejectionStore |
+| ports.RunningJobFinder | memory.RunningJobs, persistence.PostgresRunningJobs |
 | ports.ScratchFolder | scratchfiles.Workspace |
 | ports.SignInReader | ytdlp.Client, ytdlp.ytDlpAuth |
 | ports.SourceKeyer | sourcekey.Keyer |
 | ports.StatusRules | memory.Ledger, memory.Library |
 | ports.StoredAudioReader | memory.noopStoredAudioReader |
 | ports.TrackLibrary | memory.Library |
+| ports.TrackNames | memory.Ledger, memory.Library |
 | ports.TrackRequeueStep | memory.Ledger, memory.Library |
 | ports.TrackRequeuer | memory.Ledger, memory.Library |
 | ports.UnqueuedTrackFinder | memory.UnqueuedTracks, memory.holdsNoTracks, persistence.PostgresUnqueuedTracks |

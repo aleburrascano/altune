@@ -8,6 +8,7 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/ids"
+	"altune/api/shared/music"
 	"context"
 	"encoding/json"
 	"errors"
@@ -217,11 +218,12 @@ func TestRecorder_Record_HoldsADeclaredFieldToTheCatalog(t *testing.T) {
 	}
 }
 
-func TestRecorder_Record_AcceptsTheSignatureTheServerIssues(t *testing.T) {
-	signature := core.ResultSignature(memory.NewResult(
-		core.ResultKindTrack, "Owned Song (Remix) – Ünïcode / Live!",
-		memory.WithSubtitle("Ada Artist & Friends"),
-	))
+func resultSignature(kind core.ResultKind, title, subtitle string) string {
+	return kind.String() + "|" + music.NormalizeForMatch(title) + "|" + music.NormalizeForMatch(subtitle)
+}
+
+func TestRecorder_Record_AcceptsAResultSignature(t *testing.T) {
+	signature := resultSignature(core.ResultKindTrack, "Owned Song (Remix) – Ünïcode / Live!", "Ada Artist & Friends")
 	for _, eventType := range []core.InteractionType{
 		core.InteractionTypeResultClicked, core.InteractionTypePlay,
 		core.InteractionTypeSkip, core.InteractionTypeCompleted, core.InteractionTypeLibraryAdd,
@@ -243,11 +245,8 @@ func TestRecorder_Record_AcceptsTheSignatureTheServerIssues(t *testing.T) {
 	}
 }
 
-func TestRecorder_Record_AcceptsALongSignatureTheServerIssues(t *testing.T) {
-	signature := core.ResultSignature(memory.NewResult(
-		core.ResultKindAlbum, strings.Repeat("a long title ", 25),
-		memory.WithSubtitle(strings.Repeat("a long subtitle ", 20)),
-	))
+func TestRecorder_Record_AcceptsALongResultSignature(t *testing.T) {
+	signature := resultSignature(core.ResultKindAlbum, strings.Repeat("a long title ", 25), strings.Repeat("a long subtitle ", 20))
 	if len(signature) < 600 {
 		t.Fatalf("test setup: the signature has %d bytes, want a real one of at least 600", len(signature))
 	}

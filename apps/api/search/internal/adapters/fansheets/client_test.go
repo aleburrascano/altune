@@ -4,6 +4,7 @@ import (
 	"altune/api/platform/outbound"
 	"altune/api/search/internal/adapters/fansheets"
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/unreleased"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/logging"
 	"context"
@@ -121,7 +122,7 @@ func (s *sheetsServer) httpClient() *http.Client {
 
 func (s *sheetsServer) client(t *testing.T, cache *fakeIndexCache) interface {
 	ArtistSongs(context.Context, string) ([]core.UnreleasedSong, error)
-	Artists(context.Context) ([]string, error)
+	SheetSongs(context.Context, string) ([]unreleased.Song, bool, error)
 } {
 	t.Helper()
 	if cache == nil {
@@ -267,8 +268,8 @@ func TestClient_ABrokenHubBodyIsAnError(t *testing.T) {
 	if _, err := srv.client(t, &fakeIndexCache{}).ArtistSongs(t.Context(), "Ken Carson"); err == nil {
 		t.Error("a malformed hub body must surface as an error")
 	}
-	if _, err := srv.client(t, nil).Artists(t.Context()); err == nil {
-		t.Error("a malformed hub body must fail Artists too")
+	if _, _, err := srv.client(t, nil).SheetSongs(t.Context(), "Ken Carson"); err == nil {
+		t.Error("a malformed hub body must fail SheetSongs too")
 	}
 }
 

@@ -1,11 +1,9 @@
 package ytmusic_test
 
 import (
-	"altune/api/search/internal/adapters/ytmusic"
 	"altune/api/search/internal/contracttest"
 	"altune/api/search/internal/core"
-	"altune/api/shared/clock"
-	"altune/api/shared/random"
+	"altune/api/search/internal/core/find"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -58,17 +56,6 @@ func ytmPlayable(videoType, title, videoID string, byline []any, extra jsonObj) 
 	return jsonObj{"musicResponsiveListItemRenderer": item}
 }
 
-func ytmArtist(name, browseID string, thumbURLs ...string) jsonObj {
-	item := jsonObj{
-		"navigationEndpoint": ytmBrowse(browseID, "MUSIC_PAGE_TYPE_ARTIST"),
-		"flexColumns":        ytmColumns(ytmRun(name), nil),
-	}
-	if len(thumbURLs) > 0 {
-		item["thumbnail"] = ytmThumbs(thumbURLs...)
-	}
-	return jsonObj{"musicResponsiveListItemRenderer": item}
-}
-
 func ytmShelfPage(t *testing.T, items ...any) []byte {
 	t.Helper()
 	page := jsonObj{"contents": jsonObj{"tabbedSearchResultsRenderer": jsonObj{"tabs": []any{
@@ -93,27 +80,40 @@ func servePage(t *testing.T, body []byte) *httptest.Server {
 	return srv
 }
 
-func searchTrack(t *testing.T, item any) core.SearchResult {
+func mustQuery(t *testing.T, text string) find.Query {
 	t.Helper()
-	results := searchTracks(t, item)
-	if len(results) != 1 {
-		t.Fatalf("Search = %d results, want exactly the one item", len(results))
+	query, err := find.NewQuery(text)
+	if err != nil {
+		t.Fatalf("NewQuery: %v", err)
 	}
-	return results[0]
+	return query
 }
 
-func TestYouTubeMusicAdapter_Search_MarksItsPostRetrySafe(t *testing.T) {
+func searchItem(t *testing.T, item any) find.Item {
+	t.Helper()
+	srv := servePage(t, ytmShelfPage(t, item))
+	answer, err := askCatalog(t, liveCatalog(t, &contracttest.RedirectTransport{TargetURL: srv.URL}), "q")
+	if err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+	if len(answer.Items) != 1 {
+		t.Fatalf("Search = %d items, want exactly the one item", len(answer.Items))
+	}
+	return answer.Items[0]
+}
+
+func TestLiveCatalog_Search_MarksItsPostsRetrySafe(t *testing.T) {
 	srv := servePage(t, ytmShelfPage(t, ytmPlayable("MUSIC_VIDEO_TYPE_ATV", "Song", "v1", nil, nil)))
 	marks := &contracttest.PostMarks{Next: &contracttest.RedirectTransport{TargetURL: srv.URL}}
 
-	if _, err := ytmusic.MustNewYouTubeMusicAdapter(marks, clock.Sleep, random.Real).Search(t.Context(), "q", contracttest.TrackKinds()); err != nil {
+	if _, err := askCatalog(t, liveCatalog(t, marks), "q"); err != nil {
 		t.Fatalf("Search: %v", err)
 	}
 
 	marks.RequireEveryPostMarkedRetrySafe(t, 1)
 }
 
-func TestYouTubeMusicAdapter_Search_DurationIsTheTrailingBylineRun(t *testing.T) {
+func TestLiveCatalog_Search_TheLengthIsTheTrailingBylineRun(t *testing.T) {
 	tests := []struct {
 		name string
 		in   string
@@ -128,77 +128,68 @@ func TestYouTubeMusicAdapter_Search_DurationIsTheTrailingBylineRun(t *testing.T)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			byline := []any{ytmBrowseRun("Artist", "UCa", "MUSIC_PAGE_TYPE_ARTIST"), ytmRun(" • "), ytmRun(tt.in)}
-			got := searchTrack(t, ytmPlayable("MUSIC_VIDEO_TYPE_ATV", "Song", "v1", byline, nil))
-			if got.Duration.WholeSeconds() != tt.want {
-				t.Errorf("duration run %q = %d, want %d", tt.in, got.Duration.WholeSeconds(), tt.want)
+			got := searchItem(t, ytmPlayable("MUSIC_VIDEO_TYPE_ATV", "Song", "v1", byline, nil))
+			if got.Length.WholeSeconds() != tt.want {
+				t.Errorf("duration run %q = %d, want %d", tt.in, got.Length.WholeSeconds(), tt.want)
 			}
 		})
 	}
 }
 
-func TestYouTubeMusicAdapter_Search_ExplicitBadgeAfterAnotherBadge(t *testing.T) {
+func TestLiveCatalog_Search_FindsTheExplicitBadgeAfterAnotherBadge(t *testing.T) {
 	badge := func(icon string) jsonObj {
 		return jsonObj{"musicInlineBadgeRenderer": jsonObj{"icon": jsonObj{"iconType": icon}}}
 	}
-	got := searchTrack(t, ytmPlayable("MUSIC_VIDEO_TYPE_ATV", "Song", "v1", nil,
+	got := searchItem(t, ytmPlayable("MUSIC_VIDEO_TYPE_ATV", "Song", "v1", nil,
 		jsonObj{"badges": []any{badge("MUSIC_LIVE_BADGE"), badge("MUSIC_EXPLICIT_BADGE")}}))
 
-	if got.Explicit == nil || !*got.Explicit {
-		t.Errorf("explicit = %v, want true for a track with the explicit badge second", got.Explicit)
+	if !got.Explicit {
+		t.Error("explicit = false, want true for a track with the explicit badge second")
 	}
 }
 
-func TestYouTubeMusicAdapter_Search_MapsAMusicVideo(t *testing.T) {
+func TestLiveCatalog_Search_MapsAMusicVideo(t *testing.T) {
 	byline := []any{ytmBrowseRun("Underground Artist", "UCu", "MUSIC_PAGE_TYPE_ARTIST"), ytmRun(" • "), ytmRun("3:20")}
-	got := searchTrack(t, ytmPlayable("MUSIC_VIDEO_TYPE_OMV", "Obscure Track", "abc123", byline,
+	got := searchItem(t, ytmPlayable("MUSIC_VIDEO_TYPE_OMV", "Obscure Track", "abc123", byline,
 		jsonObj{"thumbnail": ytmThumbs("https://img/small", "https://img/large")}))
 
-	if got.Kind != core.ResultKindTrack {
-		t.Errorf("Kind = %v, want track", got.Kind)
+	if got.Kind != find.KindTrack || got.Title != "Obscure Track" {
+		t.Errorf("item = %v %q, want the track Obscure Track", got.Kind, got.Title)
 	}
-	if got.Title != "Obscure Track" {
-		t.Errorf("Title = %q, want %q", got.Title, "Obscure Track")
+	if len(got.Artists) != 1 || got.Artists[0] != "Underground Artist" {
+		t.Errorf("Artists = %q, want Underground Artist", got.Artists)
 	}
-	if got.Subtitle != "Underground Artist" {
-		t.Errorf("Subtitle = %q, want %q", got.Subtitle, "Underground Artist")
+	if got.Image != "https://img/large" {
+		t.Errorf("Image = %q, want the largest thumbnail", got.Image)
 	}
-	if got.ImageURL != "https://img/large" {
-		t.Errorf("ImageURL = %q, want the largest thumbnail", got.ImageURL)
+	want := core.ProviderLink{Provider: core.ProviderYouTube, ExternalID: "abc123", URL: "https://music.youtube.com/watch?v=abc123"}
+	if got.Source != want {
+		t.Errorf("Source = %+v, want %+v", got.Source, want)
 	}
-	if len(got.Sources) != 1 {
-		t.Fatalf("Sources = %d, want 1", len(got.Sources))
-	}
-	src := got.Sources[0]
-	if src.Provider != core.ProviderYouTube || src.ExternalID != "abc123" {
-		t.Errorf("source = %+v, want youtube/abc123", src)
-	}
-	if src.URL != "https://music.youtube.com/watch?v=abc123" {
-		t.Errorf("source URL = %q", src.URL)
-	}
-	if got.Duration.WholeSeconds() != 200 {
-		t.Errorf("Duration = %d, want 200", got.Duration.WholeSeconds())
+	if got.Length.WholeSeconds() != 200 {
+		t.Errorf("Length = %d, want 200", got.Length.WholeSeconds())
 	}
 }
 
-func TestYouTubeMusicAdapter_Search_FallsBackToThePlainThirdBylineRun(t *testing.T) {
+func TestLiveCatalog_Search_FallsBackToThePlainThirdBylineRun(t *testing.T) {
 	tests := []struct {
 		name   string
 		byline []any
-		want   string
+		want   []string
 	}{
-		{"plain third run", []any{ytmRun("Song"), ytmRun(" • "), ytmRun("Plain Artist")}, "Plain Artist"},
-		{"short runs", []any{ytmRun("Song"), ytmRun(" • ")}, ""},
-		{"bare divider third run", []any{ytmRun("Song"), ytmRun(" • "), ytmRun(" • ")}, ""},
-		{"no byline column", nil, ""},
+		{"plain third run", []any{ytmRun("Song"), ytmRun(" • "), ytmRun("Plain Artist")}, []string{"Plain Artist"}},
+		{"short runs", []any{ytmRun("Song"), ytmRun(" • ")}, nil},
+		{"bare divider third run", []any{ytmRun("Song"), ytmRun(" • "), ytmRun(" • ")}, nil},
+		{"no byline column", nil, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := searchTrack(t, ytmPlayable("MUSIC_VIDEO_TYPE_ATV", "Song", "v1", tt.byline, nil))
-			if got.Subtitle != tt.want {
-				t.Errorf("Subtitle = %q, want %q", got.Subtitle, tt.want)
+			got := searchItem(t, ytmPlayable("MUSIC_VIDEO_TYPE_ATV", "Song", "v1", tt.byline, nil))
+			if len(got.Artists) != len(tt.want) || len(tt.want) == 1 && got.Artists[0] != tt.want[0] {
+				t.Errorf("Artists = %q, want %q", got.Artists, tt.want)
 			}
-			if got.Duration.Known() {
-				t.Errorf("Duration = %d, want 0 without a duration run", got.Duration.WholeSeconds())
+			if got.Length.Known() {
+				t.Errorf("Length = %d, want unknown without a duration run", got.Length.WholeSeconds())
 			}
 		})
 	}

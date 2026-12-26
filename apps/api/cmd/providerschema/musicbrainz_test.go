@@ -36,17 +36,12 @@ func testMusicBrainzSource(srv *httptest.Server) liveSource {
 
 func TestMusicBrainzSendsTheAdapterRequests(t *testing.T) {
 	cases := map[string]struct{ id, uri string }{
-		"search_recording":      {`artist:"Nia Archives" AND recording:"Sober Feels"`, "/recording/?query=artist%3A%22Nia+Archives%22+AND+recording%3A%22Sober+Feels%22&fmt=json&limit=15&inc=isrcs"},
-		"search_artist":         {"Nia Archives", "/artist/?query=Nia+Archives&fmt=json&limit=15"},
-		"search_release_group":  {"Silence Is Loud", "/release-group/?query=Silence+Is+Loud&fmt=json&limit=15"},
-		"isrc":                  {"QZHN42091541", "/isrc/QZHN42091541?fmt=json"},
-		"recording_detail":      {"r1", "/recording/r1?inc=isrcs+artist-credits+releases&fmt=json"},
-		"recording":             {"r1", "/recording/r1?inc=isrcs+artist-credits&fmt=json"},
-		"recording_works":       {"r1", "/recording/r1?inc=work-rels+artist-credits&fmt=json"},
-		"work":                  {"w1", "/work/w1?inc=recording-rels+artist-credits&fmt=json"},
-		"artist":                {"a1", "/artist/a1?inc=genres+ratings+url-rels&fmt=json"},
-		"release_group":         {"g1", "/release-group/g1?inc=genres+ratings&fmt=json"},
-		"browse_release_groups": {"a1", "/release-group?artist=a1&type=album%7Cep%7Csingle&fmt=json&limit=100&offset=0"},
+		"search_recording": {`artist:"Nia Archives" AND recording:"Sober Feels"`, "/recording/?query=artist%3A%22Nia+Archives%22+AND+recording%3A%22Sober+Feels%22&fmt=json&limit=15&inc=isrcs"},
+		"isrc":             {"QZHN42091541", "/isrc/QZHN42091541?fmt=json"},
+		"recording_detail": {"r1", "/recording/r1?inc=isrcs+artist-credits+releases&fmt=json"},
+		"recording":        {"r1", "/recording/r1?inc=isrcs+artist-credits&fmt=json"},
+		"recording_works":  {"r1", "/recording/r1?inc=work-rels+artist-credits&fmt=json"},
+		"work":             {"w1", "/work/w1?inc=recording-rels+artist-credits&fmt=json"},
 	}
 	for entity, c := range cases {
 		srv, seen := musicBrainzServer(t)
@@ -77,7 +72,7 @@ func TestMusicBrainzGivesUpWhenTheServerStaysBusy(t *testing.T) {
 		busy[i] = http.StatusServiceUnavailable
 	}
 	srv, seen := musicBrainzServer(t, busy...)
-	_, err := testMusicBrainzSource(srv).Resource(context.Background(), "artist", "a1")
+	_, err := testMusicBrainzSource(srv).Resource(context.Background(), "recording", "r1")
 	if err == nil || !strings.Contains(err.Error(), "status 503") || len(*seen) != musicBrainzRetries+1 {
 		t.Fatalf("got %v after %d calls", err, len(*seen))
 	}

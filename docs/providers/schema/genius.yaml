@@ -50,8 +50,7 @@ entities:
       - path: response.songs[].featured_artists
         type: array
         seen: [live]
-        read: false
-        unused: 'GAP: the song''s featured artists; an unreleased song is listed and searched for without them'
+        read: true
       - path: response.songs[].featured_artists[].api_path
         type: string
         seen: [live]
@@ -60,18 +59,15 @@ entities:
       - path: response.songs[].featured_artists[].header_image_url
         type: string
         seen: [live]
-        read: false
-        unused: 'GAP: the song''s featured artists; an unreleased song is listed and searched for without them'
+        read: true
       - path: response.songs[].featured_artists[].id
         type: number
         seen: [live]
-        read: false
-        unused: 'GAP: the song''s featured artists; an unreleased song is listed and searched for without them'
+        read: true
       - path: response.songs[].featured_artists[].image_url
         type: string
         seen: [live]
-        read: false
-        unused: 'GAP: the song''s featured artists; an unreleased song is listed and searched for without them'
+        read: true
       - path: response.songs[].featured_artists[].iq
         type: number
         seen: [live]
@@ -95,8 +91,7 @@ entities:
       - path: response.songs[].featured_artists[].url
         type: string
         seen: [live]
-        read: false
-        unused: 'GAP: the song''s featured artists; an unreleased song is listed and searched for without them'
+        read: true
       - path: response.songs[].full_title
         type: string
         seen: [live]
@@ -174,12 +169,12 @@ entities:
       - path: response.songs[].primary_artist.name
         type: string
         seen: [live]
-        read: true
+        read: false
+        unused: the lead artist's name; the listing is asked by the artist's Genius id, so the id says who leads
       - path: response.songs[].primary_artist.url
         type: string
         seen: [live]
-        read: false
-        unused: Genius web page link or path for lyrics and annotations; altune links nothing to Genius pages
+        read: true
       - path: response.songs[].primary_artist_names
         type: string
         seen: [live]
@@ -188,8 +183,7 @@ entities:
       - path: response.songs[].primary_artists
         type: array
         seen: [live]
-        read: false
-        unused: 'GAP: every primary artist of a duet ("PinkPantheress & Nia Archives"); the listing keeps a song only when primary_artist.id matches, so a duet led by the other artist is dropped'
+        read: true
       - path: response.songs[].primary_artists[].api_path
         type: string
         seen: [live]
@@ -198,18 +192,15 @@ entities:
       - path: response.songs[].primary_artists[].header_image_url
         type: string
         seen: [live]
-        read: false
-        unused: 'GAP: every primary artist of a duet ("PinkPantheress & Nia Archives"); the listing keeps a song only when primary_artist.id matches, so a duet led by the other artist is dropped'
+        read: true
       - path: response.songs[].primary_artists[].id
         type: number
         seen: [live]
-        read: false
-        unused: 'GAP: every primary artist of a duet ("PinkPantheress & Nia Archives"); the listing keeps a song only when primary_artist.id matches, so a duet led by the other artist is dropped'
+        read: true
       - path: response.songs[].primary_artists[].image_url
         type: string
         seen: [live]
-        read: false
-        unused: 'GAP: every primary artist of a duet ("PinkPantheress & Nia Archives"); the listing keeps a song only when primary_artist.id matches, so a duet led by the other artist is dropped'
+        read: true
       - path: response.songs[].primary_artists[].iq
         type: number
         seen: [live]
@@ -233,8 +224,7 @@ entities:
       - path: response.songs[].primary_artists[].url
         type: string
         seen: [live]
-        read: false
-        unused: 'GAP: every primary artist of a duet ("PinkPantheress & Nia Archives"); the listing keeps a song only when primary_artist.id matches, so a duet led by the other artist is dropped'
+        read: true
       - path: response.songs[].pyongs_count
         type: null|number
         seen: [live]
@@ -245,31 +235,22 @@ entities:
         seen: [live]
         read: false
         unused: Genius page listing samples, remixes and covers of the song; not followed
-      - path: response.songs[].release_date
-        type: unseen
-        seen: []
-        read: true
-        absent: 'BUG: geniusSong carries release_date, which only the /songs/{id} detail sends; this listing sends release_date_components instead, so toUnreleasedSong never gets a date'
       - path: response.songs[].release_date_components
         type: null|object
         seen: [live]
-        read: false
-        unused: 'GAP: the only structured release date the listing sends; the adapter reads release_date, which this endpoint never sends, so unreleased songs get no date'
+        read: true
       - path: response.songs[].release_date_components.day
         type: number
         seen: [live]
-        read: false
-        unused: 'GAP: the only structured release date the listing sends; the adapter reads release_date, which this endpoint never sends, so unreleased songs get no date'
+        read: true
       - path: response.songs[].release_date_components.month
         type: number
         seen: [live]
-        read: false
-        unused: 'GAP: the only structured release date the listing sends; the adapter reads release_date, which this endpoint never sends, so unreleased songs get no date'
+        read: true
       - path: response.songs[].release_date_components.year
         type: number
         seen: [live]
-        read: false
-        unused: 'GAP: the only structured release date the listing sends; the adapter reads release_date, which this endpoint never sends, so unreleased songs get no date'
+        read: true
       - path: response.songs[].release_date_for_display
         type: null|string
         seen: [live]
@@ -405,8 +386,7 @@ entities:
       - path: response.hits[].result.featured_artists
         type: array
         seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); the artwork resolver uses a hit only for its images and primary artist name
+        read: true
       - path: response.hits[].result.featured_artists[].api_path
         type: string
         seen: [live]
@@ -415,18 +395,15 @@ entities:
       - path: response.hits[].result.featured_artists[].header_image_url
         type: string
         seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); the artwork resolver uses a hit only for its images and primary artist name
+        read: true
       - path: response.hits[].result.featured_artists[].id
         type: number
         seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); the artwork resolver uses a hit only for its images and primary artist name
+        read: true
       - path: response.hits[].result.featured_artists[].image_url
         type: string
         seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); the artwork resolver uses a hit only for its images and primary artist name
+        read: true
       - path: response.hits[].result.featured_artists[].iq
         type: number
         seen: [live]
@@ -450,368 +427,7 @@ entities:
       - path: response.hits[].result.featured_artists[].url
         type: string
         seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); the artwork resolver uses a hit only for its images and primary artist name
-      - path: response.hits[].result.full_title
-        type: string
-        seen: [live]
-        read: false
-        unused: '"title by artist" display text; title and primary artist are listed separately'
-      - path: response.hits[].result.header_image_thumbnail_url
-        type: string
-        seen: [live]
-        read: false
-        unused: 300px thumbnail of an image whose full-size URL is listed beside it
-      - path: response.hits[].result.header_image_url
-        type: string
-        seen: [live]
         read: true
-      - path: response.hits[].result.id
-        type: number
-        seen: [live]
-        read: false
-        unused: the song's Genius id; the artwork resolver uses a hit only for its images and primary artist name
-      - path: response.hits[].result.lyrics_owner_id
-        type: number
-        seen: [live]
-        read: false
-        unused: Genius community activity on the lyrics page (annotations, pyongs, pending edits, lyrics owner, lyrics state); not about the music
-      - path: response.hits[].result.lyrics_state
-        type: string
-        seen: [live]
-        read: false
-        unused: Genius community activity on the lyrics page (annotations, pyongs, pending edits, lyrics owner, lyrics state); not about the music
-      - path: response.hits[].result.path
-        type: string
-        seen: [live]
-        read: false
-        unused: Genius web page link or path for lyrics and annotations; altune links nothing to Genius pages
-      - path: response.hits[].result.pending_lyrics_edits_count
-        type: number
-        seen: [live]
-        read: false
-        unused: Genius community activity on the lyrics page (annotations, pyongs, pending edits, lyrics owner, lyrics state); not about the music
-      - path: response.hits[].result.primary_artist
-        type: object
-        seen: [live]
-        read: true
-      - path: response.hits[].result.primary_artist.api_path
-        type: string
-        seen: [live]
-        read: false
-        unused: Genius API path built from the id; nothing follows it
-      - path: response.hits[].result.primary_artist.header_image_url
-        type: string
-        seen: [live]
-        read: false
-        unused: the artist's banner image; the artwork resolver uses a hit only for its images and primary artist name and artist photo
-      - path: response.hits[].result.primary_artist.id
-        type: number
-        seen: [live]
-        read: false
-        unused: the artist's Genius id; the artwork resolver uses a hit only for its images and primary artist name
-      - path: response.hits[].result.primary_artist.image_url
-        type: string
-        seen: [live]
-        read: true
-      - path: response.hits[].result.primary_artist.iq
-        type: number
-        seen: [live]
-        read: false
-        unused: Genius community IQ and verification flags of the artist account; not about the music
-      - path: response.hits[].result.primary_artist.is_meme_verified
-        type: boolean
-        seen: [live]
-        read: false
-        unused: Genius community IQ and verification flags of the artist account; not about the music
-      - path: response.hits[].result.primary_artist.is_verified
-        type: boolean
-        seen: [live]
-        read: false
-        unused: Genius community IQ and verification flags of the artist account; not about the music
-      - path: response.hits[].result.primary_artist.name
-        type: string
-        seen: [live]
-        read: true
-      - path: response.hits[].result.primary_artist.url
-        type: string
-        seen: [live]
-        read: false
-        unused: Genius web page link or path for lyrics and annotations; altune links nothing to Genius pages
-      - path: response.hits[].result.primary_artist_names
-        type: string
-        seen: [live]
-        read: false
-        unused: the artist credit as joined display text; the artist objects carry the same names
-      - path: response.hits[].result.primary_artists
-        type: array
-        seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); the artwork resolver uses a hit only for its images and primary artist name
-      - path: response.hits[].result.primary_artists[].api_path
-        type: string
-        seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); the artwork resolver uses a hit only for its images and primary artist name
-      - path: response.hits[].result.primary_artists[].header_image_url
-        type: string
-        seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); the artwork resolver uses a hit only for its images and primary artist name
-      - path: response.hits[].result.primary_artists[].id
-        type: number
-        seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); the artwork resolver uses a hit only for its images and primary artist name
-      - path: response.hits[].result.primary_artists[].image_url
-        type: string
-        seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); the artwork resolver uses a hit only for its images and primary artist name
-      - path: response.hits[].result.primary_artists[].iq
-        type: number
-        seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); the artwork resolver uses a hit only for its images and primary artist name
-      - path: response.hits[].result.primary_artists[].is_meme_verified
-        type: boolean
-        seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); the artwork resolver uses a hit only for its images and primary artist name
-      - path: response.hits[].result.primary_artists[].is_verified
-        type: boolean
-        seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); the artwork resolver uses a hit only for its images and primary artist name
-      - path: response.hits[].result.primary_artists[].name
-        type: string
-        seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); the artwork resolver uses a hit only for its images and primary artist name
-      - path: response.hits[].result.primary_artists[].url
-        type: string
-        seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); the artwork resolver uses a hit only for its images and primary artist name
-      - path: response.hits[].result.pyongs_count
-        type: null|number
-        seen: [live]
-        read: false
-        unused: Genius community activity on the lyrics page (annotations, pyongs, pending edits, lyrics owner, lyrics state); not about the music
-      - path: response.hits[].result.relationships_index_url
-        type: string
-        seen: [live]
-        read: false
-        unused: Genius page listing samples, remixes and covers of the song; not followed
-      - path: response.hits[].result.release_date_components
-        type: null|object
-        seen: [live]
-        read: false
-        unused: the release date split into year, month, day (day null when unknown); the artwork resolver uses a hit only for its images and primary artist name
-      - path: response.hits[].result.release_date_components.day
-        type: null|number
-        seen: [live]
-        read: false
-        unused: the release date split into year, month, day (day null when unknown); the artwork resolver uses a hit only for its images and primary artist name
-      - path: response.hits[].result.release_date_components.month
-        type: number
-        seen: [live]
-        read: false
-        unused: the release date split into year, month, day (day null when unknown); the artwork resolver uses a hit only for its images and primary artist name
-      - path: response.hits[].result.release_date_components.year
-        type: number
-        seen: [live]
-        read: false
-        unused: the release date split into year, month, day (day null when unknown); the artwork resolver uses a hit only for its images and primary artist name
-      - path: response.hits[].result.release_date_for_display
-        type: null|string
-        seen: [live]
-        read: false
-        unused: the release date as display text ("August 7, 2020", "Aug. 7, 2020")
-      - path: response.hits[].result.release_date_with_abbreviated_month_for_display
-        type: null|string
-        seen: [live]
-        read: false
-        unused: the release date as display text ("August 7, 2020", "Aug. 7, 2020")
-      - path: response.hits[].result.song_art_image_thumbnail_url
-        type: string
-        seen: [live]
-        read: false
-        unused: 300px thumbnail of an image whose full-size URL is listed beside it
-      - path: response.hits[].result.song_art_image_url
-        type: string
-        seen: [live]
-        read: true
-      - path: response.hits[].result.stats
-        type: object
-        seen: [live]
-        read: false
-        unused: page views, concurrent readers, hot flag and unreviewed annotation count; not about the music
-      - path: response.hits[].result.stats.concurrents
-        type: number
-        seen: [live]
-        read: false
-        unused: page views, concurrent readers, hot flag and unreviewed annotation count; not about the music
-      - path: response.hits[].result.stats.hot
-        type: boolean
-        seen: [live]
-        read: false
-        unused: page views, concurrent readers, hot flag and unreviewed annotation count; not about the music
-      - path: response.hits[].result.stats.pageviews
-        type: number
-        seen: [live]
-        read: false
-        unused: page views, concurrent readers, hot flag and unreviewed annotation count; not about the music
-      - path: response.hits[].result.stats.unreviewed_annotations
-        type: number
-        seen: [live]
-        read: false
-        unused: page views, concurrent readers, hot flag and unreviewed annotation count; not about the music
-      - path: response.hits[].result.title
-        type: string
-        seen: [live]
-        read: false
-        unused: 'GAP: the hit''s song title; the resolver takes the first hit''s art without checking the title, so a loose hit ("Subnation Gunshot" returns Finnegans Wake) gives the wrong cover'
-      - path: response.hits[].result.title_with_featured
-        type: string
-        seen: [live]
-        read: false
-        unused: the title with "(Ft. ...)" appended; title and featured artists are listed separately
-      - path: response.hits[].result.url
-        type: string
-        seen: [live]
-        read: false
-        unused: Genius web page link or path for lyrics and annotations; altune links nothing to Genius pages
-      - path: response.hits[].type
-        type: string
-        seen: [live]
-        read: false
-        unused: the hit kind, "song" in every fixture
-  search_songs:
-    fixtures:
-      - id: Nia Archives
-        why: Nia Archives artist query, the catalog's first try
-      - id: Nia Archives Baianá
-        why: artist plus known title, the catalog's hint query
-      - id: Cardi B WAP
-        why: explicit hit with clean, demo and translation pages
-      - id: Subnation Gunshot
-        why: Luvleh Mix DJ-mix track Genius lacks, so only loose matches
-      - id: qxzvbnmwplk
-        why: 'sparse: a query with no hits'
-    fields:
-      - path: meta
-        type: object
-        seen: [live]
-        read: false
-        unused: echo of the HTTP status (200); the HTTP status itself already says it
-      - path: meta.status
-        type: number
-        seen: [live]
-        read: false
-        unused: echo of the HTTP status (200); the HTTP status itself already says it
-      - path: response
-        type: object
-        seen: [live]
-        read: true
-      - path: response.hits
-        type: array
-        seen: [live]
-        read: true
-      - path: response.hits[].highlights
-        type: array
-        seen: [live]
-        read: false
-        unused: Genius search ranking internals (index, highlights, matched and exact words, typos); the hit order is enough
-      - path: response.hits[].index
-        type: string
-        seen: [live]
-        read: false
-        unused: Genius search ranking internals (index, highlights, matched and exact words, typos); the hit order is enough
-      - path: response.hits[].matched_words
-        type: number
-        seen: [live]
-        read: false
-        unused: Genius search ranking internals (index, highlights, matched and exact words, typos); the hit order is enough
-      - path: response.hits[].nb_exact_words
-        type: number
-        seen: [live]
-        read: false
-        unused: Genius search ranking internals (index, highlights, matched and exact words, typos); the hit order is enough
-      - path: response.hits[].nb_typos
-        type: number
-        seen: [live]
-        read: false
-        unused: Genius search ranking internals (index, highlights, matched and exact words, typos); the hit order is enough
-      - path: response.hits[].result
-        type: object
-        seen: [live]
-        read: true
-      - path: response.hits[].result.annotation_count
-        type: number
-        seen: [live]
-        read: false
-        unused: Genius community activity on the lyrics page (annotations, pyongs, pending edits, lyrics owner, lyrics state); not about the music
-      - path: response.hits[].result.api_path
-        type: string
-        seen: [live]
-        read: false
-        unused: Genius API path built from the id; nothing follows it
-      - path: response.hits[].result.artist_names
-        type: string
-        seen: [live]
-        read: false
-        unused: the artist credit as joined display text; the artist objects carry the same names
-      - path: response.hits[].result.featured_artists
-        type: array
-        seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); FindArtistID uses a hit only to find the primary artist's id by name
-      - path: response.hits[].result.featured_artists[].api_path
-        type: string
-        seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); FindArtistID uses a hit only to find the primary artist's id by name
-      - path: response.hits[].result.featured_artists[].header_image_url
-        type: string
-        seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); FindArtistID uses a hit only to find the primary artist's id by name
-      - path: response.hits[].result.featured_artists[].id
-        type: number
-        seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); FindArtistID uses a hit only to find the primary artist's id by name
-      - path: response.hits[].result.featured_artists[].image_url
-        type: string
-        seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); FindArtistID uses a hit only to find the primary artist's id by name
-      - path: response.hits[].result.featured_artists[].iq
-        type: number
-        seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); FindArtistID uses a hit only to find the primary artist's id by name
-      - path: response.hits[].result.featured_artists[].is_meme_verified
-        type: boolean
-        seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); FindArtistID uses a hit only to find the primary artist's id by name
-      - path: response.hits[].result.featured_artists[].is_verified
-        type: boolean
-        seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); FindArtistID uses a hit only to find the primary artist's id by name
-      - path: response.hits[].result.featured_artists[].name
-        type: string
-        seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); FindArtistID uses a hit only to find the primary artist's id by name
-      - path: response.hits[].result.featured_artists[].url
-        type: string
-        seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); FindArtistID uses a hit only to find the primary artist's id by name
       - path: response.hits[].result.full_title
         type: string
         seen: [live]
@@ -889,12 +505,12 @@ entities:
       - path: response.hits[].result.primary_artist.name
         type: string
         seen: [live]
-        read: true
+        read: false
+        unused: the lead artist's name; FindArtist matches the artist by the Genius page its url names, never by name
       - path: response.hits[].result.primary_artist.url
         type: string
         seen: [live]
-        read: false
-        unused: Genius web page link or path for lyrics and annotations; altune links nothing to Genius pages
+        read: true
       - path: response.hits[].result.primary_artist_names
         type: string
         seen: [live]
@@ -903,53 +519,48 @@ entities:
       - path: response.hits[].result.primary_artists
         type: array
         seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); FindArtistID uses a hit only to find the primary artist's id by name
+        read: true
       - path: response.hits[].result.primary_artists[].api_path
         type: string
         seen: [live]
         read: false
-        unused: a Genius artist object (id, name, images, page links); FindArtistID uses a hit only to find the primary artist's id by name
+        unused: a Genius artist object (id, name, images, page links); the artwork resolver uses a hit only for its images and primary artist name
       - path: response.hits[].result.primary_artists[].header_image_url
         type: string
         seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); FindArtistID uses a hit only to find the primary artist's id by name
+        read: true
       - path: response.hits[].result.primary_artists[].id
         type: number
         seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); FindArtistID uses a hit only to find the primary artist's id by name
+        read: true
       - path: response.hits[].result.primary_artists[].image_url
         type: string
         seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); FindArtistID uses a hit only to find the primary artist's id by name
+        read: true
       - path: response.hits[].result.primary_artists[].iq
         type: number
         seen: [live]
         read: false
-        unused: a Genius artist object (id, name, images, page links); FindArtistID uses a hit only to find the primary artist's id by name
+        unused: a Genius artist object (id, name, images, page links); the artwork resolver uses a hit only for its images and primary artist name
       - path: response.hits[].result.primary_artists[].is_meme_verified
         type: boolean
         seen: [live]
         read: false
-        unused: a Genius artist object (id, name, images, page links); FindArtistID uses a hit only to find the primary artist's id by name
+        unused: a Genius artist object (id, name, images, page links); the artwork resolver uses a hit only for its images and primary artist name
       - path: response.hits[].result.primary_artists[].is_verified
         type: boolean
         seen: [live]
         read: false
-        unused: a Genius artist object (id, name, images, page links); FindArtistID uses a hit only to find the primary artist's id by name
+        unused: a Genius artist object (id, name, images, page links); the artwork resolver uses a hit only for its images and primary artist name
       - path: response.hits[].result.primary_artists[].name
         type: string
         seen: [live]
         read: false
-        unused: a Genius artist object (id, name, images, page links); FindArtistID uses a hit only to find the primary artist's id by name
+        unused: a Genius artist object (id, name, images, page links); the artwork resolver uses a hit only for its images and primary artist name
       - path: response.hits[].result.primary_artists[].url
         type: string
         seen: [live]
-        read: false
-        unused: a Genius artist object (id, name, images, page links); FindArtistID uses a hit only to find the primary artist's id by name
+        read: true
       - path: response.hits[].result.pyongs_count
         type: null|number
         seen: [live]
@@ -960,31 +571,22 @@ entities:
         seen: [live]
         read: false
         unused: Genius page listing samples, remixes and covers of the song; not followed
-      - path: response.hits[].result.release_date
-        type: unseen
-        seen: []
-        read: true
-        absent: geniusSong is shared with the artist_songs listing; search hits never send release_date (only /songs/{id} does) and FindArtistID uses only the primary artist
       - path: response.hits[].result.release_date_components
         type: null|object
         seen: [live]
-        read: false
-        unused: the release date split into year, month, day (day null when unknown); FindArtistID uses a hit only to find the primary artist's id by name
+        read: true
       - path: response.hits[].result.release_date_components.day
         type: null|number
         seen: [live]
-        read: false
-        unused: the release date split into year, month, day (day null when unknown); FindArtistID uses a hit only to find the primary artist's id by name
+        read: true
       - path: response.hits[].result.release_date_components.month
         type: number
         seen: [live]
-        read: false
-        unused: the release date split into year, month, day (day null when unknown); FindArtistID uses a hit only to find the primary artist's id by name
+        read: true
       - path: response.hits[].result.release_date_components.year
         type: number
         seen: [live]
-        read: false
-        unused: the release date split into year, month, day (day null when unknown); FindArtistID uses a hit only to find the primary artist's id by name
+        read: true
       - path: response.hits[].result.release_date_for_display
         type: null|string
         seen: [live]

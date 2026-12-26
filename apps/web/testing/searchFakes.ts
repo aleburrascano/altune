@@ -13,7 +13,6 @@ import {
 } from '@features/search';
 import type { AlbumPage } from '@features/search/core/albumPage';
 import type { ArtistPage } from '@features/search/core/artistPage';
-import type { Credits, ReleaseFacts } from '@features/search/core/enrichment';
 import type { Hit } from '@features/search/core/hit';
 import { NO_DETAILS } from '@features/search/core/hit';
 import type { HitList } from '@features/search/core/listView';
@@ -106,31 +105,6 @@ export function unreleasedHitOf(overrides: Partial<UnreleasedHit> = {}): Unrelea
     audioLinks: [],
     ownedTrackId: null,
     ownedStatus: null,
-    ...overrides,
-  };
-}
-
-export function releaseFactsOf(overrides: Partial<ReleaseFacts> = {}): ReleaseFacts {
-  return {
-    year: null,
-    genres: [],
-    rating: null,
-    ratingVotes: 0,
-    primaryType: null,
-    secondaryTypes: [],
-    artworkUrl: null,
-    degraded: false,
-    ...overrides,
-  };
-}
-
-export function creditsOf(overrides: Partial<Credits> = {}): Credits {
-  return {
-    featuredArtists: [],
-    genres: [],
-    label: null,
-    explicit: false,
-    degraded: false,
     ...overrides,
   };
 }
@@ -239,20 +213,16 @@ export function fakeSearchPorts(overrides: Partial<SearchPorts> = {}): SearchPor
   return {
     search: {
       search: () => Promise.resolve(pageOf()),
-      suggest: () => Promise.resolve([]),
       listHistory: () => Promise.resolve([]),
       recordHistory: () => Promise.resolve(),
       clearHistory: () => Promise.resolve(),
       searchUnreleased: () => Promise.resolve([]),
     },
     detail: {
-      relatedTracks: () => Promise.resolve(hitListOf([])),
       artistPage: () => Promise.resolve(artistPageOf()),
       albumPage: () => Promise.resolve(albumPageOf()),
       artistUnreleased: () => Promise.resolve({ items: [], count: 0, pending: false }),
       libraryTracks: () => Promise.resolve(libraryPageOf()),
-      releaseFacts: () => Promise.resolve(releaseFactsOf()),
-      credits: () => Promise.resolve(creditsOf()),
       reportWrongAlbum: () => Promise.resolve(),
     },
     favorites: {

@@ -2,6 +2,8 @@ package wiring
 
 import (
 	"altune/api/platform/outbound"
+	"altune/api/search/internal/adapters/cache"
+	"altune/api/search/internal/adapters/fansheets"
 	"altune/api/search/internal/adapters/genius"
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/itunes"
@@ -22,7 +24,7 @@ type unreleasedParts struct {
 	worker  *shellunreleased.Worker
 }
 
-func newUnreleasedParts(d Deps, sheets ports.FanSheets, owned ports.OwnedSongs) (unreleasedParts, error) {
+func newUnreleasedParts(d Deps, owned ports.OwnedSongs) (unreleasedParts, error) {
 	if d.Pool == nil || d.Replay {
 		return unreleasedParts{}, nil
 	}
@@ -35,14 +37,31 @@ func newUnreleasedParts(d Deps, sheets ports.FanSheets, owned ports.OwnedSongs) 
 	if err != nil {
 		return unreleasedParts{}, fmt.Errorf("build the unreleased handler: %w", err)
 	}
-	if sheets == nil || d.Providers.GeniusAccessToken == "" || d.Providers.MusicBrainzUserAgent == "" {
+	if d.Providers.GoogleSheetsAPIKey == "" || d.Providers.GeniusAccessToken == "" || d.Providers.MusicBrainzUserAgent == "" {
 		return unreleasedParts{handler: h}, nil
+	}
+	sheets, err := newFanSheets(d)
+	if err != nil {
+		return unreleasedParts{}, err
 	}
 	worker, err := newUnreleasedWorker(d, builds, sheets)
 	if err != nil {
 		return unreleasedParts{}, err
 	}
 	return unreleasedParts{handler: h, worker: worker}, nil
+}
+
+func newFanSheets(d Deps) (*fansheets.Client, error) {
+	index, err := cache.NewRedisTrackerIndexCache(d.Redis, cache.NewSignal(d.CacheOps, clock.Now))
+	if err != nil {
+		return nil, fmt.Errorf("build the tracker index cache: %w", err)
+	}
+	client := outbound.MustNewClient("search-providers", outbound.Policy{Timeout: d.ProviderTimeout, Retry: outbound.RetryByTransport, Breaker: outbound.BreakerNone}, d.Transport)
+	sheets, err := fansheets.NewClient(client, d.Providers.GoogleSheetsAPIKey, d.Providers.TrackerHubSheetID, index)
+	if err != nil {
+		return nil, fmt.Errorf("build the tracker sheet client: %w", err)
+	}
+	return sheets, nil
 }
 
 func newUnreleasedWorker(d Deps, builds ports.UnreleasedBuilds, sheets ports.FanSheets) (*shellunreleased.Worker, error) {

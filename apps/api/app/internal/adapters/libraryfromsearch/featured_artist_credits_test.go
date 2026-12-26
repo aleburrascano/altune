@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -54,7 +55,7 @@ func (s *stubSource) FeaturedArtists(_ context.Context, artist, title string) ([
 
 func TestFeaturedArtistCredits_CarriesEachArtistsIdentityInOrder(t *testing.T) {
 	source := &stubSource{feats: []search.FeaturedArtist{
-		{Name: "Guest", MBID: "f27ec8db-af05-4f36-916e-3d57f91ecf5e", DeezerID: 259, Role: "featured"},
+		{Name: "Guest", MBID: "f27ec8db-af05-4f36-916e-3d57f91ecf5e", Role: "featured"},
 		{Name: "  Unnamed  "},
 	}}
 
@@ -64,7 +65,7 @@ func TestFeaturedArtistCredits_CarriesEachArtistsIdentityInOrder(t *testing.T) {
 	}
 
 	want := []library.FeaturedArtistCredit{
-		{Name: "Guest", MBID: "f27ec8db-af05-4f36-916e-3d57f91ecf5e", DeezerID: 259},
+		{Name: "Guest", MBID: "f27ec8db-af05-4f36-916e-3d57f91ecf5e"},
 		{Name: "  Unnamed  "},
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -75,6 +76,19 @@ func TestFeaturedArtistCredits_CarriesEachArtistsIdentityInOrder(t *testing.T) {
 	}
 }
 
+func TestKnownCatalogProviders_AcceptTheProviderSearchAnswersFrom(t *testing.T) {
+	found, err := searchtest.NewTracks(t, searchtest.FoundTrack{Title: "Song", Artists: []string{"Artist"}, YouTube: "c-8abSPAPOU"}).
+		FindRecordings(t.Context(), "Artist Song", 1)
+	if err != nil || len(found) != 1 || len(found[0].Sources) == 0 {
+		t.Fatalf("FindRecordings = %+v, %v; want the one song with its source", found, err)
+	}
+	for _, source := range found[0].Sources {
+		if !slices.Contains(librarytest.KnownCatalogProviders(), source.Provider) {
+			t.Errorf("search answers from %q, which catalog source validation rejects", source.Provider)
+		}
+	}
+}
+
 func TestFeaturedArtistCredits_ReturnsDiscoverysError(t *testing.T) {
 	cause := errors.New("provider down")
 
@@ -82,29 +96,5 @@ func TestFeaturedArtistCredits_ReturnsDiscoverysError(t *testing.T) {
 
 	if !errors.Is(err, cause) || got != nil {
 		t.Errorf("credits = %v, err = %v; want none and %v", got, err, cause)
-	}
-}
-
-func liveDiscoveryProviderNames() []string {
-	var names []string
-	for _, p := range searchtest.SearchProviders() {
-		names = append(names, p.String())
-	}
-	return names
-}
-
-func TestKnownCatalogProviders_AcceptEveryLiveDiscoveryProvider(t *testing.T) {
-	accepted := map[string]bool{}
-	for _, name := range librarytest.KnownCatalogProviders() {
-		accepted[name] = true
-	}
-	live := liveDiscoveryProviderNames()
-	if len(live) == 0 {
-		t.Fatal("discovery parses none of its own provider names")
-	}
-	for _, name := range live {
-		if !accepted[name] {
-			t.Errorf("discovery provider %q is rejected by catalog source validation", name)
-		}
 	}
 }

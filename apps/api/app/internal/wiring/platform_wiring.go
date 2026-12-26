@@ -147,7 +147,6 @@ func (a *observeWiring) wireObserve(ctx context.Context, r *chi.Mux, verifier au
 		Events:      a.eventFeed,
 		Acquisition: a.observeAcquisition(),
 		LiveMetrics: monitoring.NewLiveMetrics(a.liveSources()),
-		Discography: monitoringfromsearch.NewDiscographyQualityReader(search.NewPostgresEventStore(a.pool, clock.Now)),
 		Shutdown:    a.lifecycleDone,
 	}
 	mountObserve(r, verifier, a.metrics, a.cfg.OverseerPrincipalID, monitoring.New(deps))

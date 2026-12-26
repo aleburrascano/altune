@@ -4,19 +4,176 @@ import (
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/ports"
 	shellevent "altune/api/search/internal/shell/event"
 	shellfavorite "altune/api/search/internal/shell/favorite"
 	shellhistory "altune/api/search/internal/shell/history"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/clock"
+	"altune/api/shared/httpserver"
 	"altune/api/shared/ids"
+	"altune/api/shared/logging"
+	"altune/api/shared/requestuser"
+	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 )
+
+var (
+	discTestUserUUID = uuid.MustParse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+	discTestUserId   = ids.NewUserId(discTestUserUUID)
+	otherTestUserId  = ids.NewUserId(uuid.MustParse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"))
+)
+
+func signedInAs(userFor func(token string) ids.UserId) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			token, signedIn := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+			if !signedIn {
+				next.ServeHTTP(w, r)
+				return
+			}
+			userId := userFor(token)
+			ctx := logging.ContextWithSubjectUser(requestuser.ContextWithUserID(r.Context(), userId), userId.String())
+			next.ServeHTTP(w, r.WithContext(ctx))
+		})
+	}
+}
+
+var discAsTestUser = signedInAs(func(string) ids.UserId { return discTestUserId })
+
+var discAsTokenUser = signedInAs(func(token string) ids.UserId {
+	if token == "other" {
+		return otherTestUserId
+	}
+	return discTestUserId
+})
+
+const mobileOutboxEventID = "3f2b8c1e-9a4d-4e6f-b1c2-7d8e9f0a1b2c"
+
+var errStoreFailed = errors.New("store failed")
+
+type fakeSearchHistoryRepo struct {
+	entries   []*core.SearchHistoryEntry
+	err       error
+	lastLimit int
+}
+
+func (r *fakeSearchHistoryRepo) Insert(_ context.Context, entry *core.SearchHistoryEntry) error {
+	if r.err != nil {
+		return r.err
+	}
+	r.entries = append(r.entries, entry)
+	return nil
+}
+
+func (r *fakeSearchHistoryRepo) TrimToN(context.Context, ids.UserId, int) error {
+	return nil
+}
+
+func (r *fakeSearchHistoryRepo) ListDistinctRecent(_ context.Context, _ ids.UserId, limit int) ([]*core.SearchHistoryEntry, error) {
+	r.lastLimit = limit
+	if r.err != nil {
+		return nil, r.err
+	}
+	return r.entries[:min(limit, len(r.entries))], nil
+}
+
+func (r *fakeSearchHistoryRepo) EraseSearchTextForUser(context.Context, ids.UserId) error {
+	if r.err != nil {
+		return r.err
+	}
+	r.entries = nil
+	return nil
+}
+
+func discServe(t *testing.T, router chi.Router, method, path string, body io.Reader) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), method, path, body)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	req.Header.Set("Authorization", "Bearer fake-token")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	return rec
+}
+
+func serveAs(t *testing.T, router chi.Router, token, method, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), method, path, nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	return rec
+}
+
+func discJsonBody(t *testing.T, v any) *bytes.Buffer {
+	t.Helper()
+	buf := &bytes.Buffer{}
+	if err := json.NewEncoder(buf).Encode(v); err != nil {
+		t.Fatalf("discJsonBody: %v", err)
+	}
+	return buf
+}
+
+func discDecodeJSON(t *testing.T, rec *httptest.ResponseRecorder, dst any) {
+	t.Helper()
+	if err := json.NewDecoder(rec.Body).Decode(dst); err != nil {
+		t.Fatalf("discDecodeJSON: %v (body: %s)", err, rec.Body.String())
+	}
+}
+
+func discAssertStatus(t *testing.T, rec *httptest.ResponseRecorder, want int) {
+	t.Helper()
+	if rec.Code != want {
+		t.Errorf("status = %d, want %d (body: %s)", rec.Code, want, rec.Body.String())
+	}
+}
+
+func assertErrorCode(t *testing.T, rec *httptest.ResponseRecorder, wantStatus int, wantCode string) {
+	t.Helper()
+	discAssertStatus(t, rec, wantStatus)
+	if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
+		t.Errorf("Content-Type = %q, want application/problem+json", ct)
+	}
+	var resp httpserver.Problem
+	discDecodeJSON(t, rec, &resp)
+	if resp.Code != wantCode {
+		t.Errorf("code = %q, want %q (detail: %q)", resp.Code, wantCode, resp.Detail)
+	}
+}
+
+func assertRateLimited(t *testing.T, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	if rec.Header().Get("Retry-After") == "" {
+		t.Error("throttled response has no Retry-After header")
+	}
+	assertErrorCode(t, rec, http.StatusTooManyRequests, "discovery.rate_limited")
+}
+
+func captureLogs(t *testing.T) *logging.RingBuffer {
+	t.Helper()
+	return logging.CaptureRing(t, "info")
+}
+
+func findRecord(ring *logging.RingBuffer, msg string) (logging.CapturedRecord, bool) {
+	for _, r := range ring.Snapshot() {
+		if r.Message == msg {
+			return r, true
+		}
+	}
+	return logging.CapturedRecord{}, false
+}
 
 type searchPaths struct {
 	router    chi.Router
@@ -25,20 +182,48 @@ type searchPaths struct {
 	events    *memory.FakeEventStore
 }
 
+type pathsSetup struct {
+	limits       handler.DiscoveryRateLimits
+	now          clock.Func
+	signIn       func(http.Handler) http.Handler
+	favorites    ports.FavoritesRepository
+	clientEvents handler.ClientEventSink
+}
+
 func newSearchPaths(t *testing.T) searchPaths {
 	t.Helper()
+	return newSearchPathsWith(t, pathsSetup{})
+}
+
+func newSearchPathsWith(t *testing.T, setup pathsSetup) searchPaths {
+	t.Helper()
 	p := searchPaths{history: &fakeSearchHistoryRepo{}, favorites: &memory.FakeFavoritesRepo{}, events: &memory.FakeEventStore{}}
+	signIn := setup.signIn
+	if signIn == nil {
+		signIn = discAsTestUser
+	}
 	r := chi.NewRouter()
-	r.Use(discAsTestUser)
-	for _, part := range searchParts(t, p) {
+	r.Use(signIn)
+	for _, part := range searchParts(t, p, setup) {
 		part.Mount(r)
 	}
 	p.router = r
 	return p
 }
 
-func searchParts(t *testing.T, p searchPaths) []interface{ Mount(chi.Router) } {
+func limitOr(limit handler.RequestLimit) handler.RequestLimit {
+	if limit.Max == 0 {
+		return roomyLimit
+	}
+	return limit
+}
+
+func searchParts(t *testing.T, p searchPaths, setup pathsSetup) []interface{ Mount(chi.Router) } {
 	t.Helper()
+	now := setup.now
+	if now == nil {
+		now = clock.Now
+	}
 	lister, err := shellhistory.NewLister(p.history)
 	if err != nil {
 		t.Fatalf("NewLister: %v", err)
@@ -47,15 +232,19 @@ func searchParts(t *testing.T, p searchPaths) []interface{ Mount(chi.Router) } {
 		List:   lister,
 		Record: shellhistory.MustNewRecorder(p.history, clock.Now, ids.Real),
 		Clear:  shellhistory.MustNewClearer(p.history, clock.Now),
-	}, roomyLimit, clock.Now)
+	}, limitOr(setup.limits.History), now)
 	if err != nil {
 		t.Fatalf("NewHistoryHandler: %v", err)
 	}
-	favorites, err := shellfavorite.New(p.favorites)
+	var favoritesRepo ports.FavoritesRepository = p.favorites
+	if setup.favorites != nil {
+		favoritesRepo = setup.favorites
+	}
+	favorites, err := shellfavorite.New(favoritesRepo)
 	if err != nil {
 		t.Fatalf("favorite.New: %v", err)
 	}
-	favorite, err := handler.NewFavoriteHandler(favorites, roomyLimit, clock.Now)
+	favorite, err := handler.NewFavoriteHandler(favorites, limitOr(setup.limits.Favorites), now)
 	if err != nil {
 		t.Fatalf("NewFavoriteHandler: %v", err)
 	}
@@ -63,7 +252,11 @@ func searchParts(t *testing.T, p searchPaths) []interface{ Mount(chi.Router) } {
 	if err != nil {
 		t.Fatalf("NewRecorder: %v", err)
 	}
-	event, err := handler.NewEventHandler(recorder, handler.NoClientEvents{}, roomyLimit, clock.Now)
+	var sink handler.ClientEventSink = handler.NoClientEvents{}
+	if setup.clientEvents != nil {
+		sink = setup.clientEvents
+	}
+	event, err := handler.NewEventHandler(recorder, sink, limitOr(setup.limits.Events), now)
 	if err != nil {
 		t.Fatalf("NewEventHandler: %v", err)
 	}

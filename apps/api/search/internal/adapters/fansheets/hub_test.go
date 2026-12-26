@@ -1,6 +1,8 @@
 package fansheets_test
 
 import (
+	"altune/api/search/internal/adapters/fansheets"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -56,11 +58,11 @@ func TestHub_TheFirstRowOfANameWinsOverATaggedOne(t *testing.T) {
 }
 
 func TestHub_SkipsLinksThatAreNotSheets(t *testing.T) {
-	srv := newSheetsServer(t, readFixture(t, "hub_artists.json"), nil)
-	names, err := srv.client(t, nil).Artists(t.Context())
+	index, err := fansheets.ParseHub(readFixture(t, "hub_artists.json"))
 	if err != nil {
-		t.Fatalf("Artists: %v", err)
+		t.Fatalf("ParseHub: %v", err)
 	}
+	names := slices.Sorted(maps.Keys(index))
 	for _, name := range names {
 		if strings.TrimSpace(name) == "" {
 			t.Errorf("empty artist name in %q", names)

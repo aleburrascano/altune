@@ -2,7 +2,7 @@ import { portsResolving, renderDetail } from '@features/search/__tests__/detailH
 import type { Hit } from '@features/search/core/hit';
 import { NO_DETAILS } from '@features/search/core/hit';
 import { expectAccessible } from '@testing/axe';
-import { artistPageOf, hitOf, releaseFactsOf } from '@testing/searchFakes';
+import { artistPageOf, hitOf } from '@testing/searchFakes';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -119,17 +119,6 @@ describe('the song page shows what the server sent about the song', () => {
 
     expect(await screen.findByText('Cy Composer')).toBeVisible();
     expect(screen.getByText('Composer')).toBeVisible();
-  });
-
-  it('says quietly that some details could not be loaded when the MusicBrainz lookup is degraded', async () => {
-    renderDetail(
-      TRACK_PATH,
-      portsResolving(hitOf(), {
-        detail: { releaseFacts: () => Promise.resolve(releaseFactsOf({ degraded: true })) },
-      }),
-    );
-
-    expect(await screen.findByText('Some details could not be loaded right now.')).toBeVisible();
   });
 
   it('words a guest by the role the server gave and lists one with a role it does not know plainly', async () => {

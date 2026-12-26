@@ -43,13 +43,13 @@ flowchart LR
   shell -->|13| core
   ports -->|1| core
   adapters -->|7| shell
-  adapters -->|24| ports
-  adapters -->|28| core
+  adapters -->|25| ports
+  adapters -->|29| core
   contracttest["contracttest"] -->|5| ports
   contracttest -->|5| core
   test_door["test door"] -->|1| shell
   test_door -->|1| ports
-  test_door -->|6| core
+  test_door -->|5| core
   test_door -->|13| adapters
   test_door -->|1| contracttest
 ```
@@ -64,6 +64,7 @@ flowchart LR
 | ports.AudioStoreMetrics | memory.Metrics, telemetry.RegistryAudioStoreMetrics |
 | ports.AudioStream | memory.audioStream |
 | ports.DBCallMetrics | telemetry.RegistryDBCallMetrics |
+| ports.DownloadAttemptReader | memory.DownloadAttempts |
 | ports.FSCallMetrics | telemetry.RegistryFSCallMetrics |
 | ports.FeaturedArtistCreditSource | none |
 | ports.FeaturedArtistRepository | memory.FeaturedArtistRepo, memory.TrackRepo, persistence.PostgresCatalogTrackRepository, persistence.PostgresFeaturedArtistRepository |

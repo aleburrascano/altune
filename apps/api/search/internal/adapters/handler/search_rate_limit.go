@@ -14,37 +14,32 @@ type RequestLimit struct {
 }
 
 type DiscoveryRateLimits struct {
-	Search    RequestLimit
-	Suggest   RequestLimit
-	Events    RequestLimit
-	Content   RequestLimit
-	Favorites RequestLimit
-	History   RequestLimit
+	Search      RequestLimit
+	Events      RequestLimit
+	Content     RequestLimit
+	Favorites   RequestLimit
+	History     RequestLimit
+	AuthFailure RequestLimit
 }
 
 func (l RequestLimit) complete() bool { return l.Max > 0 && l.Window > 0 }
 
-func (l DiscoveryRateLimits) complete() bool {
-	return l.Search.complete() && l.Suggest.complete() && l.Events.complete() &&
-		l.Content.complete() && l.Favorites.complete() && l.History.complete()
-}
-
 const (
-	searchPerMinute    = 60
-	suggestPerMinute   = 120
-	eventsPerMinute    = 300
-	contentPerMinute   = 180
-	favoritesPerMinute = 60
-	historyPerMinute   = 60
+	searchPerMinute      = 60
+	eventsPerMinute      = 300
+	contentPerMinute     = 180
+	favoritesPerMinute   = 60
+	historyPerMinute     = 60
+	authFailurePerMinute = 10
 )
 
 var DefaultDiscoveryRateLimits = DiscoveryRateLimits{
-	Search:    RequestLimit{Max: searchPerMinute, Window: time.Minute},
-	Suggest:   RequestLimit{Max: suggestPerMinute, Window: time.Minute},
-	Events:    RequestLimit{Max: eventsPerMinute, Window: time.Minute},
-	Content:   RequestLimit{Max: contentPerMinute, Window: time.Minute},
-	Favorites: RequestLimit{Max: favoritesPerMinute, Window: time.Minute},
-	History:   RequestLimit{Max: historyPerMinute, Window: time.Minute},
+	Search:      RequestLimit{Max: searchPerMinute, Window: time.Minute},
+	Events:      RequestLimit{Max: eventsPerMinute, Window: time.Minute},
+	Content:     RequestLimit{Max: contentPerMinute, Window: time.Minute},
+	Favorites:   RequestLimit{Max: favoritesPerMinute, Window: time.Minute},
+	History:     RequestLimit{Max: historyPerMinute, Window: time.Minute},
+	AuthFailure: RequestLimit{Max: authFailurePerMinute, Window: time.Minute},
 }
 
 func (l RequestLimit) rateLimit() httpserver.RateLimit {

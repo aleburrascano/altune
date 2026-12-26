@@ -19,7 +19,6 @@ import (
 
 const (
 	rateLyrics    = "lyrics"
-	rateOldLyrics = "content"
 	lyricsKind    = "track"
 	lyricsPerUser = 180
 )
@@ -29,9 +28,8 @@ func lyricsLimit() httpserver.RateLimit {
 }
 
 type LyricsHandler struct {
-	reader     *shell.LyricsReader
-	limiter    func(http.Handler) http.Handler
-	oldLimiter func(http.Handler) http.Handler
+	reader  *shell.LyricsReader
+	limiter func(http.Handler) http.Handler
 }
 
 type LyricsHandlerDeps struct {
@@ -50,9 +48,8 @@ func NewLyricsHandler(d LyricsHandlerDeps) (*LyricsHandler, error) {
 		return nil, fmt.Errorf("NewLyricsHandler: the lyrics metrics: %w", core.ErrCollaboratorRequired)
 	}
 	return &LyricsHandler{
-		reader:     d.Reader,
-		limiter:    requestuser.LimitPerUser(lyricsLimit(), d.Clock, errLyricsRateLimited, d.Metrics.LyricsRateLimited),
-		oldLimiter: requestuser.LimitPerUser(lyricsLimit(), d.Clock, errOldLyricsRateLimited, d.Metrics.LyricsRateLimited),
+		reader:  d.Reader,
+		limiter: requestuser.LimitPerUser(lyricsLimit(), d.Clock, errLyricsRateLimited, d.Metrics.LyricsRateLimited),
 	}, nil
 }
 
@@ -63,30 +60,14 @@ func (h *LyricsHandler) mount(r chi.Router) {
 		apispec.Errors(apierror.CodeInternal, apierror.CodePlaybackLyricsRateLimited, apierror.CodePlaybackInvalidLyricsQuery))
 }
 
-func (h *LyricsHandler) mountOld(r chi.Router) {
-	apispec.Get(r.With(h.oldLimiter), "/discovery/lyrics", h.handleOldLyrics, apispec.Query[lyricsQuery](),
-		apispec.Auth(apispec.AuthUser), apispec.Rate(rateOldLyrics),
-		apispec.Returns[LyricsResponseDTO](http.StatusOK),
-		apispec.Errors(apierror.CodeInternal, apierror.CodeDiscoveryRateLimited,
-			apierror.CodeDiscoveryInvalidKind, apierror.CodeDiscoveryInvalidParam, apierror.CodeEnrichmentUnavailable))
-}
-
 func (h *LyricsHandler) handleLyrics(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(httpserver.QueryString(r, "kind")) != lyricsKind {
 		httpserver.HandleServiceError(w, r, errOnlyATrackHasLyrics)
 		return
 	}
-	h.answer(w, r, apierror.CodePlaybackInvalidLyricsQuery)
-}
-
-func (h *LyricsHandler) handleOldLyrics(w http.ResponseWriter, r *http.Request) {
-	h.answer(w, r, apierror.CodeDiscoveryInvalidParam)
-}
-
-func (h *LyricsHandler) answer(w http.ResponseWriter, r *http.Request, refusedAs apierror.Code) {
 	q, err := core.NewLyricsQuery(httpserver.QueryString(r, "title"), httpserver.QueryString(r, "subtitle"))
 	if err != nil {
-		httpserver.HandleServiceError(w, r, mapLyricsQueryError(err, refusedAs))
+		httpserver.HandleServiceError(w, r, mapLyricsQueryError(err))
 		return
 	}
 	httpserver.WriteJSON(w, http.StatusOK, lyricsResponseOf(h.reader.Read(r.Context(), q)))

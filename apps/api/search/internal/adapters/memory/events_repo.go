@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"slices"
 	"sync"
-	"sync/atomic"
 	"time"
 )
 
@@ -104,11 +103,4 @@ func rankedCounts(counts map[string]int, limit int) []ports.QueryCount {
 		out = out[:limit]
 	}
 	return out
-}
-
-type PanickingEventStore struct{ Calls int32 }
-
-func (p *PanickingEventStore) Append(context.Context, core.InteractionEvent) error {
-	atomic.AddInt32(&p.Calls, 1)
-	panic("telemetry adapter bug")
 }

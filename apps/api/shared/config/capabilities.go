@@ -11,14 +11,6 @@ func (k capabilities) HasRedis() bool {
 	return k.cfg.RedisURL != ""
 }
 
-func (k capabilities) HasFanartTV() bool {
-	return k.cfg.FanartTVAPIKey != ""
-}
-
-func (k capabilities) HasTheAudioDB() bool {
-	return k.cfg.TheAudioDBAPIKey != ""
-}
-
 func (k capabilities) HasGenius() bool {
 	return k.cfg.GeniusAccessToken != ""
 }
@@ -29,10 +21,6 @@ func (k capabilities) HasTrackers() bool {
 
 func (k capabilities) HasMusicBrainz() bool {
 	return k.cfg.MusicBrainzUserAgent != ""
-}
-
-func (k capabilities) HasDiscogs() bool {
-	return k.cfg.DiscogsToken != ""
 }
 
 func (k capabilities) HasSpotify() bool {

@@ -1,5 +1,3 @@
-import type { Enrichment } from '@features/search/core/enrichment';
-import { releasedYear } from '@features/search/core/enrichment';
 import type { AlbumAbout } from '@features/search/core/albumPage';
 import { releaseTypeText } from '@features/search/core/albumPage';
 import type { ArtistAbout } from '@features/search/core/artistPage';
@@ -30,10 +28,6 @@ function listText(list: readonly string[]): string | null {
   return list.length === 0 ? null : list.join(', ');
 }
 
-export function detailsDegraded(enrichment: Enrichment): boolean {
-  return enrichment.releaseFacts?.degraded === true || enrichment.credits?.degraded === true;
-}
-
 function ratingText(rating: number, votes: number): string {
   const score = rating.toFixed(1);
   return votes > 0
@@ -50,8 +44,8 @@ function ratingOf(rating: Scored | null): string | null {
   return rating === null ? null : ratingText(rating.value, rating.votes);
 }
 
-export function trackFacts(hit: Hit, enrichment: Enrichment): readonly Fact[] {
-  const year = releasedYear(hit, enrichment);
+export function trackFacts(hit: Hit): readonly Fact[] {
+  const year = hit.year;
   return compact([
     [strings.search.fact.album.title, hit.album],
     [strings.search.fact.year.title, year === null ? null : String(year)],

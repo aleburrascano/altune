@@ -149,61 +149,15 @@ func TestNewSearchQuery_TokenCap(t *testing.T) {
 		t.Fatalf("long real-world title rejected: %v", err)
 	}
 	over := words(core.MaxSearchQueryTokens + 1)
-	_, err := core.NewPagedSearchQuery(over, kinds, 10, 0)
+	_, err := core.NewSearchQuery(over, kinds, 10)
 	if err == nil || err.Error() != "raw query must be at most 32 words" {
-		t.Fatalf("NewPagedSearchQuery(%d words) err = %v, want word-cap error", core.MaxSearchQueryTokens+1, err)
-	}
-}
-
-func TestSearchQueryKinds_Key(t *testing.T) {
-	tests := []struct {
-		name  string
-		kinds map[core.ResultKind]bool
-		want  string
-	}{
-		{"single track", map[core.ResultKind]bool{core.ResultKindTrack: true}, "track"},
-		{"sorted regardless of insertion", map[core.ResultKind]bool{core.ResultKindTrack: true, core.ResultKindArtist: true, core.ResultKindAlbum: true}, "album,artist,track"},
-		{"false-valued key still present", map[core.ResultKind]bool{core.ResultKindTrack: true, core.ResultKindAlbum: false}, "album,track"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			q, err := core.NewSearchQuery("radiohead", tt.kinds, 10)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got := q.Kinds.Key(); got != tt.want {
-				t.Errorf("Key() = %q, want %q", got, tt.want)
-			}
-		})
+		t.Fatalf("NewSearchQuery(%d words) err = %v, want word-cap error", core.MaxSearchQueryTokens+1, err)
 	}
 }
 
 func TestAllKinds_HasEveryKind(t *testing.T) {
 	kinds := core.AllKinds()
-	for _, k := range []core.ResultKind{core.ResultKindTrack, core.ResultKindAlbum, core.ResultKindArtist} {
-		if !kinds.Has(k) {
-			t.Errorf("AllKinds() missing %v", k)
-		}
-	}
-	if got := kinds.Key(); got != "album,artist,track" {
-		t.Errorf("Key() = %q", got)
-	}
-}
-
-func TestNewPagedSearchQueryRejectsOutOfRangeOffset(t *testing.T) {
-	kinds := map[core.ResultKind]bool{core.ResultKindTrack: true}
-
-	if _, err := core.NewPagedSearchQuery("hello", kinds, 20, -1); err == nil {
-		t.Fatal("negative offset accepted")
-	}
-	if _, err := core.NewPagedSearchQuery("hello", kinds, 20, core.MaxSearchOffset+1); err == nil {
-		t.Fatal("offset past the cap accepted")
-	}
-	q, err := core.NewPagedSearchQuery("hello", kinds, 20, core.MaxSearchOffset)
-	if err != nil {
-		t.Fatalf("offset at the cap rejected: %v", err)
-	}
-	if q.Offset != core.MaxSearchOffset {
-		t.Fatalf("offset = %d, want %d", q.Offset, core.MaxSearchOffset)
+	if len(kinds) != 3 || !kinds[core.ResultKindTrack] || !kinds[core.ResultKindAlbum] || !kinds[core.ResultKindArtist] {
+		t.Errorf("AllKinds() = %v, want track, album and artist", kinds)
 	}
 }

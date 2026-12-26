@@ -14,9 +14,8 @@ import (
 )
 
 var (
-	ErrRateLimited        = apierror.NewError(apierror.CodeDiscoveryRateLimited, "too many requests, try again later")
-	errAllProvidersFailed = apierror.NewError(apierror.CodeDiscoveryAllProvidersFailed, "")
-	errContentUnserved    = apierror.NewError(apierror.CodeDiscoveryContentUnserved, "")
+	ErrRateLimited     = apierror.NewError(apierror.CodeDiscoveryRateLimited, "too many requests, try again later")
+	errContentUnserved = apierror.NewError(apierror.CodeDiscoveryContentUnserved, "")
 )
 
 type mappedError struct {

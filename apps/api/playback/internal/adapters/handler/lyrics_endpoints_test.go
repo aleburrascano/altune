@@ -22,10 +22,7 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-const (
-	lyricsPath    = "/v1/playback/lyrics?kind=track&title=N.Y.+State+of+Mind&subtitle=Nas"
-	oldLyricsPath = "/v1/discovery/lyrics?kind=track&title=N.Y.+State+of+Mind&subtitle=Nas"
-)
+const lyricsPath = "/v1/playback/lyrics?kind=track&title=N.Y.+State+of+Mind&subtitle=Nas"
 
 type countingLyricsMetrics struct{ refused atomic.Int32 }
 
@@ -167,35 +164,8 @@ func TestLyrics_ARefusedQueryIsAnInvalidLyricsQuery(t *testing.T) {
 	}
 }
 
-func TestLyrics_TheOldDiscoveryPathStillAnswersWithItsOldCodes(t *testing.T) {
-	router := lyricsRouter(t, newLyricsHandler(t, nasSource(), memory.NewLyricsCache()))
-
-	found := getLyrics(t, router, oldLyricsPath, ids.NewUserId(ids.Real()))
-	untitled := getLyrics(t, router, "/v1/discovery/lyrics?kind=track&subtitle=Nas", ids.NewUserId(ids.Real()))
-
-	if found.Code != http.StatusOK || !strings.Contains(found.Body.String(), "Nasir Jones") {
-		t.Errorf("old path status %d body %s, want 200 with the lyrics", found.Code, found.Body.String())
-	}
-	if untitled.Code != http.StatusBadRequest || problemCode(t, untitled) != apierror.CodeDiscoveryInvalidParam.String() {
-		t.Errorf("old path without a title = %d %s, want 400 %s", untitled.Code, untitled.Body.String(), apierror.CodeDiscoveryInvalidParam.String())
-	}
-}
-
 func TestLyrics_OnePersonPastOneHundredEightyRequestsIsRefused(t *testing.T) {
-	cases := map[string]struct {
-		path string
-		code apierror.Code
-	}{
-		"playback path": {lyricsPath, apierror.CodePlaybackLyricsRateLimited},
-		"old path":      {oldLyricsPath, apierror.CodeDiscoveryRateLimited},
-	}
-	for name, c := range cases {
-		t.Run(name, func(t *testing.T) { requireRefusedPastTheBudget(t, c.path, c.code) })
-	}
-}
-
-func requireRefusedPastTheBudget(t *testing.T, path string, code apierror.Code) {
-	t.Helper()
+	path, code := lyricsPath, apierror.CodePlaybackLyricsRateLimited
 	metrics := &countingLyricsMetrics{}
 	router := lyricsRouter(t, newLyricsHandlerWith(t, nasSource(), memory.NewLyricsCache(), metrics))
 	user, other := ids.NewUserId(ids.Real()), ids.NewUserId(ids.Real())

@@ -272,7 +272,7 @@ expect 1 "two codes that make one TypeScript name are refused" "both make the Ty
 
 root=$(errors_tree unknown-kind)
 mutate "$root" '"kind": "not_found", "go": "CodeCatalogTrackNotFound"' '"kind": "gone", "go": "CodeCatalogTrackNotFound"'
-expect 1 "an undeclared kind is refused with the entry and field" "codes[30] (library.track_not_found).kind" "$root"
+expect 1 "an undeclared kind is refused with the entry and field" "codes[29] (library.track_not_found).kind" "$root"
 
 root=$(errors_tree unknown-field)
 mutate "$root" '"title": "Track not found"' '"title": "Track not found", "status": 404'

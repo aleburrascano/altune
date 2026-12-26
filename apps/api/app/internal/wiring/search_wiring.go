@@ -5,7 +5,6 @@ import (
 	"altune/api/platform/monitoring"
 	"altune/api/platform/outbound"
 	"altune/api/search"
-	"altune/api/shared/background"
 	"altune/api/shared/config"
 	"altune/api/shared/telemetry"
 	"context"
@@ -19,7 +18,6 @@ import (
 type EvalHandles struct {
 	Pool      *pgxpool.Pool
 	Transport http.RoundTripper
-	Tracker   *background.Tracker
 	Metrics   *telemetry.Registry
 }
 
@@ -31,11 +29,14 @@ func NewEvalDiscovery(ctx context.Context, cfg *config.Config, h EvalHandles) (*
 	if metrics == nil {
 		metrics = telemetry.NewRegistry()
 	}
-	deps := searchBaseDeps(ctx, cfg, h.Transport, metrics)
-	deps.Background = &background.Tracker{}
+	tracker, err := NewTracker(cfg)
+	if err != nil {
+		return nil, err
+	}
+	deps := searchBaseDeps(cfg, h.Transport, metrics)
+	deps.Background = tracker
 	deps.Activity = search.NoActivityFeed{}
 	deps.ClientEvents = search.NoClientEvents{}
-	deps.Tracker = h.Tracker
 	deps.Pool = h.Pool
 	deps.Replay = true
 	r0, err := search.New(ctx, deps)
@@ -58,10 +59,9 @@ type searchWiring struct {
 	eventTap *monitoring.EventTap
 }
 
-func (a *searchWiring) discoveryDeps(ctx context.Context, transport http.RoundTripper) search.Deps {
-	deps := searchBaseDeps(ctx, a.cfg, transport, a.metrics)
+func (a *searchWiring) discoveryDeps(transport http.RoundTripper) search.Deps {
+	deps := searchBaseDeps(a.cfg, transport, a.metrics)
 	deps.Background = a.jobs.Background()
-	deps.Tracker = a.background
 	deps.Pool = a.pool
 	deps.Redis = a.redisClient
 	deps.ClientEvents = clientEventSink(a.cfg)
@@ -69,18 +69,6 @@ func (a *searchWiring) discoveryDeps(ctx context.Context, transport http.RoundTr
 	return deps
 }
 
-func ownedTracksOf(cat catalogWiring) search.OwnershipReader {
-	return search.NewOwnershipReader(searchfromlibrary.NewOwnedTracks(cat.trackRepo))
-}
-
-func newOwnershipEnrichment(cat catalogWiring, owned search.OwnershipReader, bg *background.Tracker) (*search.OwnershipEnrichmentService, error) {
-	r0, err := search.NewOwnershipEnrichmentService(
-		bg,
-		owned,
-		searchfromlibrary.NewTrackNumberFiller(cat.setTrackNumberSvc),
-	)
-	if err != nil {
-		return r0, fmt.Errorf("call failed: %w", err)
-	}
-	return r0, nil
+func ownedTracksOf(cat catalogWiring) search.OwnedTrackLister {
+	return searchfromlibrary.NewOwnedTracks(cat.trackRepo)
 }

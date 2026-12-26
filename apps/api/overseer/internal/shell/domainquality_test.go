@@ -20,7 +20,6 @@ import (
 type reader interface {
 	AdminEval(ctx context.Context) (core.EvalStatus, error)
 	AdminAcquisition(ctx context.Context) (core.AcquisitionStatus, error)
-	AdminDiscographyQuality(ctx context.Context) (core.DiscographyQuality, error)
 }
 
 func domainQualityNewBucket(r reader) *shell.DomainQualityBucket {
@@ -31,15 +30,11 @@ func bucketAt(r reader, now time.Time) *shell.DomainQualityBucket {
 	return shell.NewDomainQualityBucket(shell.DomainQualityDeps{Reader: r, Now: func() time.Time { return now }})
 }
 
-const discoTrendCapacity = 120
-
 type domainQualityFakeReader struct {
-	eval     core.EvalStatus
-	evalErr  error
-	acq      core.AcquisitionStatus
-	acqErr   error
-	disco    core.DiscographyQuality
-	discoErr error
+	eval    core.EvalStatus
+	evalErr error
+	acq     core.AcquisitionStatus
+	acqErr  error
 }
 
 func (f domainQualityFakeReader) AdminEval(context.Context) (core.EvalStatus, error) {
@@ -48,10 +43,6 @@ func (f domainQualityFakeReader) AdminEval(context.Context) (core.EvalStatus, er
 
 func (f domainQualityFakeReader) AdminAcquisition(context.Context) (core.AcquisitionStatus, error) {
 	return f.acq, f.acqErr
-}
-
-func (f domainQualityFakeReader) AdminDiscographyQuality(context.Context) (core.DiscographyQuality, error) {
-	return f.disco, f.discoErr
 }
 
 func ptr(f float64) *float64 { return &f }
@@ -206,183 +197,9 @@ func TestUnconfiguredDegradesNotCrash(t *testing.T) {
 	}
 }
 
-func radioheadDisco() core.DiscographyQuality {
-	return core.DiscographyQuality{
-		WindowDays: 30, GroupBy: "artist",
-		SuspectRate:  0.375,
-		LastSampleAt: time.Date(2026, 9, 16, 8, 30, 0, 0, time.UTC),
-		Cases: []core.DiscographyCase{{
-			Artist: "Radiohead", ArtistRef: "spotify:4Z8W4fKeB5YxbusRsdQVPb",
-			Releases: 42, SingleProvider: 9, SingleProviderUnidentified: 4,
-			ProviderCounts: map[string]int{"spotify": 40, "musicbrainz": 12},
-		}},
-	}
-}
-
-func TestSuspectRateRidesIntoSnapshot(t *testing.T) {
-	b := domainQualityNewBucket(domainQualityFakeReader{eval: scoredEval(), acq: healthyAcq(), disco: radioheadDisco()})
-	if _, err := b.Collect(t.Context()); err != nil {
-		t.Fatalf("Collect: %v", err)
-	}
-	d := domainQualitySnapData(t, b.Snapshot())
-	if d.Discography == nil {
-		t.Fatal("discography missing from snapshot")
-	}
-	if d.Discography.SuspectRate != 0.375 {
-		t.Fatalf("suspect_rate = %v, want 0.375 (the served headline, carried verbatim)", d.Discography.SuspectRate)
-	}
-	want := time.Date(2026, 9, 16, 8, 30, 0, 0, time.UTC)
-	if !d.Discography.LastSampleAt.Equal(want) {
-		t.Fatalf("last_sample_at = %v, want %v", d.Discography.LastSampleAt, want)
-	}
-}
-
-func TestDiscographyCaseInSnapshot(t *testing.T) {
-	b := domainQualityNewBucket(domainQualityFakeReader{eval: scoredEval(), acq: healthyAcq(), disco: radioheadDisco()})
-	if _, err := b.Collect(t.Context()); err != nil {
-		t.Fatalf("Collect: %v", err)
-	}
-	d := domainQualitySnapData(t, b.Snapshot())
-	if d.Discography == nil || len(d.Discography.Cases) != 1 {
-		t.Fatalf("discography case missing: %+v", d.Discography)
-	}
-	c := d.Discography.Cases[0]
-	if c.ArtistRef != "spotify:4Z8W4fKeB5YxbusRsdQVPb" || c.Releases != 42 || c.SingleProvider != 9 {
-		t.Fatalf("discography case not carried verbatim: %+v", c)
-	}
-	if c.SingleProviderUnidentified != 4 {
-		t.Fatalf("id-backing evidence not carried: single_provider_no_id = %d, want 4", c.SingleProviderUnidentified)
-	}
-	if c.ProviderCounts["spotify"] != 40 || c.ProviderCounts["musicbrainz"] != 12 {
-		t.Fatalf("provider split not carried: %+v", c.ProviderCounts)
-	}
-}
-
-func TestDiscoTrendSignalIDAnchoredAndEvidenced(t *testing.T) {
-	d := core.DiscographyQuality{
-		WindowDays: 30, GroupBy: "artist",
-		Cases: []core.DiscographyCase{
-			{Artist: "IdVerified", ArtistRef: "a", Releases: 10, SingleProvider: 10, SingleProviderUnidentified: 0},
-			{Artist: "NoId", ArtistRef: "b", Releases: 10, SingleProvider: 3, SingleProviderUnidentified: 3},
-		},
-	}
-	b := domainQualityNewBucket(domainQualityFakeReader{eval: scoredEval(), acq: healthyAcq(), disco: d})
-	if _, err := b.Collect(t.Context()); err != nil {
-		t.Fatalf("Collect: %v", err)
-	}
-	trend := domainQualitySnapData(t, b.Snapshot()).DiscoTrend
-	if len(trend) != 1 {
-		t.Fatalf("trend = %+v, want one sample for the no-id suspect", trend)
-	}
-	sig := trend[0]
-	if !strings.Contains(sig.Text, "NoId") {
-		t.Fatalf("trend picked %q, want the no-id artist (id anchor, not headcount)", sig.Text)
-	}
-	if !strings.Contains(sig.Text, "without a shared id") {
-		t.Fatalf("trend text %q carries no id-backing evidence", sig.Text)
-	}
-}
-
-func TestDiscographyIndependentDegrade(t *testing.T) {
-	b := domainQualityNewBucket(domainQualityFakeReader{
-		eval:     scoredEval(),
-		acq:      healthyAcq(),
-		discoErr: &core.SourceDownError{Op: "GET /observe/quality/discography", Err: errors.New("boom")},
-	})
-	if _, err := b.Collect(t.Context()); err != nil {
-		t.Fatalf("Collect errored though eval + acquisition were live: %v", err)
-	}
-	d := domainQualitySnapData(t, b.Snapshot())
-	if !d.DiscoStale || d.Discography != nil {
-		t.Fatalf("never-mirrored discography should be stale with no value: %+v", d)
-	}
-	if d.Eval == nil || d.Acquisition == nil {
-		t.Fatalf("live eval/acquisition disturbed by the discography failure: %+v", d)
-	}
-}
-
-func TestDiscographyTrendBounded(t *testing.T) {
-	b := domainQualityNewBucket(domainQualityFakeReader{eval: scoredEval(), acq: healthyAcq(), disco: radioheadDisco()})
-	if _, err := b.Collect(t.Context()); err != nil {
-		t.Fatalf("first Collect: %v", err)
-	}
-	if len(domainQualitySnapData(t, b.Snapshot()).DiscoTrend) == 0 {
-		t.Fatal("contamination trend empty, want a sample")
-	}
-	for i := 0; i < discoTrendCapacity*3; i++ {
-		if _, err := b.Collect(t.Context()); err != nil {
-			t.Fatalf("Collect #%d: %v", i, err)
-		}
-	}
-	if got := len(domainQualitySnapData(t, b.Snapshot()).DiscoTrend); got != discoTrendCapacity {
-		t.Fatalf("trend Len = %d, want capped at %d", got, discoTrendCapacity)
-	}
-}
-
-func TestDiscographyStaleGoodThenDown(t *testing.T) {
-	reader := &discoTogglingReader{domainQualityFakeReader: domainQualityFakeReader{
-		eval: scoredEval(), acq: healthyAcq(), disco: radioheadDisco(),
-	}}
-	b := domainQualityNewBucket(reader)
-	if _, err := b.Collect(t.Context()); err != nil {
-		t.Fatalf("first Collect: %v", err)
-	}
-
-	reader.discoDown = true
-	if _, err := b.Collect(t.Context()); err != nil {
-		t.Fatalf("Collect errored though eval + acquisition were live: %v", err)
-	}
-
-	d := domainQualitySnapData(t, b.Snapshot())
-	if !d.DiscoStale {
-		t.Fatal("discography not flagged stale")
-	}
-	if d.Discography == nil || len(d.Discography.Cases) != 1 {
-		t.Fatalf("last-known discography cases dropped under stale: %+v", d.Discography)
-	}
-	if d.EvalStale || d.AcqStale {
-		t.Fatalf("eval/acquisition wrongly flagged stale while live: %+v", d)
-	}
-}
-
-type discoTogglingReader struct {
-	domainQualityFakeReader
-	discoDown bool
-}
-
-func (r *discoTogglingReader) AdminDiscographyQuality(ctx context.Context) (core.DiscographyQuality, error) {
-	if r.discoDown {
-		return core.DiscographyQuality{}, &core.SourceDownError{Op: "GET /observe/quality/discography", Err: errors.New("down")}
-	}
-	return r.domainQualityFakeReader.AdminDiscographyQuality(ctx)
-}
-
-func TestSeverityCriticalWhenSuspectRateHigh(t *testing.T) {
-	b := domainQualityNewBucket(domainQualityFakeReader{
-		eval:  scoredEval(),
-		acq:   healthyAcq(),
-		disco: core.DiscographyQuality{SuspectRate: 0.62},
-	})
-	if _, err := b.Collect(t.Context()); err != nil {
-		t.Fatalf("Collect: %v", err)
-	}
-
-	snap := b.Snapshot()
-
-	if snap.Severity != core.SeverityCritical {
-		t.Errorf("severity = %q, want critical", snap.Severity)
-	}
-	if snap.State != core.StateLive {
-		t.Errorf("state = %q, want live — a bad payload is not a stale source", snap.State)
-	}
-	if snap.Headline != "suspect rate 62%" {
-		t.Errorf("headline = %q, want the suspect rate that drove the grade", snap.Headline)
-	}
-}
-
 func TestSeverityCriticalWhenAcquisitionFailing(t *testing.T) {
 	reader := &steppingAcqReader{
-		domainQualityFakeReader: domainQualityFakeReader{eval: scoredEval(), disco: core.DiscographyQuality{SuspectRate: 0.01}},
+		domainQualityFakeReader: domainQualityFakeReader{eval: scoredEval()},
 		acqs: []core.AcquisitionStatus{
 			{Succeeded: 500, Failed: 20},
 			{Succeeded: 503, Failed: 37},
@@ -403,7 +220,7 @@ func TestSeverityCriticalWhenAcquisitionFailing(t *testing.T) {
 
 func TestAcquisitionRateReflectsRecentWindow(t *testing.T) {
 	reader := &steppingAcqReader{
-		domainQualityFakeReader: domainQualityFakeReader{eval: scoredEval(), disco: core.DiscographyQuality{SuspectRate: 0.01}},
+		domainQualityFakeReader: domainQualityFakeReader{eval: scoredEval()},
 		acqs: []core.AcquisitionStatus{
 			{Succeeded: 990, Failed: 10},
 			{Succeeded: 990, Failed: 110},
@@ -426,7 +243,7 @@ func TestAcquisitionRateReflectsRecentWindow(t *testing.T) {
 }
 
 func TestAcquisitionWindowUndefinedOnFirstCollect(t *testing.T) {
-	b := domainQualityNewBucket(domainQualityFakeReader{eval: scoredEval(), acq: healthyAcq(), disco: core.DiscographyQuality{SuspectRate: 0.01}})
+	b := domainQualityNewBucket(domainQualityFakeReader{eval: scoredEval(), acq: healthyAcq()})
 	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
@@ -476,9 +293,8 @@ func TestSeverityWarnsWhenEvalBelowBaseline(t *testing.T) {
 	regressed := scoredEval()
 	regressed.Score = ptr(0.61)
 	b := domainQualityNewBucket(domainQualityFakeReader{
-		eval:  regressed,
-		acq:   healthyAcq(),
-		disco: core.DiscographyQuality{SuspectRate: 0.01},
+		eval: regressed,
+		acq:  healthyAcq(),
 	})
 	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect: %v", err)
@@ -496,9 +312,8 @@ func TestSeverityWarnsWhenEvalBelowBaseline(t *testing.T) {
 
 func TestSeverityOKWhenEveryMeasureHealthy(t *testing.T) {
 	b := domainQualityNewBucket(domainQualityFakeReader{
-		eval:  scoredEval(),
-		acq:   healthyAcq(),
-		disco: core.DiscographyQuality{SuspectRate: 0.01},
+		eval: scoredEval(),
+		acq:  healthyAcq(),
 	})
 	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect: %v", err)
@@ -509,8 +324,8 @@ func TestSeverityOKWhenEveryMeasureHealthy(t *testing.T) {
 	if snap.Severity != core.SeverityOK {
 		t.Errorf("severity = %q, want ok", snap.Severity)
 	}
-	if snap.Headline != "suspect rate 1%" {
-		t.Errorf("headline = %q, want the suspect rate", snap.Headline)
+	if snap.Headline != "eval 0.81 vs baseline 0.75" {
+		t.Errorf("headline = %q, want the eval score against its baseline", snap.Headline)
 	}
 }
 
@@ -558,7 +373,7 @@ func (f *fakeSLOReader) AdminSLOs(context.Context) (core.SLOReport, error) {
 func sloBucket(slos *fakeSLOReader) *shell.DomainQualityBucket {
 	return shell.NewDomainQualityBucket(shell.DomainQualityDeps{
 		Now:    clock.Now,
-		Reader: domainQualityFakeReader{eval: scoredEval(), disco: core.DiscographyQuality{SuspectRate: 0.01}},
+		Reader: domainQualityFakeReader{eval: scoredEval()},
 		SLOs:   slos,
 	})
 }
@@ -620,7 +435,7 @@ func TestSLOsAreEmptyAndStaleWhenTheFirstReadFails(t *testing.T) {
 }
 
 func TestSLOsAreAbsentWithoutAnSLOReader(t *testing.T) {
-	b := domainQualityNewBucket(domainQualityFakeReader{eval: scoredEval(), disco: core.DiscographyQuality{SuspectRate: 0.01}})
+	b := domainQualityNewBucket(domainQualityFakeReader{eval: scoredEval()})
 
 	collectN(t, b, 1)
 	d := domainQualitySnapData(t, b.Snapshot())
@@ -642,7 +457,7 @@ func cadenceReport(lastLive time.Time) core.SLOReport {
 func sloBucketAt(now time.Time, report core.SLOReport) *shell.DomainQualityBucket {
 	return shell.NewDomainQualityBucket(shell.DomainQualityDeps{
 		Now:    func() time.Time { return now },
-		Reader: domainQualityFakeReader{eval: scoredEval(), disco: core.DiscographyQuality{SuspectRate: 0.01}},
+		Reader: domainQualityFakeReader{eval: scoredEval()},
 		SLOs:   &fakeSLOReader{report: report},
 	})
 }
@@ -789,7 +604,7 @@ func TestSnapshotDoesNotBlockOnInFlightEvalSeriesRecord(t *testing.T) {
 
 func TestSnapshotDoesNotBlockOnInFlightAcquisitionSeriesRecord(t *testing.T) {
 	reader := &steppingAcqReader{
-		domainQualityFakeReader: domainQualityFakeReader{eval: scoredEval(), disco: core.DiscographyQuality{SuspectRate: 0.01}},
+		domainQualityFakeReader: domainQualityFakeReader{eval: scoredEval()},
 		acqs: []core.AcquisitionStatus{
 			{Succeeded: 90, Failed: 10},
 			{Succeeded: 180, Failed: 20},
@@ -810,8 +625,7 @@ func TestSnapshotDoesNotBlockOnInFlightAcquisitionSeriesRecord(t *testing.T) {
 }
 
 type blockedEvalReader struct {
-	acq   core.AcquisitionStatus
-	disco core.DiscographyQuality
+	acq core.AcquisitionStatus
 }
 
 func (blockedEvalReader) AdminEval(ctx context.Context) (core.EvalStatus, error) {
@@ -826,16 +640,8 @@ func (r blockedEvalReader) AdminAcquisition(ctx context.Context) (core.Acquisiti
 	return r.acq, nil
 }
 
-func (r blockedEvalReader) AdminDiscographyQuality(ctx context.Context) (core.DiscographyQuality, error) {
-	if err := ctx.Err(); err != nil {
-		return core.DiscographyQuality{}, err
-	}
-	return r.disco, nil
-}
-
 type panicEvalReader struct {
-	acq   core.AcquisitionStatus
-	disco core.DiscographyQuality
+	acq core.AcquisitionStatus
 }
 
 func (panicEvalReader) AdminEval(context.Context) (core.EvalStatus, error) {
@@ -846,22 +652,14 @@ func (r panicEvalReader) AdminAcquisition(context.Context) (core.AcquisitionStat
 	return r.acq, nil
 }
 
-func (r panicEvalReader) AdminDiscographyQuality(context.Context) (core.DiscographyQuality, error) {
-	return r.disco, nil
-}
-
 func TestParallelReadPanicDoesNotCrashProcess(t *testing.T) {
 	reader := panicEvalReader{
 		acq: core.AcquisitionStatus{Succeeded: 19, Failed: 1, InFlight: 2, QueueDepth: 4, QueueCapacity: 64},
-		disco: core.DiscographyQuality{
-			WindowDays: 30, GroupBy: "artist",
-			Cases: []core.DiscographyCase{{Artist: "Radiohead", Releases: 42, SingleProvider: 9}},
-		},
 	}
 	b := domainQualityNewBucket(reader)
 
 	if _, err := b.Collect(t.Context()); err != nil {
-		t.Fatalf("Collect errored though acquisition and discography were live: %v", err)
+		t.Fatalf("Collect errored though acquisition was live: %v", err)
 	}
 
 	d := domainQualitySnapData(t, b.Snapshot())
@@ -871,25 +669,18 @@ func TestParallelReadPanicDoesNotCrashProcess(t *testing.T) {
 	if d.AcqStale || d.Acquisition == nil || d.Acquisition.Succeeded != 19 {
 		t.Fatalf("acquisition not recorded fresh despite the panicking eval read: %+v", d)
 	}
-	if d.DiscoStale || d.Discography == nil {
-		t.Fatalf("discography not recorded fresh despite the panicking eval read: %+v", d)
-	}
 }
 
 func TestParallelReadsIsolateASlowOne(t *testing.T) {
 	reader := blockedEvalReader{
 		acq: core.AcquisitionStatus{Succeeded: 19, Failed: 1, InFlight: 2, QueueDepth: 4, QueueCapacity: 64},
-		disco: core.DiscographyQuality{
-			WindowDays: 30, GroupBy: "artist",
-			Cases: []core.DiscographyCase{{Artist: "Radiohead", Releases: 42, SingleProvider: 9}},
-		},
 	}
 	b := domainQualityNewBucket(reader)
 
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
 	if _, err := b.Collect(ctx); err != nil {
-		t.Fatalf("Collect errored though acquisition and discography were live: %v", err)
+		t.Fatalf("Collect errored though acquisition was live: %v", err)
 	}
 
 	d := domainQualitySnapData(t, b.Snapshot())
@@ -898,9 +689,6 @@ func TestParallelReadsIsolateASlowOne(t *testing.T) {
 	}
 	if d.AcqStale || d.Acquisition == nil || d.Acquisition.Succeeded != 19 {
 		t.Fatalf("acquisition not recorded fresh despite the blocked eval read: %+v", d)
-	}
-	if d.DiscoStale || d.Discography == nil {
-		t.Fatalf("discography not recorded fresh despite the blocked eval read: %+v", d)
 	}
 }
 
@@ -959,28 +747,9 @@ func TestCollectRecordsEvalScoreSeries(t *testing.T) {
 	}
 }
 
-func TestCollectRecordsDiscoSuccessRateSeries(t *testing.T) {
-	b, series := domainQualityBucketWithSeries(domainQualityFakeReader{
-		eval:  scoredEval(),
-		acq:   healthyAcq(),
-		disco: core.DiscographyQuality{SuspectRate: 0.25},
-	})
-	if _, err := b.Collect(t.Context()); err != nil {
-		t.Fatalf("Collect: %v", err)
-	}
-
-	got := series.named("disco_success_rate")
-	if len(got) != 1 {
-		t.Fatalf("disco_success_rate recorded %d points, want 1: %+v", len(got), got)
-	}
-	if got[0].Value != 0.75 {
-		t.Errorf("disco_success_rate = %v, want 0.75", got[0].Value)
-	}
-}
-
 func TestCollectRecordsAcquisitionRateOnceWindowed(t *testing.T) {
 	reader := &steppingAcqReader{
-		domainQualityFakeReader: domainQualityFakeReader{eval: scoredEval(), disco: core.DiscographyQuality{SuspectRate: 0.01}},
+		domainQualityFakeReader: domainQualityFakeReader{eval: scoredEval()},
 		acqs: []core.AcquisitionStatus{
 			{Succeeded: 90, Failed: 10},
 			{Succeeded: 180, Failed: 20},
@@ -999,7 +768,7 @@ func TestCollectRecordsAcquisitionRateOnceWindowed(t *testing.T) {
 }
 
 func TestCollectRecordsNoAcquisitionRateOnFirstCollect(t *testing.T) {
-	b, series := domainQualityBucketWithSeries(domainQualityFakeReader{eval: scoredEval(), acq: healthyAcq(), disco: core.DiscographyQuality{SuspectRate: 0.01}})
+	b, series := domainQualityBucketWithSeries(domainQualityFakeReader{eval: scoredEval(), acq: healthyAcq()})
 	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
@@ -1009,15 +778,15 @@ func TestCollectRecordsNoAcquisitionRateOnFirstCollect(t *testing.T) {
 	}
 }
 
-func TestKeySeriesIsDiscoSuccessRate(t *testing.T) {
+func TestKeySeriesIsAcquisitionRate(t *testing.T) {
 	b := domainQualityNewBucket(domainQualityFakeReader{})
-	if got := b.KeySeries(); got != "disco_success_rate" {
-		t.Errorf("KeySeries() = %q, want %q", got, "disco_success_rate")
+	if got := b.KeySeries(); got != "acquisition_rate" {
+		t.Errorf("KeySeries() = %q, want %q", got, "acquisition_rate")
 	}
 }
 
 func TestDomainQualityCollectWithoutSeriesStillCollects(t *testing.T) {
-	b := domainQualityNewBucket(domainQualityFakeReader{eval: scoredEval(), acq: healthyAcq(), disco: core.DiscographyQuality{SuspectRate: 0.01}})
+	b := domainQualityNewBucket(domainQualityFakeReader{eval: scoredEval(), acq: healthyAcq()})
 	if _, err := b.Collect(t.Context()); err != nil {
 		t.Fatalf("Collect with no series wired: %v", err)
 	}

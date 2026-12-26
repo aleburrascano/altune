@@ -168,7 +168,7 @@ async function retryInLibrary({ user }: App): Promise<void> {
 async function searchForSong({ user }: App): Promise<void> {
   const rail = screen.getByRole('complementary', { name: 'Main' });
   await user.click(within(rail).getByRole('link', { name: 'Search' }));
-  await user.type(await screen.findByRole('combobox'), 'first light{Enter}');
+  await user.type(await screen.findByRole('searchbox'), 'first light{Enter}');
 }
 
 async function retryInSearch({ user }: App): Promise<void> {

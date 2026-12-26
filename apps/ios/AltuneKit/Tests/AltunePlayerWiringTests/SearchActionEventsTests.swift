@@ -177,11 +177,6 @@ struct SearchActionEventsTests {
         ActionEventAssert.recorded("track-detail.featuring.open")
     }
 
-    @Test("[track-detail.list.retry] the control records its catalog id")
-    func trackDetailListRetry() {
-        ActionEventAssert.recorded("track-detail.list.retry")
-    }
-
     @Test("[track-detail.load.retry] the control records its catalog id")
     func trackDetailLoadRetry() {
         ActionEventAssert.recorded("track-detail.load.retry")

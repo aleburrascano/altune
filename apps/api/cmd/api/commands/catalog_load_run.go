@@ -1,9 +1,11 @@
 package commands
 
 import (
-	"altune/api/search"
+	"altune/api/cmd/api/commands/journey"
 	"altune/api/shared/config"
+	"context"
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -14,8 +16,26 @@ type SearchCatalogLoadRequest struct {
 }
 
 func RunSearchCatalogLoad(cfg *config.Config, req SearchCatalogLoadRequest) error {
-	return runSearchModuleTask(cfg, searchModuleTask{
-		name: "search-catalog-load", timeout: req.Timeout, unavailable: errCatalogLoadUnavailable,
-		has: (*search.Module).HasCatalogLoad, run: (*search.Module).LoadCatalog,
-	})
+	const name = "search-catalog-load"
+	if req.Timeout <= 0 {
+		return fmt.Errorf("%s: -timeout must be positive", name)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), req.Timeout)
+	defer cancel()
+	pool, err := openPool(ctx, cfg)
+	if err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	defer pool.Close()
+	module, err := journey.EvalModule(ctx, cfg, pool)
+	if err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	if !module.HasCatalogLoad() {
+		return errCatalogLoadUnavailable
+	}
+	if err := module.LoadCatalog(ctx); err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	return nil
 }

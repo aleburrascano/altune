@@ -24,7 +24,6 @@ func New(d Deps) (http.RoundTripper, error) {
 
 type (
 	BadPayloadError            = egress.BadPayloadError
-	PersistentAuthError        = egress.PersistentAuthError
 	Policy                     = egress.Policy
 	ReqOption                  = egress.ReqOption
 	StatusError                = egress.StatusError
@@ -37,18 +36,14 @@ const (
 	BreakerNone           = egress.BreakerNone
 	RetryByTransport      = egress.RetryByTransport
 	RetryNone             = egress.RetryNone
-	BodyCap               = egress.BodyCap
 	YouTubeMusicBaseURL   = youtubemusic.MusicURL
 	YouTubeMusicUserAgent = youtubemusic.UserAgent
 )
 
 var (
 	BackgroundLane      = pacing.Background
-	PatientLane         = pacing.PatientBackground
 	HostRefused         = core.IsRefusal
 	TrackRefusals       = pacing.TrackRefusals
-	OnRefusal           = pacing.OnRefusal
-	StrictLane          = pacing.Strict
 	ErrNoSpareCapacity  = pacing.ErrNoSpareCapacity
 	ErrBackgroundHalted = pacing.ErrBackgroundHalted
 	DefaultTransport    = egress.DefaultTransport
@@ -59,17 +54,13 @@ var (
 	GetBytesCapped      = egress.GetBytesCapped
 	GetBytesPrefix      = egress.GetBytesPrefix
 	GetJSON             = egress.GetJSON
-	GetJSONWithStatus   = egress.GetJSONWithStatus
-	GetText             = egress.GetText
 	IsAuthStatus        = egress.IsAuthStatus
 	MustNewClient       = egress.MustNewClient
 	NewClient           = egress.NewClient
 	NewGuardedTransport = egress.NewGuardedTransport
-	NewHeadRequest      = egress.NewHeadRequest
 	NewTransport        = egress.NewTransport
 	PostBytesCapped     = egress.PostBytesCapped
 	PostBytesCappedOK   = egress.PostBytesCappedOK
-	PostJSON            = egress.PostJSON
 	Send                = egress.Send
 	NewCappedClient     = egress.NewCappedClient
 	WithHeader          = egress.WithHeader
@@ -80,7 +71,6 @@ var (
 	YouTubeMusicEndpointURL      = youtubemusic.URL
 	YouTubeMusicHasExplicitBadge = youtubemusic.HasExplicitBadge
 
-	YtdlpDumpJSON                     = ytdlp.DumpJSON
 	YtdlpDumpJSONFrom                 = ytdlp.DumpJSONFrom
 	YtdlpOutputShowsSourceUnavailable = core.YtdlpOutputShowsSourceUnavailable
 )

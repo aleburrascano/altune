@@ -32,7 +32,6 @@ const NOT_FOUND = -1;
 const FAILURE_SOURCES: readonly QueryFailureSource[] = [
   'search',
   'unreleased_search',
-  'suggest',
   'history',
   'record_history',
   'clear_history',

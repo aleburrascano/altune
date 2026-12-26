@@ -109,9 +109,6 @@ extension EventType {
         case .removeRequested: return true
         case .removeFinished: return true
         case .searchSubmitted: return false
-        case .suggestRequested: return false
-        case .suggestionsShown: return false
-        case .suggestionPicked: return false
         case .resultPicked: return false
         case .searchEnded: return false
         case .scrolledToEndOfPage: return false

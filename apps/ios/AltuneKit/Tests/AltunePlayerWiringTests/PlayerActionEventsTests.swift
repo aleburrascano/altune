@@ -38,7 +38,6 @@ struct PlayerActionEventsTests {
         ("[artist-unreleased.load.retry]", .artistUnreleasedLoadRetry),
         ("[artist-unreleased.list.retry]", .artistUnreleasedListRetry),
         ("[track-detail.load.retry]", .trackDetailLoadRetry),
-        ("[track-detail.list.retry]", .trackDetailListRetry),
         ("[discover.library.retry]", .discoverLibraryRetry),
         ("[discover.recent.retry]", .discoverRecentRetry),
         ("[featuring.load.retry]", .featuringLoadRetry),

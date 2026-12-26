@@ -370,20 +370,17 @@ func toProviderOutcomesDTO(v core.ProviderOutcomes) providerOutcomesDTO {
 }
 
 type domainQualityDataDTO struct {
-	Eval         *evalStatusDTO         `json:"eval"`
-	EvalStale    bool                   `json:"evalStale"`
-	EvalAgeStale bool                   `json:"evalAgeStale"`
-	Acquisition  *acquisitionStatusDTO  `json:"acquisition"`
-	AcqStale     bool                   `json:"acqStale"`
-	AcqWindow    *acqWindowDTO          `json:"acqWindow"`
-	Discography  *discographyQualityDTO `json:"discography"`
-	DiscoStale   bool                   `json:"discoStale"`
-	DiscoTrend   []signalDTO            `json:"discoTrend"`
-	SLOs         []sloStatusDTO         `json:"slos"`
-	SLOStale     bool                   `json:"sloStale"`
-	SLOEvaluated bool                   `json:"sloEvaluated"`
-	SLOCadence   *sloCadenceDTO         `json:"sloCadence"`
-	SLOLiveStale bool                   `json:"sloLiveStale"`
+	Eval         *evalStatusDTO        `json:"eval"`
+	EvalStale    bool                  `json:"evalStale"`
+	EvalAgeStale bool                  `json:"evalAgeStale"`
+	Acquisition  *acquisitionStatusDTO `json:"acquisition"`
+	AcqStale     bool                  `json:"acqStale"`
+	AcqWindow    *acqWindowDTO         `json:"acqWindow"`
+	SLOs         []sloStatusDTO        `json:"slos"`
+	SLOStale     bool                  `json:"sloStale"`
+	SLOEvaluated bool                  `json:"sloEvaluated"`
+	SLOCadence   *sloCadenceDTO        `json:"sloCadence"`
+	SLOLiveStale bool                  `json:"sloLiveStale"`
 }
 
 func (domainQualityDataDTO) isBucketDataDTO() {}
@@ -396,9 +393,6 @@ func toDomainQualityDataDTO(v shell.DomainQualityData) domainQualityDataDTO {
 		Acquisition:  mapPtr(v.Acquisition, toAcquisitionStatusDTO),
 		AcqStale:     v.AcqStale,
 		AcqWindow:    mapPtr(v.AcqWindow, toAcqWindowDTO),
-		Discography:  mapPtr(v.Discography, toDiscographyQualityDTO),
-		DiscoStale:   v.DiscoStale,
-		DiscoTrend:   mapSlice(v.DiscoTrend, toSignalDTO),
 		SLOs:         mapSlice(v.SLOs, toSloStatusDTO),
 		SLOStale:     v.SLOStale,
 		SLOEvaluated: v.SLOEvaluated,
@@ -534,46 +528,6 @@ func toAcqWindowDTO(v shell.AcqWindow) acqWindowDTO {
 	return acqWindowDTO{
 		Rate:      v.Rate,
 		Completed: v.Completed,
-	}
-}
-
-type discographyQualityDTO struct {
-	WindowDays   int                  `json:"window_days"`
-	GroupBy      string               `json:"group_by"`
-	Cases        []discographyCaseDTO `json:"cases"`
-	SuspectRate  float64              `json:"suspect_rate"`
-	LastSampleAt time.Time            `json:"last_sample_at"`
-}
-
-func toDiscographyQualityDTO(v core.DiscographyQuality) discographyQualityDTO {
-	return discographyQualityDTO{
-		WindowDays:   v.WindowDays,
-		GroupBy:      v.GroupBy,
-		Cases:        mapSlice(v.Cases, toDiscographyCaseDTO),
-		SuspectRate:  v.SuspectRate,
-		LastSampleAt: v.LastSampleAt,
-	}
-}
-
-type discographyCaseDTO struct {
-	Artist                     string         `json:"artist"`
-	ArtistRef                  string         `json:"artist_ref"`
-	Releases                   int            `json:"releases"`
-	SingleProvider             int            `json:"single_provider"`
-	SingleProviderUnidentified int            `json:"single_provider_no_id"`
-	ProviderCounts             map[string]int `json:"provider_counts"`
-	LastSeen                   time.Time      `json:"last_seen"`
-}
-
-func toDiscographyCaseDTO(v core.DiscographyCase) discographyCaseDTO {
-	return discographyCaseDTO{
-		Artist:                     v.Artist,
-		ArtistRef:                  v.ArtistRef,
-		Releases:                   v.Releases,
-		SingleProvider:             v.SingleProvider,
-		SingleProviderUnidentified: v.SingleProviderUnidentified,
-		ProviderCounts:             v.ProviderCounts,
-		LastSeen:                   v.LastSeen,
 	}
 }
 

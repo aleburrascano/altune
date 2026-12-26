@@ -34,7 +34,7 @@ func TestSongDetail_NormalisesEachAudioLink(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			catalog := songCatalog(t, map[string]string{
+			catalog, _ := geniusServer(t, map[string]string{
 				"/songs/1": `{"response":{"song":{"media":` + string(media) + `}}}`,
 			})
 

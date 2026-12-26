@@ -29,14 +29,3 @@ func FavoriteKey(kind ResultKind, title, subtitle string) string {
 	}
 	return music.NormalizeForMatch(subtitle) + "|" + music.NormalizeForMatch(title)
 }
-
-func FavoriteKeyOf(r SearchResult) string {
-	return FavoriteKey(r.Kind, r.Title, r.Subtitle)
-}
-
-func ArtistKeyOf(r SearchResult) string {
-	if r.Kind == ResultKindArtist {
-		return music.NormalizeForMatch(r.Title)
-	}
-	return music.NormalizeForMatch(r.Subtitle)
-}

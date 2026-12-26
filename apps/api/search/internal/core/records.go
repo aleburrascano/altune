@@ -13,25 +13,3 @@ type SearchHistoryEntry struct {
 	ExecutedAt             time.Time
 	ResultClickedSignature *string
 }
-
-type ProviderSearchResponse struct {
-	Provider    Provider
-	Results     []SearchResult
-	Status      ProviderStatus
-	LatencyMs   int64
-	ResultCount int
-}
-
-type RelationshipKind string
-
-const (
-	RelationshipLibraryMatches RelationshipKind = "library_matches"
-	RelationshipAlbumTracks    RelationshipKind = "album_tracks"
-	RelationshipArtistAlbums   RelationshipKind = "artist_albums"
-)
-
-type RelatedGroup struct {
-	Relationship RelationshipKind
-	RelatedTo    string
-	Items        []SearchResult
-}

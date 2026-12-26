@@ -2,16 +2,14 @@ package core
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 	"unicode/utf8"
 )
 
 type SearchQuery struct {
-	Raw    string
-	Kinds  ResultKindSet
-	Limit  int
-	Offset int
+	Raw   string
+	Kinds ResultKindSet
+	Limit int
 }
 
 const MaxSearchQueryRunes = 200
@@ -41,20 +39,6 @@ func NewSearchQuery(raw string, kinds ResultKindSet, limit int) (*SearchQuery, e
 	}, nil
 }
 
-const MaxSearchOffset = 200
-
-func NewPagedSearchQuery(raw string, kinds ResultKindSet, limit, offset int) (*SearchQuery, error) {
-	q, err := NewSearchQuery(raw, kinds, limit)
-	if err != nil {
-		return nil, err
-	}
-	if offset < 0 || offset > MaxSearchOffset {
-		return nil, fmt.Errorf("offset must be between 0 and %d", MaxSearchOffset)
-	}
-	q.Offset = offset
-	return q, nil
-}
-
 type ResultKindSet map[ResultKind]bool
 
 func AllKinds() ResultKindSet {
@@ -63,17 +47,4 @@ func AllKinds() ResultKindSet {
 		ResultKindAlbum:  true,
 		ResultKindArtist: true,
 	}
-}
-
-func (s ResultKindSet) Has(k ResultKind) bool {
-	return s[k]
-}
-
-func (s ResultKindSet) Key() string {
-	ks := make([]string, 0, len(s))
-	for k := range s {
-		ks = append(ks, k.String())
-	}
-	sort.Strings(ks)
-	return strings.Join(ks, ",")
 }

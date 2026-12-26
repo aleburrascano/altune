@@ -187,7 +187,7 @@ func TestRequestLogger_RawQueryAbsentFromRing(t *testing.T) {
 	handler := httpserver.RequestLogger(clock.Now)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/discovery/search?q="+secret+"&limit=5", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/search?q="+secret+"&limit=5", nil)
 
 	handler.ServeHTTP(httptest.NewRecorder(), req)
 

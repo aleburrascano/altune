@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/url"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
@@ -26,8 +25,7 @@ var startupChecks = []func(*Config) error{
 	validateTransportSecurity,
 	validateAcoustIDKey,
 	validateAlerting,
-	validateDiscoverySearch,
-	validateUnreleasedSource,
+	validateSearchStore,
 	validateRedis,
 	validateAuth,
 }
@@ -41,47 +39,14 @@ func validate(c *Config) error {
 	return nil
 }
 
-func validateUnreleasedSource(c *Config) error {
-	if c.UnreleasedSource != "store" && c.UnreleasedSource != "cache" {
-		return fmt.Errorf("UNRELEASED_SOURCE must be store or cache, got %q", c.UnreleasedSource)
-	}
-	return nil
-}
-
-var discoverySearchProviderNames = []string{
-	"deezer", "applemusic", "musicbrainz", "soundcloud", "youtube", "amazonmusic", "spotify",
-}
-
-func validateDiscoverySearch(c *Config) error {
-	if c.DiscoverySearchDeadline < 0 {
-		return fmt.Errorf("DISCOVERY_SEARCH_DEADLINE must not be negative, got %s", c.DiscoverySearchDeadline)
-	}
+func validateSearchStore(c *Config) error {
 	for key, ttl := range map[string]time.Duration{
-		"DISCOVERY_PROVIDER_CACHE_TTL":    c.DiscoveryProviderCacheTTL,
-		"DISCOVERY_MUSICBRAINZ_CACHE_TTL": c.DiscoveryMusicBrainzCacheTTL,
-		"DISCOVERY_FACTS_TIMEOUT":         c.DiscoveryFactsTimeout,
-		"DISCOVERY_FACTS_WRITE_TIMEOUT":   c.DiscoveryFactsWriteTimeout,
-		"DISCOVERY_MODEL_RELOAD_INTERVAL": c.DiscoveryModelReloadInterval,
-		"DISCOVERY_CAPTURE_INTERVAL":      c.DiscoveryCaptureInterval,
-		"SEARCH_STORE_FILL_INTERVAL":      c.SearchStoreFillInterval,
-		"SEARCH_STORE_READ_TIMEOUT":       c.SearchStoreReadTimeout,
-		"SEARCH_STORE_WRITE_TIMEOUT":      c.SearchStoreWriteTimeout,
+		"SEARCH_STORE_FILL_INTERVAL": c.SearchStoreFillInterval,
+		"SEARCH_STORE_READ_TIMEOUT":  c.SearchStoreReadTimeout,
+		"SEARCH_STORE_WRITE_TIMEOUT": c.SearchStoreWriteTimeout,
 	} {
 		if ttl <= 0 {
 			return fmt.Errorf("%s must be positive, got %s", key, ttl)
-		}
-	}
-	if c.DiscoveryFactsQueueSize <= 0 {
-		return fmt.Errorf("DISCOVERY_FACTS_QUEUE_SIZE must be positive, got %d", c.DiscoveryFactsQueueSize)
-	}
-	return validateDiscoverySearchProviders(c)
-}
-
-func validateDiscoverySearchProviders(c *Config) error {
-	for _, name := range c.DiscoverySearchProviders {
-		if !slices.Contains(discoverySearchProviderNames, name) {
-			return fmt.Errorf("DISCOVERY_SEARCH_PROVIDERS: unknown provider %q (known: %s)",
-				name, strings.Join(discoverySearchProviderNames, ", "))
 		}
 	}
 	return nil
@@ -236,7 +201,6 @@ func validateTuning(c *Config) error {
 		validateYtDLPRuntime,
 		validateFractions,
 		validateTrackers,
-		validateGeniusUnreleased,
 	} {
 		if err := check(c); err != nil {
 			return err
@@ -313,31 +277,6 @@ func validateFractions(c *Config) error {
 func validateTrackers(c *Config) error {
 	if c.Capabilities().HasTrackers() && strings.TrimSpace(c.TrackerHubSheetID) == "" {
 		return errors.New("TRACKER_HUB_SHEET_ID must be set when GOOGLE_SHEETS_API_KEY is set")
-	}
-	return nil
-}
-
-func validateGeniusUnreleased(c *Config) error {
-	if c.GeniusUnreleasedMaxPages < 1 {
-		return fmt.Errorf("GENIUS_UNRELEASED_MAX_PAGES must be >= 1, got %d", c.GeniusUnreleasedMaxPages)
-	}
-	if c.GeniusUnreleasedMaxDetails < 0 {
-		return fmt.Errorf("GENIUS_UNRELEASED_MAX_DETAILS must not be negative, got %d", c.GeniusUnreleasedMaxDetails)
-	}
-	if c.GeniusUnreleasedDetailConcurrency < 1 {
-		return fmt.Errorf("GENIUS_UNRELEASED_DETAIL_CONCURRENCY must be >= 1, got %d", c.GeniusUnreleasedDetailConcurrency)
-	}
-	if c.GeniusUnreleasedWait <= 0 {
-		return fmt.Errorf("GENIUS_UNRELEASED_WAIT must be > 0, got %s", c.GeniusUnreleasedWait)
-	}
-	if c.GeniusUnreleasedJobTimeout <= 0 {
-		return fmt.Errorf("GENIUS_UNRELEASED_JOB_TIMEOUT must be > 0, got %s", c.GeniusUnreleasedJobTimeout)
-	}
-	if c.GeniusUnreleasedTTL <= 0 {
-		return fmt.Errorf("GENIUS_UNRELEASED_TTL must be > 0, got %s", c.GeniusUnreleasedTTL)
-	}
-	if c.GeniusUnreleasedEmptyTTL <= 0 {
-		return fmt.Errorf("GENIUS_UNRELEASED_EMPTY_TTL must be > 0, got %s", c.GeniusUnreleasedEmptyTTL)
 	}
 	return nil
 }

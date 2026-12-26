@@ -3,7 +3,6 @@ import type { RowSource } from '@features/search/core/queries';
 import {
   albumPageOptions,
   artistUnreleasedOptions,
-  enrichmentOptions,
   historyOptions,
   resolveHitOptions,
   searchHistoryChanged,
@@ -27,8 +26,6 @@ const LAST_OFFSET = 200;
 const POLL_MS = 5_000;
 const QUIET_POLLS = 3;
 const TWO_ASKS = 2;
-const RETRY_WINDOW_MS = 60_000;
-const LOOKUP = { kind: 'album', title: 'Dawn', subtitle: 'Ada', mbid: null } as const;
 const FIRST_PAGE = { offset: 0, searchId: null };
 const SOURCE = { provider: 'deezer', externalId: '1' };
 const ALBUM_SOURCE = { provider: 'youtube', externalId: 'MPREb_dawnAlbum01' };
@@ -180,42 +177,6 @@ describe('asking again while something downloads', () => {
   });
 });
 
-describe('the enrichment of a detail page', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it('asks MusicBrainz and Deezer once each, and does not try again when they fail', async () => {
-    vi.useFakeTimers();
-    const asked: string[] = [];
-    const detail: DetailPort = {
-      ...fakeSearchPorts().detail,
-      releaseFacts: () => {
-        asked.push('musicbrainz');
-        return Promise.reject(new Error('down'));
-      },
-      credits: () => {
-        asked.push('deezer');
-        return Promise.reject(new Error('down'));
-      },
-    };
-    const options = enrichmentOptions(detail, LOOKUP);
-    const client = new QueryClient();
-    const observers = [
-      new QueryObserver(client, options.releaseFacts),
-      new QueryObserver(client, options.credits),
-    ];
-
-    const stops = observers.map((observer) => observer.subscribe(() => undefined));
-    await vi.advanceTimersByTimeAsync(RETRY_WINDOW_MS);
-    stops.forEach((stop) => {
-      stop();
-    });
-
-    expect(asked).toEqual(['musicbrainz', 'deezer']);
-  });
-});
-
 describe("an artist's unreleased songs", () => {
   it('asks the full list on its own, after the rail asked for twenty', async () => {
     const limits: (number | null)[] = [];
@@ -254,7 +215,6 @@ const CATALOGUE: readonly QueryKey[] = [
   searchKeys.results('results'),
   searchKeys.resolve('track', SOURCE, 'first light'),
   searchKeys.albumPage(SOURCE),
-  searchKeys.related(SOURCE),
   searchKeys.artistPage(SOURCE),
 ];
 const UNRELEASED: readonly QueryKey[] = [
@@ -262,7 +222,6 @@ const UNRELEASED: readonly QueryKey[] = [
   [...searchKeys.artistUnreleased(SOURCE), 'first light'],
 ];
 const OTHERS: readonly QueryKey[] = [
-  searchKeys.suggestions('results'),
   searchKeys.history,
   searchKeys.favorites,
   searchKeys.library({ by: 'artist', identityKey: 'ada' }),

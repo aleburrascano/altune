@@ -3,7 +3,6 @@ package album_test
 import (
 	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/shell"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
 	"bytes"
@@ -36,7 +35,7 @@ func libraryLoggingTo(t *testing.T, logs io.Writer, rows *shelfRows) *shellalbum
 	if rows == nil {
 		return library
 	}
-	if err := library.Attach(shell.NewOwnershipReader(*rows)); err != nil {
+	if err := library.Attach(shellalbum.NewOwnershipReader(*rows)); err != nil {
 		t.Fatalf("Attach: %v", err)
 	}
 	return library

@@ -47,7 +47,7 @@ func TestAccountFailsWhenTheSchemaLacksAnEntity(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := providerfields.Schema{Entities: map[string]*providerfields.Entity{}}
-	if _, err := audit(s, root, providers["applemusic"]); err == nil {
+	if _, err := audit(s, root, providers["deezer"]); err == nil {
 		t.Fatal("want an error")
 	}
 }
@@ -57,8 +57,8 @@ func TestAccountFailsWhenTheSchemaHasAnEntityNobodyAudits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := providerfields.Schema{Entities: map[string]*providerfields.Entity{"song": {}, "album": {}, "artist": {}, "playlist": {}}}
-	if _, err := audit(s, root, providers["applemusic"]); err == nil {
+	s := providerfields.Schema{Entities: map[string]*providerfields.Entity{"auth_anonymous": {}, "lyrics": {}, "playlist": {}}}
+	if _, err := audit(s, root, providers["deezer"]); err == nil {
 		t.Fatal("want an error")
 	}
 }

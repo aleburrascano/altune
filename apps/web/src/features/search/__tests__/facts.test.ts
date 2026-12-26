@@ -1,19 +1,11 @@
-import type { Enrichment } from '@features/search/core/enrichment';
-import {
-  albumPageFacts,
-  artistPageFacts,
-  detailsDegraded,
-  trackFacts,
-} from '@features/search/core/facts';
+import { albumPageFacts, artistPageFacts, trackFacts } from '@features/search/core/facts';
 import { NO_DETAILS } from '@features/search/core/hit';
 import { strings } from '@generated/strings';
-import { albumPageOf, artistPageOf, creditsOf, hitOf, releaseFactsOf } from '@testing/searchFakes';
+import { albumPageOf, artistPageOf, hitOf } from '@testing/searchFakes';
 import { describe, expect, it } from 'vitest';
 
 const fact = strings.search.fact;
-const NONE: Enrichment = { releaseFacts: undefined, credits: undefined };
 const HIT_YEAR = 2011;
-const MB_YEAR = 1999;
 const SECONDS = 215;
 const RATING = 4.25;
 const VOTES = 12;
@@ -30,7 +22,7 @@ describe('the facts of a song', () => {
       details: { ...NO_DETAILS, composer: 'Ada' },
     });
 
-    expect(trackFacts(hit, NONE)).toEqual([
+    expect(trackFacts(hit)).toEqual([
       { label: fact.album.title, value: 'Dawn' },
       { label: fact.year.title, value: String(HIT_YEAR) },
       { label: fact.length.title, value: '3:35' },
@@ -39,17 +31,14 @@ describe('the facts of a song', () => {
     ]);
   });
 
-  it('takes the year from MusicBrainz', () => {
-    const facts = trackFacts(hitOf({ year: HIT_YEAR }), {
-      releaseFacts: releaseFactsOf({ year: MB_YEAR }),
-      credits: undefined,
-    });
-
-    expect(facts).toEqual([{ label: fact.year.title, value: String(MB_YEAR) }]);
+  it('takes the year the result carries', () => {
+    expect(trackFacts(hitOf({ year: HIT_YEAR }))).toEqual([
+      { label: fact.year.title, value: String(HIT_YEAR) },
+    ]);
   });
 
   it('leaves out a missing or blank fact', () => {
-    expect(trackFacts(hitOf({ album: '  ', genre: null }), NONE)).toEqual([]);
+    expect(trackFacts(hitOf({ album: '  ', genre: null }))).toEqual([]);
   });
 });
 
@@ -134,18 +123,5 @@ describe('the facts of an artist page', () => {
       { label: fact.views.title, value: '0' },
     ]);
     expect(artistPageFacts(artistPageOf().about)).toEqual([]);
-  });
-});
-
-describe('the enrichment of a song page', () => {
-  it('is degraded when either source says so', () => {
-    expect(
-      detailsDegraded({ releaseFacts: releaseFactsOf({ degraded: true }), credits: undefined }),
-    ).toBe(true);
-    expect(
-      detailsDegraded({ releaseFacts: undefined, credits: creditsOf({ degraded: true }) }),
-    ).toBe(true);
-    expect(detailsDegraded({ releaseFacts: releaseFactsOf(), credits: creditsOf() })).toBe(false);
-    expect(detailsDegraded(NONE)).toBe(false);
   });
 });

@@ -5,8 +5,6 @@ import {
   foundItemFactory,
   searchHistoryItemFactory,
   searchHistoryResponseFactory,
-  suggestionFactory,
-  suggestResponseFactory,
 } from '@testing/factories';
 import { emptyReply, jsonReply } from '@testing/scriptedFetch';
 import { API_BASE, httpSearchPorts } from '@testing/searchFakes';
@@ -245,19 +243,5 @@ describe('the search port over HTTP', () => {
       method: 'DELETE',
       url: `${BASE}/v1/search/history`,
     });
-  });
-
-  it('asks for eight suggestions for what is typed', async () => {
-    const { script, search } = httpSearchPorts([
-      jsonReply(
-        STATUS_OK,
-        suggestResponseFactory.build({ suggestions: [suggestionFactory.build({ text: 'Ada' })] }),
-      ),
-    ]);
-
-    const suggestions = await search.suggest('ad a');
-
-    expect(script.requests[0]?.url).toBe(`${BASE}/v1/discovery/suggest?q=ad+a&limit=8`);
-    expect(suggestions).toEqual([{ text: 'Ada', kind: 'artist' }]);
   });
 });

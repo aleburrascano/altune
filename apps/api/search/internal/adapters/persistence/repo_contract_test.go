@@ -1,10 +1,8 @@
 package persistence_test
 
 import (
-	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/adapters/persistence"
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
@@ -59,89 +57,6 @@ func TestPostgresSearchHistoryRepository_KeepsTheRepoContract(t *testing.T) {
 	pool := dbtest.Pool(t)
 	contracttest.HistoryRepoContract(t, func(*testing.T) contracttest.HistoryRepoUnderTest {
 		return historyUnderContract{persistence.NewPostgresSearchHistoryRepository(pool), pool}
-	})
-}
-
-type factsUnderContract struct {
-	*persistence.PostgresFactsRepository
-	pool *pgxpool.Pool
-}
-
-func (f factsUnderContract) RowsOf(t *testing.T, ref core.SourceRef) int {
-	t.Helper()
-	var rows int
-	err := f.pool.QueryRow(t.Context(),
-		`SELECT count(*) FROM search_item_facts WHERE provider = $1 AND external_id = $2 AND item_kind = $3`,
-		ref.Provider.String(), string(ref.ExternalID), ref.Kind.String()).Scan(&rows)
-	if err != nil {
-		t.Fatalf("count fact rows: %v", err)
-	}
-	return rows
-}
-
-func TestPostgresFactsRepository_KeepsTheRepoContract(t *testing.T) {
-	pool := dbtest.Pool(t)
-	contracttest.FactsRepoContract(t, func(t *testing.T) contracttest.FactsRepoUnderTest {
-		wipe := func() {
-			_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM search_item_facts`)
-		}
-		wipe()
-		t.Cleanup(wipe)
-		return factsUnderContract{persistence.NewPostgresFactsRepository(pool, clock.Now), pool}
-	})
-}
-
-type trainingUnderContract struct {
-	*persistence.PostgresTrainingStore
-	pool *pgxpool.Pool
-}
-
-func (s trainingUnderContract) NewSearch(t *testing.T) core.SearchID {
-	t.Helper()
-	user := contractUser(t, s.pool, "search_events")
-	id := core.SearchID(ids.Real().String())
-	event := core.InteractionEvent{
-		OccurredAt: clock.Now().UTC(), UserId: user, Type: core.InteractionTypeSearchPerformed,
-		SearchId: id, QueryNorm: "training contract " + string(id), Payload: memory.Payload(map[string]any{}),
-	}
-	if err := persistence.NewPostgresEventStore(s.pool, clock.Now).Append(t.Context(), event); err != nil {
-		t.Fatalf("seed a search: %v", err)
-	}
-	return id
-}
-
-func (s trainingUnderContract) EraseSearch(t *testing.T, id core.SearchID) {
-	t.Helper()
-	if _, err := s.pool.Exec(t.Context(), `UPDATE search_events SET query_norm = NULL WHERE search_id = $1::uuid`, string(id)); err != nil {
-		t.Fatalf("erase a search: %v", err)
-	}
-}
-
-func TestPostgresTrainingStore_KeepsTheTrainingContract(t *testing.T) {
-	pool := dbtest.Pool(t)
-	contracttest.TrainingStoreContract(t, func(t *testing.T) contracttest.TrainingStoreUnderTest {
-		wipe := func() {
-			ctx := timingtest.CleanupContext(t)
-			_, _ = pool.Exec(ctx, `DELETE FROM search_training_records WHERE query_group = 'group-1'`)
-			_, _ = pool.Exec(ctx, `DELETE FROM search_training_pages WHERE seed LIKE 'deezer:%' AND tapped_at >= '2099-01-01'`)
-		}
-		wipe()
-		t.Cleanup(wipe)
-		return trainingUnderContract{persistence.NewPostgresTrainingStore(pool), pool}
-	})
-}
-
-func TestPostgresModelRegistry_KeepsTheRegistryContract(t *testing.T) {
-	pool := dbtest.Pool(t)
-	contracttest.ModelRegistryContract(t, func(t *testing.T) contracttest.ModelRegistryUnderTest {
-		wipe := func() {
-			ctx := timingtest.CleanupContext(t)
-			_, _ = pool.Exec(ctx, `DELETE FROM search_model_live`)
-			_, _ = pool.Exec(ctx, `DELETE FROM search_models WHERE created_by = 'contract-test'`)
-		}
-		wipe()
-		t.Cleanup(wipe)
-		return persistence.NewPostgresModelRegistry(pool)
 	})
 }
 

@@ -113,9 +113,6 @@ export const EVENT_TYPES = [
   'remove_requested',
   'remove_finished',
   'search_submitted',
-  'suggest_requested',
-  'suggestions_shown',
-  'suggestion_picked',
   'result_picked',
   'search_ended',
   'scrolled_to_end_of_page',
@@ -242,9 +239,6 @@ const EVENT_CHANNEL: Readonly<Record<ClientEventType, EventChannel>> = {
   remove_requested: 'operational',
   remove_finished: 'operational',
   search_submitted: 'discovery',
-  suggest_requested: 'discovery',
-  suggestions_shown: 'discovery',
-  suggestion_picked: 'discovery',
   result_picked: 'discovery',
   search_ended: 'discovery',
   scrolled_to_end_of_page: 'discovery',
@@ -468,7 +462,6 @@ export type ActionName =
   | 'discover.result.retry'
   | 'discover.retry'
   | 'discover.see-all.open'
-  | 'discover.suggestion.pick'
   | 'favorites.item.open'
   | 'favorites.item.remove'
   | 'favorites.list.retry'
@@ -591,7 +584,6 @@ export type ActionName =
   | 'sign-up.notice.leave'
   | 'sign-up.sign-in.open'
   | 'track-detail.featuring.open'
-  | 'track-detail.list.retry'
   | 'track-detail.load.retry'
   | 'track-detail.result.open'
   | 'track-detail.track.play';
@@ -815,8 +807,7 @@ interface JourneySteps {
     | 'state_shown_ms'
     | 'wait_between_attempts_ms'
     | 'write_and_verify_ms';
-  readonly scrolled_to_end_of_page: 'append_and_render_ms' | 'fetch_page_ms' | 'render_ms';
-  readonly search_submitted: 'provider_wait_ms' | 'render_ms' | 'tap_to_request_ms';
+  readonly search_submitted: 'render_ms' | 'tap_to_request_ms';
   readonly selection_action_confirmed: 'run_ms';
   readonly signin_submitted:
     | 'code_exchange_request_ms'
@@ -832,7 +823,6 @@ interface JourneySteps {
   readonly signout_confirmed: 'clear_local_data_ms' | 'route_to_sign_in_ms';
   readonly signup_submitted: 'mail_handoff_ms' | 'signup_request_ms' | 'validate_form_ms';
   readonly storage_shown: 'age_ms';
-  readonly suggest_requested: 'debounce_wait_ms' | 'render_ms';
   readonly tap_received:
     | 'handler_time_ms'
     | 'input_delay_ms'
@@ -932,15 +922,10 @@ type ResultsShownResultsRow = Readonly<{
   provider?: Id<'provider'> | null | undefined;
   confidence?: ResultsShownResultsRowConfidence | null | undefined;
 }>;
-type ResultsShownProvidersRow = Readonly<{
-  provider?: Id<'provider'> | null | undefined;
-  provider_status?: Id<'provider_status'> | null | undefined;
-}>;
 export type ResultsShownFields = Readonly<{
   results?: readonly ResultsShownResultsRow[] | null | undefined;
   tap_to_request_ms?: number | null | undefined;
   server_first_byte_ms?: number | null | undefined;
-  provider_wait_ms?: number | null | undefined;
   render_ms?: number | null | undefined;
   failed?: boolean | null | undefined;
   error_code?: ResultsShownErrorCode | null | undefined;
@@ -949,18 +934,12 @@ export type ResultsShownFields = Readonly<{
   result_count?: number | null | undefined;
   corrected?: boolean | null | undefined;
   requests?: number | null | undefined;
-  suggest_requests_per_query?: number | null | undefined;
   pages_loaded?: number | null | undefined;
-  provider_calls?: number | null | undefined;
-  cache_hit?: boolean | null | undefined;
-  circuit_open_skips?: number | null | undefined;
-  providers?: readonly ResultsShownProvidersRow[] | null | undefined;
 }>;
 type ResultsShownStart = 'search_submitted';
 const RESULTS_SHOWN_ELAPSED_MAX_MS = 86400000;
 const RESULTS_SHOWN_STEP_LIMITS_MS = {
   tap_to_request_ms: 86400000,
-  provider_wait_ms: 86400000,
   render_ms: 86400000,
 } as const;
 export function endResultsShown(
@@ -1119,7 +1098,6 @@ export function buildWrongAlbum(
 export const SEARCH_FAILED_SOURCE = [
   'search',
   'unreleased_search',
-  'suggest',
   'history',
   'record_history',
   'clear_history',
@@ -2554,7 +2532,7 @@ export type NextPageShownFields = Readonly<{
   server_first_byte_ms?: number | null | undefined;
   render_ms?: number | null | undefined;
 }>;
-type NextPageShownStart = 'list_end_near' | 'scrolled_to_end_of_page';
+type NextPageShownStart = 'list_end_near';
 const NEXT_PAGE_SHOWN_ELAPSED_MAX_MS = 86400000;
 const NEXT_PAGE_SHOWN_STEP_LIMITS_MS = {
   fetch_page_ms: 86400000,
@@ -3154,96 +3132,6 @@ export function beginSearchSubmitted(
   return { journey, event: event('search_submitted', {}, searchId, journey.correlationId) };
 }
 
-export function beginSuggestRequested(
-  env: JourneyEnv,
-  searchId?: string,
-): StartedJourney<'suggest_requested'> {
-  const journey = new Journey('suggest_requested', env);
-  return { journey, event: event('suggest_requested', {}, searchId, journey.correlationId) };
-}
-
-export type SuggestionsShownFields = Readonly<{
-  debounce_wait_ms?: number | null | undefined;
-  server_first_byte_ms?: number | null | undefined;
-  render_ms?: number | null | undefined;
-}>;
-type SuggestionsShownStart = 'suggest_requested';
-const SUGGESTIONS_SHOWN_ELAPSED_MAX_MS = 86400000;
-const SUGGESTIONS_SHOWN_STEP_LIMITS_MS = {
-  debounce_wait_ms: 86400000,
-  render_ms: 86400000,
-} as const;
-export function endSuggestionsShown(
-  journey: Journey<SuggestionsShownStart>,
-  fields: SuggestionsShownFields = {},
-  searchId?: string,
-): BuiltEvent<'suggestions_shown'> | undefined {
-  const elapsedMs = journey.finish();
-  if (elapsedMs === undefined) return undefined;
-  return event(
-    'suggestions_shown',
-    {
-      ...fields,
-      ...journey.stepsOf(SUGGESTIONS_SHOWN_STEP_LIMITS_MS, fields),
-      elapsed_ms: Math.min(elapsedMs, SUGGESTIONS_SHOWN_ELAPSED_MAX_MS),
-    },
-    searchId,
-    journey.correlationId,
-  );
-}
-export function beginSuggestionsShown(
-  env: JourneyEnv,
-  fields: SuggestionsShownFields = {},
-  searchId?: string,
-): StartedJourney<'suggestions_shown'> {
-  const journey = new Journey('suggestions_shown', env);
-  return { journey, event: event('suggestions_shown', fields, searchId, journey.correlationId) };
-}
-export function continueSuggestionsShown(
-  journey: Journey<SuggestionsShownStart>,
-  env: JourneyEnv,
-  fields: SuggestionsShownFields = {},
-  searchId?: string,
-): StartedJourney<'suggestions_shown'> | undefined {
-  const elapsedMs = journey.finish();
-  if (elapsedMs === undefined) return undefined;
-  const next = new Journey('suggestions_shown', env, journey.correlationId);
-  return {
-    journey: next,
-    event: event(
-      'suggestions_shown',
-      {
-        ...fields,
-        ...journey.stepsOf(SUGGESTIONS_SHOWN_STEP_LIMITS_MS, fields),
-        elapsed_ms: Math.min(elapsedMs, SUGGESTIONS_SHOWN_ELAPSED_MAX_MS),
-      },
-      searchId,
-      next.correlationId,
-    ),
-  };
-}
-
-export type SuggestionPickedFields = Readonly<{
-  picked?: boolean | null | undefined;
-  picked_position?: number | null | undefined;
-}>;
-type SuggestionPickedStart = 'suggestions_shown';
-const SUGGESTION_PICKED_ELAPSED_MAX_MS = 86400000;
-export function endSuggestionPicked(
-  journey: Journey<SuggestionPickedStart>,
-  fields: SuggestionPickedFields = {},
-  searchId?: string,
-): BuiltEvent<'suggestion_picked'> | undefined {
-  const elapsedMs = journey.finish();
-  if (elapsedMs === undefined) return undefined;
-  return event(
-    'suggestion_picked',
-    { ...fields, elapsed_ms: Math.min(elapsedMs, SUGGESTION_PICKED_ELAPSED_MAX_MS) },
-    searchId,
-    journey.correlationId,
-  );
-}
-
 export const RESULT_PICKED_KIND = ['track', 'album', 'artist', 'unreleased'] as const;
 type ResultPickedKind = (typeof RESULT_PICKED_KIND)[number];
 export const RESULT_PICKED_SECTION = ['top', 'tracks', 'albums', 'artists', 'discover'] as const;
@@ -3288,12 +3176,8 @@ export function endSearchEnded(
   );
 }
 
-export function beginScrolledToEndOfPage(
-  env: JourneyEnv,
-  searchId?: string,
-): StartedJourney<'scrolled_to_end_of_page'> {
-  const journey = new Journey('scrolled_to_end_of_page', env);
-  return { journey, event: event('scrolled_to_end_of_page', {}, searchId, journey.correlationId) };
+export function buildScrolledToEndOfPage(searchId?: string): BuiltEvent<'scrolled_to_end_of_page'> {
+  return event('scrolled_to_end_of_page', {}, searchId);
 }
 
 export function beginResultTapped(

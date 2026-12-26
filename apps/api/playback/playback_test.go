@@ -170,28 +170,24 @@ func (a *askedHosts) asked() []string {
 	return slices.Clone(a.hosts)
 }
 
-func TestModule_LyricsAreAskedOfDeezerUnderBothPaths(t *testing.T) {
-	for _, path := range []string{"/playback/lyrics", "/discovery/lyrics"} {
-		t.Run(path, func(t *testing.T) {
-			transport := &askedHosts{}
-			deps := depsOver(unreachablePool(t), titledTracks{})
-			deps.LyricsCalls = &http.Client{Transport: transport}
-			module, err := playback.New(deps)
-			if err != nil {
-				t.Fatalf("New: %v", err)
-			}
-			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path+"?kind=track&title=Probe+Song&subtitle=Probe+Artist", nil)
-			answer := httptest.NewRecorder()
+func TestModule_LyricsAreAskedOfDeezer(t *testing.T) {
+	transport := &askedHosts{}
+	deps := depsOver(unreachablePool(t), titledTracks{})
+	deps.LyricsCalls = &http.Client{Transport: transport}
+	module, err := playback.New(deps)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/playback/lyrics?kind=track&title=Probe+Song&subtitle=Probe+Artist", nil)
+	answer := httptest.NewRecorder()
 
-			mountedRoutes(t, module).ServeHTTP(answer, playbacktest.AsUser(req, ids.NewUserId(ids.Real())))
+	mountedRoutes(t, module).ServeHTTP(answer, playbacktest.AsUser(req, ids.NewUserId(ids.Real())))
 
-			if answer.Code != http.StatusOK {
-				t.Errorf("GET %s = %d, want 200 with degraded lyrics; body=%s", path, answer.Code, answer.Body.String())
-			}
-			if !slices.Contains(transport.asked(), "api.deezer.com") {
-				t.Errorf("GET %s asked %v, want api.deezer.com", path, transport.asked())
-			}
-		})
+	if answer.Code != http.StatusOK {
+		t.Errorf("GET lyrics = %d, want 200 with degraded lyrics; body=%s", answer.Code, answer.Body.String())
+	}
+	if !slices.Contains(transport.asked(), "api.deezer.com") {
+		t.Errorf("GET lyrics asked %v, want api.deezer.com", transport.asked())
 	}
 }
 

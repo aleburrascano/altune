@@ -1,9 +1,7 @@
-import type { Credits, ReleaseFacts } from '@features/search/core/enrichment';
-import type { FavoriteList, FavoriteRef } from '@features/search/core/favorites';
-import type { HitKind, HitSource } from '@features/search/core/hit';
 import type { AlbumPage } from '@features/search/core/albumPage';
 import type { ArtistPage } from '@features/search/core/artistPage';
-import type { HitList } from '@features/search/core/listView';
+import type { FavoriteList, FavoriteRef } from '@features/search/core/favorites';
+import type { HitKind, HitSource } from '@features/search/core/hit';
 import type { NewTrack } from '@features/search/core/newTrack';
 import type {
   LibraryTrackPage,
@@ -12,7 +10,7 @@ import type {
   SavedTrack,
 } from '@features/search/core/owned';
 import type { SearchPage } from '@features/search/core/resultPage';
-import type { HistoryEntry, Suggestion } from '@features/search/core/searchQuery';
+import type { HistoryEntry } from '@features/search/core/searchQuery';
 import type { UnreleasedHit, UnreleasedList } from '@features/search/core/unreleased';
 
 export interface WrongAlbumReport {
@@ -34,18 +32,10 @@ export interface SearchRequest {
 
 export interface SearchPort {
   search(request: SearchRequest, signal?: AbortSignal): Promise<SearchPage>;
-  suggest(q: string, signal?: AbortSignal): Promise<readonly Suggestion[]>;
   listHistory(signal?: AbortSignal): Promise<readonly HistoryEntry[]>;
   recordHistory(query: string): Promise<void>;
   clearHistory(): Promise<void>;
   searchUnreleased(q: string, signal?: AbortSignal): Promise<readonly UnreleasedHit[]>;
-}
-
-export interface EnrichmentLookup {
-  readonly kind: 'track' | 'album';
-  readonly title: string;
-  readonly subtitle: string | null;
-  readonly mbid: string | null;
 }
 
 export type LibraryFilter =
@@ -53,7 +43,6 @@ export type LibraryFilter =
   | { readonly by: 'artist'; readonly identityKey: string };
 
 export interface DetailPort {
-  relatedTracks(source: HitSource, signal?: AbortSignal): Promise<HitList>;
   artistPage(source: HitSource, signal?: AbortSignal): Promise<ArtistPage>;
   albumPage(source: HitSource, signal?: AbortSignal): Promise<AlbumPage | null>;
   artistUnreleased(
@@ -62,8 +51,6 @@ export interface DetailPort {
     limit: number | null,
     signal?: AbortSignal,
   ): Promise<UnreleasedList>;
-  releaseFacts(lookup: EnrichmentLookup, signal?: AbortSignal): Promise<ReleaseFacts>;
-  credits(lookup: EnrichmentLookup, signal?: AbortSignal): Promise<Credits>;
   reportWrongAlbum(report: WrongAlbumReport): Promise<void>;
   libraryTracks(filter: LibraryFilter, signal?: AbortSignal): Promise<LibraryTrackPage>;
 }

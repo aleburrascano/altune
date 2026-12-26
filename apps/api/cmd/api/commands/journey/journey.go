@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"time"
 
@@ -47,26 +46,16 @@ func TrackFinder(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) (S
 }
 
 func EvalModule(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) (*search.Module, error) {
-	disc, _, err := EvalModuleWrapped(ctx, cfg, pool, func(t http.RoundTripper) http.RoundTripper { return t })
-	return disc, err
-}
-
-func EvalModuleWrapped(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool, wrap func(http.RoundTripper) http.RoundTripper) (*search.Module, http.RoundTripper, error) {
-	tracker, err := app.NewTracker(cfg)
-	if err != nil {
-		return nil, nil, fmt.Errorf("new tracker: %w", err)
-	}
 	metrics := telemetry.NewRegistry()
-	provided, err := app.NewProviderTransport(metrics)
+	transport, err := app.NewProviderTransport(metrics)
 	if err != nil {
-		return nil, nil, fmt.Errorf("new: %w", err)
+		return nil, fmt.Errorf("new: %w", err)
 	}
-	transport := wrap(provided)
-	disc, err := app.NewEvalDiscovery(ctx, cfg, app.EvalHandles{Pool: pool, Transport: transport, Tracker: tracker, Metrics: metrics})
+	disc, err := app.NewEvalDiscovery(ctx, cfg, app.EvalHandles{Pool: pool, Transport: transport, Metrics: metrics})
 	if err != nil {
-		return nil, nil, fmt.Errorf("new eval discovery: %w", err)
+		return nil, fmt.Errorf("new eval discovery: %w", err)
 	}
-	return disc, transport, nil
+	return disc, nil
 }
 
 func Run(ctx context.Context, searcher Searcher, downloader download.YouTubeDownloader, out io.Writer) error {

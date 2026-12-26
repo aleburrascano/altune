@@ -6,7 +6,6 @@ import {
   artistAboutFactory,
   artistPageResponseFactory,
   artistSectionFactory,
-  contentFetchFactory,
   foundItemFactory,
   problemFactory,
 } from '@testing/factories';
@@ -16,7 +15,6 @@ import { describe, expect, it } from 'vitest';
 
 const STATUS_OK = 200;
 const CLOCK_MS = 1000;
-const SLASHED_SOURCE = { provider: 'deezer', externalId: 'a/1' };
 const CHANNEL = 'UCmapleSailsChannel00001';
 const CHANNEL_SOURCE = { provider: 'youtube', externalId: CHANNEL };
 const VIEWS = 205716768;
@@ -31,14 +29,6 @@ const HTTP_NOT_FOUND = 404;
 const HTTP_BAD_GATEWAY = 502;
 
 describe('the lists and the wrong-album report of a detail page over HTTP', () => {
-  it('asks the related tracks of a track by its source', async () => {
-    const { script, detail } = httpSearchPorts([jsonReply(STATUS_OK, contentFetchFactory.build())]);
-
-    await detail.relatedTracks(SLASHED_SOURCE);
-
-    expect(script.requests[0]?.url).toBe(`${API_BASE}/v1/discovery/tracks/deezer/a%2F1/related`);
-  });
-
   it('asks the artist page of a YouTube channel by the channel id', async () => {
     const { script, detail } = httpSearchPorts([
       jsonReply(STATUS_OK, artistPageResponseFactory.build()),
@@ -132,16 +122,6 @@ describe('the lists and the wrong-album report of a detail page over HTTP', () =
 
     expect(failure).toBeInstanceOf(ContractError);
     expect(failure).toMatchObject({ at: 'artist-page.sections' });
-  });
-
-  it('maps a provider that is still working to pending', async () => {
-    const { detail } = httpSearchPorts([
-      jsonReply(STATUS_OK, contentFetchFactory.build({ status: 'pending' })),
-    ]);
-
-    const list = await detail.relatedTracks(SLASHED_SOURCE);
-
-    expect(list.outcome).toBe('pending');
   });
 
   it('asks the album page of a YouTube Music album by its id', async () => {
@@ -272,16 +252,6 @@ describe('the lists and the wrong-album report of a detail page over HTTP', () =
 
     expect(failure).toBeInstanceOf(ContractError);
     expect(failure).toMatchObject({ at: 'album-page.tracks' });
-  });
-
-  it('maps any other provider status, even a new one, to failed', async () => {
-    const { detail } = httpSearchPorts([
-      jsonReply(STATUS_OK, { ...contentFetchFactory.build(), status: 'brand_new' }),
-    ]);
-
-    const list = await detail.relatedTracks(SLASHED_SOURCE);
-
-    expect(list.outcome).toBe('failed');
   });
 
   it('sends a wrong-album report as an event with an id and a time', async () => {

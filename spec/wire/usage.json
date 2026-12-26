@@ -141,31 +141,6 @@
       "ios": "the featured-artist backfill report shows what was scanned and updated, and where to resume"
     }
   },
-  "CollapsedArtistDTO.extras": {
-    "pending": {
-      "web": "#4455"
-    }
-  },
-  "CollapsedArtistDTO.image_url": {
-    "pending": {
-      "web": "#4455"
-    }
-  },
-  "CollapsedArtistDTO.sources": {
-    "pending": {
-      "web": "#4455"
-    }
-  },
-  "CollapsedArtistDTO.subtitle": {
-    "pending": {
-      "web": "#4455"
-    }
-  },
-  "CollapsedArtistDTO.title": {
-    "pending": {
-      "web": "#4455"
-    }
-  },
   "CoverageChannelDTO.channel": {
     "absent": {
       "overseer": "scripts/ops/telemetry/coverage-report.sh reads the coverage report; the dashboard has no coverage panel"
@@ -251,116 +226,10 @@
       "overseer": "scripts/ops/telemetry/coverage-report.sh reads the coverage report; the dashboard has no coverage panel"
     }
   },
-  "DeezerEnrichmentResponseDTO.bpm": {
-    "retire": "#4439"
-  },
-  "DeezerEnrichmentResponseDTO.explicit": {
-    "retire": "#4439"
-  },
-  "DeezerEnrichmentResponseDTO.gain": {
-    "retire": "#4439"
-  },
-  "DeezerEnrichmentResponseDTO.genres": {
-    "retire": "#4481"
-  },
-  "DeezerEnrichmentResponseDTO.label": {
-    "retire": "#4439"
-  },
-  "DeezerEnrichmentResponseDTO.record_type": {
-    "retire": "#4439"
-  },
-  "DeezerEnrichmentResponseDTO.upc": {
-    "retire": "#4439"
-  },
-  "EnrichmentResponseDTO.artwork_url": {
-    "retire": "#4439"
-  },
-  "EnrichmentResponseDTO.external_ids": {
-    "retire": "#4439"
-  },
-  "EnrichmentResponseDTO.genres": {
-    "retire": "#4481"
-  },
-  "EnrichmentResponseDTO.mbid": {
-    "pending": {
-      "web": "#4455"
-    }
-  },
-  "EnrichmentResponseDTO.primary_type": {
-    "retire": "#4481"
-  },
-  "EnrichmentResponseDTO.rating_votes": {
-    "retire": "#4481"
-  },
-  "EnrichmentResponseDTO.secondary_types": {
-    "retire": "#4481"
-  },
   "ErrorBody.code": {
     "absent": {
       "ios": "iOS reads the refusal by its error_code and msg, not by the numeric code"
     }
-  },
-  "ExtrasDTO.apple_digital_master": {
-    "retire": "#4439"
-  },
-  "ExtrasDTO.area": {
-    "retire": "#4481"
-  },
-  "ExtrasDTO.artist_type": {
-    "retire": "#4481"
-  },
-  "ExtrasDTO.artwork_path": {
-    "retire": "#4439"
-  },
-  "ExtrasDTO.bio": {
-    "retire": "#4481"
-  },
-  "ExtrasDTO.copyright": {
-    "retire": "#4439"
-  },
-  "ExtrasDTO.disc_number": {
-    "retire": "#4481"
-  },
-  "ExtrasDTO.genre_id": {
-    "retire": "#4439"
-  },
-  "ExtrasDTO.likes_count": {
-    "retire": "#4439"
-  },
-  "ExtrasDTO.mb_tags": {
-    "retire": "#4481"
-  },
-  "ExtrasDTO.nb_fan": {
-    "retire": "#4481"
-  },
-  "ExtrasDTO.playback_count": {
-    "retire": "#4439"
-  },
-  "ExtrasDTO.rank": {
-    "pending": {
-      "web": "#4455"
-    }
-  },
-  "ExtrasDTO.record_label": {
-    "retire": "#4481"
-  },
-  "ExtrasDTO.record_type": {
-    "retire": "#4481"
-  },
-  "ExtrasDTO.release_date": {
-    "retire": "#4481"
-  },
-  "ExtrasDTO.reposts_count": {
-    "retire": "#4439"
-  },
-  "ExtrasDTO.resolution_tier": {
-    "retire": "#4439"
-  },
-  "ExtrasDTO.top_pick": {
-    "retire": "#4439"
-  },
-  "ExtrasDTO.upc": {
-    "retire": "#4439"
   },
   "FeaturedArtistDTO.deezer_id": {
     "retire": "#4439"
@@ -507,14 +376,6 @@
       "overseer": "#4648"
     }
   },
-  "SearchFeaturedArtistDTO.deezer_id": {
-    "retire": "#4439"
-  },
-  "SearchFeaturedArtistDTO.mbid": {
-    "pending": {
-      "web": "#4455"
-    }
-  },
   "SearchHistoryItemDTO.executed_at": {
     "absent": {
       "ios": "iOS lists recent searches by their words alone, in the server's order, with no time"
@@ -528,12 +389,6 @@
       "ios": "#4455",
       "web": "#4455"
     }
-  },
-  "SearchResultDTO.artwork_source": {
-    "retire": "#4439"
-  },
-  "SuggestionDTO.popularity": {
-    "retire": "#4439"
   },
   "SyncedLineDTO.duration": {
     "absent": {

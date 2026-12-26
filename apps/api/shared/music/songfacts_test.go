@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -27,79 +26,6 @@ func TestCanonicalISRC(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := music.CanonicalISRC(tt.input); got != tt.want {
 				t.Fatalf("CanonicalISRC(%q) = %q, want %q", tt.input, got, tt.want)
-			}
-		})
-	}
-}
-
-func TestIsCanonicalISRC(t *testing.T) {
-	tests := []struct {
-		name  string
-		input string
-		want  bool
-	}{
-		{"canonical", "USCA21002701", true},
-		{"dashed is not yet canonical", "US-CA2-10-02701", false},
-		{"lowercase", "usca21002701", false},
-		{"too short", "USCA2100270", false},
-		{"too long", "USCA210027011", false},
-		{"symbol inside", "USCA2100270!", false},
-		{"empty", "", false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := music.IsCanonicalISRC(tt.input); got != tt.want {
-				t.Fatalf("IsCanonicalISRC(%q) = %v, want %v", tt.input, got, tt.want)
-			}
-		})
-	}
-}
-
-func TestPlainNameKey(t *testing.T) {
-	tests := []struct {
-		name  string
-		input string
-		want  string
-	}{
-		{"ampersand reads as and", "Simon & Garfunkel", "simonandgarfunkel"},
-		{"and spelled out", "Simon and Garfunkel", "simonandgarfunkel"},
-		{"symbol inside a name", "Ken Car$on", "kencaron"},
-		{"colon subtitle", "CALL ME IF YOU GET LOST: The Estate Sale", "callmeifyougetlostthe" + "estatesale"},
-		{"letters of any script", "Café Tacvba", "cafétacvba"},
-		{"only punctuation", "?!", ""},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := music.PlainNameKey(tt.input); got != tt.want {
-				t.Fatalf("NameKey(%q) = %q, want %q", tt.input, got, tt.want)
-			}
-		})
-	}
-	if music.PlainNameKey("Simon & Garfunkel") != music.PlainNameKey("Simon and Garfunkel") {
-		t.Fatal("ampersand and 'and' must give one name key")
-	}
-}
-
-func TestSplitCredit(t *testing.T) {
-	tests := []struct {
-		name  string
-		input string
-		want  []string
-	}{
-		{"ampersand", "Simon & Garfunkel", []string{"Simon", "Garfunkel"}},
-		{"feat with dot", "Tyler, The Creator feat. Ken Car$on", []string{"Tyler", "The Creator", "Ken Car$on"}},
-		{"spaced slash", "Drake / Future", []string{"Drake", "Future"}},
-		{"slash inside a name", "AC/DC", []string{"AC/DC"}},
-		{"spaced plus splits", "NiteFreak + Emmanuel Jal", []string{"NiteFreak", "Emmanuel Jal"}},
-		{"unspaced plus stays inside a name", "Ice+Fire", []string{"Ice+Fire"}},
-		{"x collaboration", "Playboi Carti x Ken Car$on", []string{"Playboi Carti", "Ken Car$on"}},
-		{"feat inside a word stays whole", "Featurette Orchestra", []string{"Featurette Orchestra"}},
-		{"single artist", "Ken Car$on", []string{"Ken Car$on"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := music.SplitCredit(tt.input); !slices.Equal(got, tt.want) {
-				t.Fatalf("SplitCredit(%q) = %q, want %q", tt.input, got, tt.want)
 			}
 		})
 	}

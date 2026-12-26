@@ -3,8 +3,6 @@ package core
 import (
 	"encoding/json"
 	"fmt"
-	"maps"
-	"slices"
 )
 
 type Provider string
@@ -27,12 +25,6 @@ const (
 	ProviderYTMusic         Provider = "ytmusic"
 )
 
-const CanonicalContentProvider = ProviderDeezer
-
-func IsCanonicalContentProvider(p Provider) bool {
-	return p == CanonicalContentProvider
-}
-
 func (p Provider) String() string { return string(p) }
 
 var searchProviders = map[Provider]struct{}{
@@ -44,34 +36,15 @@ var otherProviders = map[Provider]struct{}{
 	ProviderWikidata: {}, ProviderCoverArtArchive: {}, ProviderFanart: {}, ProviderGenius: {}, ProviderYTMusic: {},
 }
 
-func SearchProviders() []Provider {
-	return slices.Sorted(maps.Keys(searchProviders))
-}
-
-func (p Provider) Searchable() bool {
-	_, ok := searchProviders[p]
-	return ok
-}
-
 func (p Provider) known() bool {
+	_, search := searchProviders[p]
 	_, other := otherProviders[p]
-	return p.Searchable() || other
+	return search || other
 }
 
 func ParseProvider(s string) (Provider, error) {
 	p := Provider(s)
 	if !p.known() {
-		return "", fmt.Errorf("unknown provider: %s", s)
-	}
-	return p, nil
-}
-
-func ParseSearchProvider(s string) (Provider, error) {
-	p, err := ParseProvider(s)
-	if err != nil {
-		return "", err
-	}
-	if !p.Searchable() {
 		return "", fmt.Errorf("unknown provider: %s", s)
 	}
 	return p, nil

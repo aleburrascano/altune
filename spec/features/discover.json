@@ -18,7 +18,6 @@
   ],
   "actions": [
     {"id": "discover.query.submit", "screen": "search", "event": "search_submitted"},
-    {"id": "discover.suggestion.pick", "screen": "search", "event": "action_performed", "absent": {"ios": "the iOS search box shows recent searches and no suggestions (#4481)"}},
     {"id": "discover.result.add", "screen": "search", "event": "add_tapped"},
     {"id": "discover.filter.select", "screen": "search", "event": "action_performed"},
     {"id": "discover.recent.pick", "screen": "search", "event": "action_performed"},
@@ -38,10 +37,6 @@
   "routes": [
     {
       "id": "GET /v1/search"
-    },
-    {
-      "id": "GET /v1/discovery/suggest",
-      "absent": {"ios": "the iOS search box shows recent searches and asks for no suggestions (#4481)"}
     },
     {
       "id": "GET /v1/search/history"
@@ -67,7 +62,8 @@
     "library_add",
     "search_failed",
     "search_degraded",
-    "next_page_shown"
+    "next_page_shown",
+    "scrolled_to_end_of_page"
   ],
   "errors": [
     "search.*",

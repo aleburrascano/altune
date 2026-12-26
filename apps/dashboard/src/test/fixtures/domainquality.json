@@ -64,9 +64,6 @@
   },
   "acqStale": false,
   "acqWindow": { "rate": 0.95, "completed": 42 },
-  "discography": null,
-  "discoStale": false,
-  "discoTrend": null,
   "slos": [
     {
       "name": "account-signin-1s",

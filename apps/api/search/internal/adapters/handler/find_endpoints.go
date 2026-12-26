@@ -7,6 +7,7 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/ids"
+	"altune/api/shared/music"
 	"altune/api/shared/requestuser"
 	"context"
 	"errors"
@@ -103,8 +104,8 @@ func foundItemOf(result find.Result) FoundItemDTO {
 		Explicit:        result.Explicit,
 		ImageURL:        result.Image,
 		Sources:         sources,
-		IdentityKey:     identityKeyOf(named),
-		FavoriteKey:     core.FavoriteKeyOf(named),
+		IdentityKey:     named.identityKey(),
+		FavoriteKey:     named.favoriteKey(),
 	}
 	if result.Owns {
 		dto.Owned = ownedTrackOf(result.Owned)
@@ -116,8 +117,32 @@ func ownedTrackOf(o find.Owned) *OwnedTrackDTO {
 	return &OwnedTrackDTO{TrackID: core.OwnedTrackID(o.Track.String()), Status: o.Status.Wire()}
 }
 
-func foundNameOf(kind find.Kind, title string, artists []string) core.SearchResult {
-	return core.SearchResult{Kind: foundResultKindOf(kind), Title: title, Subtitle: strings.Join(artists, ", ")}
+type foundName struct {
+	kind     core.ResultKind
+	title    string
+	subtitle string
+}
+
+func foundNameOf(kind find.Kind, title string, artists []string) foundName {
+	return foundName{kind: foundResultKindOf(kind), title: title, subtitle: strings.Join(artists, ", ")}
+}
+
+func (n foundName) identityKey() string {
+	switch n.kind {
+	case core.ResultKindTrack:
+		return music.TrackIdentityKey(n.title, n.subtitle)
+	case core.ResultKindAlbum:
+		return music.AlbumIdentityKey(n.title, n.subtitle)
+	case core.ResultKindArtist:
+		return music.ArtistIdentityKey(n.title)
+	case core.ResultKindUnknown, core.ResultKindPlaylist:
+		return ""
+	}
+	return ""
+}
+
+func (n foundName) favoriteKey() string {
+	return core.FavoriteKey(n.kind, n.title, n.subtitle)
 }
 
 func foundResultKindOf(kind find.Kind) core.ResultKind {

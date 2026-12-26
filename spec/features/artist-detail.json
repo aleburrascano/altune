@@ -24,21 +24,10 @@
   "routes": [
     {
       "id": "GET /v1/search/artists/{channel}"
-    },
-    {
-      "id": "GET /v1/discovery/enrichment",
-      "absent": {"ios": "the iOS song page shows the found song's own album, year and length; it reads no enrichment (#4481)"}
-    },
-    {
-      "id": "GET /v1/discovery/enrichment/deezer",
-      "absent": {"ios": "the iOS song page shows no guests the found song does not carry; it reads no Deezer enrichment (#4481)"}
     }
   ],
   "events": [
     "wrong_album"
-  ],
-  "errors": [
-    "enrichment_unavailable"
   ],
   "strings": [
     "search.artist",

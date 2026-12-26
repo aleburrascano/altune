@@ -14,85 +14,30 @@ import (
 )
 
 func TestDeps_CopiesEachConfigValueIntoItsOwnField(t *testing.T) {
-	deps := wiring.SearchBaseDeps(t.Context(), distinctDiscoveryConfig(), outbound.DefaultTransport(), telemetry.NewRegistry())
+	cfg := &config.Config{
+		MusicBrainzUserAgent:    "mb-agent",
+		MusicBrainzToken:        "mb-token",
+		GeniusAccessToken:       "genius-token",
+		GoogleSheetsAPIKey:      "sheets-key",
+		TrackerHubSheetID:       "hub-sheet",
+		SearchStoreReadTimeout:  1 * time.Second,
+		SearchStoreWriteTimeout: 2 * time.Second,
+	}
+
+	deps := wiring.SearchBaseDeps(cfg, outbound.DefaultTransport(), telemetry.NewRegistry())
 
 	wantProviders := search.ProviderSettings{
 		MusicBrainzUserAgent: "mb-agent",
-		DiscogsToken:         "discogs-token",
-		FanartTVAPIKey:       "fanart-key",
+		MusicBrainzToken:     "mb-token",
 		GeniusAccessToken:    "genius-token",
-		TheAudioDBAPIKey:     "theaudiodb-key",
 		GoogleSheetsAPIKey:   "sheets-key",
 		TrackerHubSheetID:    "hub-sheet",
 	}
 	if !reflect.DeepEqual(deps.Providers, wantProviders) {
 		t.Errorf("providers =\n  %+v\nwant\n  %+v", deps.Providers, wantProviders)
 	}
-	wantSearch := search.SearchSettings{
-		Deadline:          1 * time.Second,
-		ProviderCacheTTL:  2 * time.Minute,
-		FactsTimeout:      3 * time.Second,
-		FactsWriteTimeout: 4 * time.Second,
-		FactsQueueSize:    12,
-		ModelReload:       13 * time.Minute,
-	}
-	if deps.Search != wantSearch {
-		t.Errorf("search =\n  %+v\nwant\n  %+v", deps.Search, wantSearch)
-	}
-	wantUnreleased := search.UnreleasedSettings{Tuning: search.UnreleasedConfig{
-		MaxPages: 4, MaxDetails: 5, DetailConcurrency: 6,
-		TTL: 7 * time.Hour, EmptyTTL: 8 * time.Hour, Wait: 9 * time.Second, JobTimeout: 10 * time.Second,
-	}}
-	if deps.Unreleased != wantUnreleased {
-		t.Errorf("unreleased =\n  %+v\nwant\n  %+v", deps.Unreleased, wantUnreleased)
-	}
-}
-
-func TestDeps_EachConfigSwitchTurnsOnOnlyItsOwnSetting(t *testing.T) {
-	tests := []struct {
-		name           string
-		turnOn         func(*config.Config)
-		wantProviders  search.ProviderSettings
-		wantSearch     search.SearchSettings
-		wantUnreleased search.UnreleasedSettings
-	}{
-		{"UnreleasedSource=cache", func(c *config.Config) { c.UnreleasedSource = "cache" }, search.ProviderSettings{}, search.SearchSettings{}, search.UnreleasedSettings{ServeFromCache: true}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			cfg := &config.Config{}
-			tt.turnOn(cfg)
-			deps := wiring.SearchBaseDeps(t.Context(), cfg, outbound.DefaultTransport(), telemetry.NewRegistry())
-			if !reflect.DeepEqual(deps.Providers, tt.wantProviders) || deps.Search != tt.wantSearch || deps.Unreleased != tt.wantUnreleased {
-				t.Errorf("deps =\n  %+v\n  %+v\n  %+v\nwant\n  %+v\n  %+v\n  %+v",
-					deps.Providers, deps.Search, deps.Unreleased, tt.wantProviders, tt.wantSearch, tt.wantUnreleased)
-			}
-		})
-	}
-}
-
-func distinctDiscoveryConfig() *config.Config {
-	return &config.Config{
-		MusicBrainzUserAgent:              "mb-agent",
-		DiscogsToken:                      "discogs-token",
-		FanartTVAPIKey:                    "fanart-key",
-		GeniusAccessToken:                 "genius-token",
-		TheAudioDBAPIKey:                  "theaudiodb-key",
-		GoogleSheetsAPIKey:                "sheets-key",
-		TrackerHubSheetID:                 "hub-sheet",
-		DiscoverySearchDeadline:           1 * time.Second,
-		DiscoveryProviderCacheTTL:         2 * time.Minute,
-		DiscoveryFactsTimeout:             3 * time.Second,
-		DiscoveryFactsWriteTimeout:        4 * time.Second,
-		DiscoveryFactsQueueSize:           12,
-		DiscoveryModelReloadInterval:      13 * time.Minute,
-		GeniusUnreleasedMaxPages:          4,
-		GeniusUnreleasedMaxDetails:        5,
-		GeniusUnreleasedDetailConcurrency: 6,
-		GeniusUnreleasedTTL:               7 * time.Hour,
-		GeniusUnreleasedEmptyTTL:          8 * time.Hour,
-		GeniusUnreleasedWait:              9 * time.Second,
-		GeniusUnreleasedJobTimeout:        10 * time.Second,
+	if want := (search.SearchSettings{StoreRead: 1 * time.Second, StoreWrite: 2 * time.Second}); deps.Search != want {
+		t.Errorf("search =\n  %+v\nwant\n  %+v", deps.Search, want)
 	}
 }
 
@@ -102,23 +47,19 @@ func (stubTransport) RoundTrip(*http.Request) (*http.Response, error) {
 	return nil, errors.New("stub transport")
 }
 
-func TestDeps_CarriesTheLifecycleTransportTimeoutsAndCacheCounters(t *testing.T) {
-	ctx := t.Context()
+func TestDeps_CarriesTheTransportTimeoutAndCacheCounter(t *testing.T) {
 	transport := stubTransport{}
 	reg := telemetry.NewRegistry()
 
-	deps := wiring.SearchBaseDeps(ctx, &config.Config{}, transport, reg)
+	deps := wiring.SearchBaseDeps(&config.Config{}, transport, reg)
 
-	if deps.Shutdown != ctx.Done() || deps.Transport != transport {
-		t.Error("deps do not carry the given lifecycle and transport")
-	}
-	if deps.ProviderTimeout != 10*time.Second || deps.ChartTimeout != 15*time.Second {
-		t.Errorf("timeouts = %v, %v, want 10s and 15s", deps.ProviderTimeout, deps.ChartTimeout)
+	if deps.Transport != transport || deps.ProviderTimeout != 10*time.Second {
+		t.Errorf("deps carry transport %v and timeout %v, want the given transport and 10s", deps.Transport, deps.ProviderTimeout)
 	}
 	if deps.CacheOps == nil || deps.CacheOps != reg.LabeledCounter("discovery_cache_ops") {
 		t.Error("deps do not count cache operations into the injected registry's discovery_cache_ops counter")
 	}
-	if again := wiring.SearchBaseDeps(ctx, &config.Config{}, transport, reg); again.CacheOps != deps.CacheOps {
+	if again := wiring.SearchBaseDeps(&config.Config{}, transport, reg); again.CacheOps != deps.CacheOps {
 		t.Error("a second build made a second cache counter instead of reusing the registry's")
 	}
 }

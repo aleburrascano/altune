@@ -14,7 +14,6 @@ var (
 	DownloadSettings     = wiring.DownloadSettings
 	NewEvalDiscovery     = wiring.NewEvalDiscovery
 	NewProviderTransport = wiring.NewProviderTransport
-	NewTracker           = wiring.NewTracker
 )
 
 func New(d Deps) *wiring.Module {

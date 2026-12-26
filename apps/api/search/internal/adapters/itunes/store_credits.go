@@ -15,6 +15,11 @@ import (
 	"strings"
 )
 
+const (
+	itunesAPIBaseURL = "https://itunes.apple.com"
+	itunesUserAgent  = "Altune/1.0 (music manager; self-hosted)"
+)
+
 var ErrStoreClientRequired = errors.New("itunes store credits: an HTTP client is required")
 
 type StoreCredits struct {

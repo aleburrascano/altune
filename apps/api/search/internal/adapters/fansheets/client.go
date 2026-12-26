@@ -12,7 +12,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 	"time"
 
@@ -29,10 +28,7 @@ const (
 	apiKeyHeader   = "X-Goog-Api-Key"
 )
 
-var (
-	_ ports.TrackerSongs = (*Client)(nil)
-	_ ports.FanSheets    = (*Client)(nil)
-)
+var _ ports.FanSheets = (*Client)(nil)
 
 type Client struct {
 	http    *http.Client
@@ -97,19 +93,6 @@ func sheetSong(s core.UnreleasedSong) unreleasedcore.Song {
 		})
 	}
 	return song
-}
-
-func (c *Client) Artists(ctx context.Context) ([]string, error) {
-	index, err := c.hubIndex(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("tracker hub: %w", err)
-	}
-	names := make([]string, 0, len(index))
-	for name := range index {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	return names, nil
 }
 
 func (c *Client) hubIndex(ctx context.Context) (map[string]string, error) {

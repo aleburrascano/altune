@@ -2,7 +2,6 @@ package cache_test
 
 import (
 	"altune/api/search/internal/adapters/cache"
-	"altune/api/search/internal/core"
 	"altune/api/shared/logging"
 	"altune/api/shared/telemetry"
 	"context"
@@ -17,8 +16,7 @@ import (
 )
 
 type scriptedRedis struct {
-	single   func(cmd goredis.Cmder)
-	pipeline func(cmds []goredis.Cmder) error
+	single func(cmd goredis.Cmder)
 }
 
 func (scriptedRedis) DialHook(next goredis.DialHook) goredis.DialHook { return next }
@@ -30,13 +28,8 @@ func (h scriptedRedis) ProcessHook(goredis.ProcessHook) goredis.ProcessHook {
 	}
 }
 
-func (h scriptedRedis) ProcessPipelineHook(goredis.ProcessPipelineHook) goredis.ProcessPipelineHook {
-	return func(_ context.Context, cmds []goredis.Cmder) error {
-		if h.pipeline == nil {
-			return nil
-		}
-		return h.pipeline(cmds)
-	}
+func (scriptedRedis) ProcessPipelineHook(goredis.ProcessPipelineHook) goredis.ProcessPipelineHook {
+	return func(context.Context, []goredis.Cmder) error { return nil }
 }
 
 func scriptedClient(t *testing.T, hook scriptedRedis) *goredis.Client {
@@ -75,164 +68,104 @@ func (p *signalProbe) counter(name string) string {
 
 func newSignalProbe(t *testing.T) *signalProbe {
 	t.Helper()
-	probe := &signalProbe{
+	return &signalProbe{
 		ops:   telemetry.NewRegistry().LabeledCounter("discovery_cache_ops"),
 		clock: time.Unix(1_700_000_000, 0),
 		logs:  logging.CaptureText(t, slog.LevelInfo),
 	}
-	return probe
 }
 
 func TestCacheSignal_RedisNilIsCountedMissAndNotLogged(t *testing.T) {
 	probe := newSignalProbe(t)
-	c := built(cache.NewRedisDeezerEnrichmentCache(scriptedClient(t, replyErr(goredis.Nil)), probe.signal()))
+	c := built(cache.NewRedisTrackerIndexCache(scriptedClient(t, replyErr(goredis.Nil)), probe.signal()))
 
-	_, hit, err := c.Get(t.Context(), "some query")
-	if hit || err != nil {
-		t.Fatalf("Get = hit %v err %v, want clean miss", hit, err)
+	if _, hit := c.Get(t.Context()); hit {
+		t.Fatal("Get hit, want clean miss")
 	}
 	if probe.logs.Len() != 0 {
 		t.Errorf("redis.Nil was logged: %q", probe.logs.String())
 	}
-	if got := probe.counter("discovery:dzenrich.miss"); got != "1" {
+	if got := probe.counter("trackers:hub.miss"); got != "1" {
 		t.Errorf("miss counter = %s, want 1", got)
 	}
-	if got := probe.counter("discovery:dzenrich.error"); got != "0" {
+	if got := probe.counter("trackers:hub.error"); got != "0" {
 		t.Errorf("error counter = %s, want 0", got)
 	}
 }
 
-func TestCacheSignal_RedisFailureIsLoggedAndCountedWithoutLeakingKey(t *testing.T) {
+func TestCacheSignal_RedisFailureIsLoggedAndCounted(t *testing.T) {
 	probe := newSignalProbe(t)
-	c := built(cache.NewRedisDeezerEnrichmentCache(scriptedClient(t, replyErr(errors.New("connection refused"))), probe.signal()))
+	c := built(cache.NewRedisTrackerIndexCache(scriptedClient(t, replyErr(errors.New("connection refused"))), probe.signal()))
 
-	_, hit, err := c.Get(t.Context(), "secret query")
-	if hit || err != nil {
-		t.Fatalf("Get = hit %v err %v, want degraded miss", hit, err)
+	if _, hit := c.Get(t.Context()); hit {
+		t.Fatal("Get hit, want degraded miss")
 	}
 	if !strings.Contains(probe.logs.String(), "discovery.cache_error") {
 		t.Errorf("no error log emitted: %q", probe.logs.String())
 	}
-	if strings.Contains(probe.logs.String(), "secret query") {
-		t.Errorf("log leaks raw key: %q", probe.logs.String())
-	}
-	if got := probe.counter("discovery:dzenrich.error"); got != "1" {
+	if got := probe.counter("trackers:hub.error"); got != "1" {
 		t.Errorf("error counter = %s, want 1", got)
 	}
 }
 
 func TestCacheSignal_CorruptEntryIsLoggedAsDecodeErrorAndMisses(t *testing.T) {
 	probe := newSignalProbe(t)
-	c := built(cache.NewRedisDeezerEnrichmentCache(scriptedClient(t, replyString("{not json")), probe.signal()))
+	c := built(cache.NewRedisTrackerIndexCache(scriptedClient(t, replyString("{not json")), probe.signal()))
 
-	_, hit, err := c.Get(t.Context(), "some query")
-	if hit || err != nil {
-		t.Fatalf("Get = hit %v err %v, want miss", hit, err)
+	if _, hit := c.Get(t.Context()); hit {
+		t.Fatal("Get hit, want miss")
 	}
 	if !strings.Contains(probe.logs.String(), "op=decode") {
 		t.Errorf("decode failure not logged: %q", probe.logs.String())
 	}
-	if got := probe.counter("discovery:dzenrich.error"); got != "1" {
+	if got := probe.counter("trackers:hub.error"); got != "1" {
 		t.Errorf("error counter = %s, want 1", got)
 	}
 }
 
 func TestCacheSignal_SetFailureReturnsErrorAndIsLogged(t *testing.T) {
 	probe := newSignalProbe(t)
-	c := built(cache.NewRedisDeezerEnrichmentCache(scriptedClient(t, replyErr(errors.New("readonly replica"))), probe.signal()))
+	c := built(cache.NewRedisTrackerIndexCache(scriptedClient(t, replyErr(errors.New("readonly replica"))), probe.signal()))
 
-	if err := c.SetNegative(t.Context(), "some query"); err == nil {
-		t.Fatal("SetNegative swallowed the redis error")
+	if err := c.Set(t.Context(), map[string]string{"a": "b"}, time.Hour); err == nil {
+		t.Fatal("Set swallowed the redis error")
 	}
 	if !strings.Contains(probe.logs.String(), "op=set") {
 		t.Errorf("set failure not logged: %q", probe.logs.String())
 	}
-	if got := probe.counter("discovery:dzenrich.error"); got != "1" {
+	if got := probe.counter("trackers:hub.error"); got != "1" {
 		t.Errorf("error counter = %s, want 1", got)
 	}
 }
 
-func TestCacheSignal_GetNegativeSurfacesErrorButNotRedisNil(t *testing.T) {
+func TestCacheSignal_ErrorLogRateLimitedPerOpThenResumes(t *testing.T) {
 	probe := newSignalProbe(t)
-	failing := built(cache.NewRedisEnrichmentCache(scriptedClient(t, replyErr(errors.New("timeout"))), probe.signal()))
-	if _, err := failing.GetNegative(t.Context(), core.ResultKindAlbum, "x"); err == nil {
-		t.Error("GetNegative swallowed the redis error")
-	}
-	missing := built(cache.NewRedisEnrichmentCache(scriptedClient(t, replyErr(goredis.Nil)), probe.signal()))
-	if got, err := missing.GetNegative(t.Context(), core.ResultKindAlbum, "x"); got || err != nil {
-		t.Errorf("GetNegative on redis.Nil = %v, %v, want false, nil", got, err)
-	}
-}
-
-func TestCacheSignal_ErrorLogRateLimitedPerCacheAndOpThenResumes(t *testing.T) {
-	probe := newSignalProbe(t)
-	sig := probe.signal()
-	failing := scriptedClient(t, replyErr(errors.New("connection refused")))
-	enrichment := built(cache.NewRedisDeezerEnrichmentCache(failing, sig))
-	other := built(cache.NewRedisNameKeyedCache(failing, sig, "discovery:other:v1:", "discovery:other:neg:v1:", time.Hour, time.Minute, func() int { return 0 }))
+	c := built(cache.NewRedisTrackerIndexCache(scriptedClient(t, replyErr(errors.New("connection refused"))), probe.signal()))
 	ctx := t.Context()
 	start := probe.clock
 	logged := func() int { return strings.Count(probe.logs.String(), "discovery.cache_error") }
 
 	for range 3 {
-		_, _, _ = enrichment.Get(ctx, "q")
+		_, _ = c.Get(ctx)
 	}
 	if n := logged(); n != 1 {
 		t.Fatalf("logged %d lines for repeated get failures inside the interval, want 1", n)
 	}
-	_ = enrichment.SetNegative(ctx, "q")
-	_, _, _ = other.Get(ctx, "q")
-	if n := logged(); n != 3 {
-		t.Fatalf("logged %d lines, want 3: a new op and a new cache each log once", n)
+	_ = c.Set(ctx, map[string]string{"a": "b"}, time.Hour)
+	if n := logged(); n != 2 {
+		t.Fatalf("logged %d lines, want 2: a new op logs once", n)
 	}
 	probe.clock = start.Add(30*time.Second - time.Millisecond)
-	_, _, _ = enrichment.Get(ctx, "q")
-	if n := logged(); n != 3 {
-		t.Fatalf("logged %d lines just inside the 30s interval, want 3", n)
+	_, _ = c.Get(ctx)
+	if n := logged(); n != 2 {
+		t.Fatalf("logged %d lines just inside the 30s interval, want 2", n)
 	}
 	probe.clock = start.Add(30 * time.Second)
-	_, _, _ = enrichment.Get(ctx, "q")
-	if n := logged(); n != 4 {
-		t.Errorf("logged %d lines once the 30s interval passed, want 4", n)
+	_, _ = c.Get(ctx)
+	if n := logged(); n != 3 {
+		t.Errorf("logged %d lines once the 30s interval passed, want 3", n)
 	}
-	if got := probe.counter("discovery:dzenrich.error"); got != "6" {
-		t.Errorf("enrichment error counter = %s, want 6 (every failure counts)", got)
-	}
-	if got := probe.counter("discovery:other.error"); got != "1" {
-		t.Errorf("other cache error counter = %s, want 1", got)
-	}
-}
-
-func identityNormalize(term string) string { return term }
-
-func TestCacheSignal_VocabularyTrigramReadFailureIsLoggedAndCounted(t *testing.T) {
-	probe := newSignalProbe(t)
-	hook := scriptedRedis{
-		single:   func(goredis.Cmder) {},
-		pipeline: func([]goredis.Cmder) error { return errors.New("pipeline broke") },
-	}
-	store := newSignalledVocabularyStore(t, scriptedClient(t, hook), probe.signal(), identityNormalize, cache.NoMetaphone)
-
-	if _, err := store.FindClosest(t.Context(), "abcd", 5); err != nil {
-		t.Fatalf("FindClosest err = %v, want degraded nil", err)
-	}
-	if !strings.Contains(probe.logs.String(), "cache=discovery:vocab") {
-		t.Errorf("trigram failure not logged: %q", probe.logs.String())
-	}
-	if got := probe.counter("discovery:vocab.error"); got != "1" {
-		t.Errorf("error counter = %s, want 1", got)
-	}
-}
-
-func TestCacheSignal_VocabularyMetaphoneReadFailureIsLoggedAndCounted(t *testing.T) {
-	probe := newSignalProbe(t)
-	hook := scriptedRedis{single: func(cmd goredis.Cmder) { cmd.SetErr(errors.New("smembers broke")) }}
-	store := newSignalledVocabularyStore(t, scriptedClient(t, hook), probe.signal(), identityNormalize, func(string) string { return "ABCT" })
-
-	if _, err := store.FindClosest(t.Context(), "abcd", 5); err != nil {
-		t.Fatalf("FindClosest err = %v, want degraded nil", err)
-	}
-	if got := probe.counter("discovery:vocab.error"); got != "1" {
-		t.Errorf("error counter = %s, want 1", got)
+	if got := probe.counter("trackers:hub.error"); got != "6" {
+		t.Errorf("error counter = %s, want 6 (every failure counts)", got)
 	}
 }

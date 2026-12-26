@@ -49,22 +49,9 @@ type Config struct {
 
 	MusicBrainzUserAgent string `env:"MUSICBRAINZ_USER_AGENT"`
 	MusicBrainzToken     string `env:"MUSICBRAINZ_TOKEN"`
-	FanartTVAPIKey       string `env:"FANARTTV_API_KEY"`
-	TheAudioDBAPIKey     string `env:"THEAUDIODB_API_KEY"`
 	GeniusAccessToken    string `env:"GENIUS_ACCESS_TOKEN"`
 	GoogleSheetsAPIKey   string `env:"GOOGLE_SHEETS_API_KEY"`
 	TrackerHubSheetID    string `env:"TRACKER_HUB_SHEET_ID" envDefault:"1Z8aANbxXbnUGoZPRvJfWL3gz6jrzPPrwVt3d0c1iJ_4"`
-
-	GeniusUnreleasedMaxPages          int           `env:"GENIUS_UNRELEASED_MAX_PAGES" envDefault:"10"`
-	GeniusUnreleasedMaxDetails        int           `env:"GENIUS_UNRELEASED_MAX_DETAILS" envDefault:"500"`
-	GeniusUnreleasedDetailConcurrency int           `env:"GENIUS_UNRELEASED_DETAIL_CONCURRENCY" envDefault:"4"`
-	GeniusUnreleasedWait              time.Duration `env:"GENIUS_UNRELEASED_WAIT" envDefault:"15s"`
-	GeniusUnreleasedJobTimeout        time.Duration `env:"GENIUS_UNRELEASED_JOB_TIMEOUT" envDefault:"10m"`
-	GeniusUnreleasedEmptyTTL          time.Duration `env:"GENIUS_UNRELEASED_EMPTY_TTL" envDefault:"1h"`
-	GeniusUnreleasedTTL               time.Duration `env:"GENIUS_UNRELEASED_TTL" envDefault:"168h"`
-	UnreleasedSource                  string        `env:"UNRELEASED_SOURCE" envDefault:"store"`
-
-	DiscogsToken string `env:"DISCOGS_TOKEN"`
 
 	OCIS3Endpoint  string `env:"OCI_S3_ENDPOINT"`
 	OCIS3AccessKey string `env:"OCI_S3_ACCESS_KEY"`
@@ -141,18 +128,9 @@ type Config struct {
 	AlertEmailTo               string  `env:"ALERT_EMAIL_TO"`
 	IdentityVerifyOnPersist    bool    `env:"IDENTITY_VERIFY_ON_PERSIST" envDefault:"false"`
 
-	DiscoverySearchProviders     []string      `env:"DISCOVERY_SEARCH_PROVIDERS" envSeparator:"," envDefault:"deezer,applemusic,spotify,youtube,soundcloud"`
-	DiscoverySearchDeadline      time.Duration `env:"DISCOVERY_SEARCH_DEADLINE" envDefault:"1500ms"`
-	DiscoveryProviderCacheTTL    time.Duration `env:"DISCOVERY_PROVIDER_CACHE_TTL" envDefault:"10m"`
-	DiscoveryMusicBrainzCacheTTL time.Duration `env:"DISCOVERY_MUSICBRAINZ_CACHE_TTL" envDefault:"6h"`
-	DiscoveryFactsTimeout        time.Duration `env:"DISCOVERY_FACTS_TIMEOUT" envDefault:"50ms"`
-	DiscoveryFactsWriteTimeout   time.Duration `env:"DISCOVERY_FACTS_WRITE_TIMEOUT" envDefault:"250ms"`
-	DiscoveryFactsQueueSize      int           `env:"DISCOVERY_FACTS_QUEUE_SIZE" envDefault:"112"`
-	DiscoveryModelReloadInterval time.Duration `env:"DISCOVERY_MODEL_RELOAD_INTERVAL" envDefault:"5m"`
-	DiscoveryCaptureInterval     time.Duration `env:"DISCOVERY_CAPTURE_INTERVAL" envDefault:"1h"`
-	SearchStoreFillInterval      time.Duration `env:"SEARCH_STORE_FILL_INTERVAL" envDefault:"2s"`
-	SearchStoreReadTimeout       time.Duration `env:"SEARCH_STORE_READ_TIMEOUT" envDefault:"50ms"`
-	SearchStoreWriteTimeout      time.Duration `env:"SEARCH_STORE_WRITE_TIMEOUT" envDefault:"250ms"`
+	SearchStoreFillInterval time.Duration `env:"SEARCH_STORE_FILL_INTERVAL" envDefault:"2s"`
+	SearchStoreReadTimeout  time.Duration `env:"SEARCH_STORE_READ_TIMEOUT" envDefault:"50ms"`
+	SearchStoreWriteTimeout time.Duration `env:"SEARCH_STORE_WRITE_TIMEOUT" envDefault:"250ms"`
 
 	SSEMaxConns int `env:"SSE_MAX_CONNS" envDefault:"2048"`
 
@@ -194,10 +172,6 @@ func (c *Config) normalize() {
 		c.CORSOrigins[i] = strings.TrimSpace(origin)
 	}
 	c.DisabledJobs = trimNonEmpty(c.DisabledJobs)
-	c.DiscoverySearchProviders = trimNonEmpty(c.DiscoverySearchProviders)
-	for i, name := range c.DiscoverySearchProviders {
-		c.DiscoverySearchProviders[i] = strings.ToLower(name)
-	}
 }
 
 func trimNonEmpty(items []string) []string {
@@ -223,10 +197,8 @@ func (c Config) LogValue() slog.Value {
 		slog.Int("redis_pool_size", c.RedisPoolSize),
 		slog.Bool("has_oci_s3", caps.HasOCIS3()),
 		slog.Bool("has_musicbrainz", caps.HasMusicBrainz()),
-		slog.Bool("has_fanarttv", caps.HasFanartTV()),
 		slog.Bool("has_genius", caps.HasGenius()),
 		slog.Bool("has_trackers", caps.HasTrackers()),
-		slog.Bool("has_discogs", caps.HasDiscogs()),
 		slog.Bool("has_spotify", caps.HasSpotify()),
 		slog.Bool("has_soundcloud", caps.HasSoundCloud()),
 		slog.Bool("has_applemusic", caps.HasAppleMusic()),

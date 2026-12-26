@@ -155,8 +155,8 @@ Built and on `main` (search + identity/consensus), thin projection only:
   `SearchStructured`, `searchKind` (artist/recording/release-group, `inc=isrcs` on track),
   `ResolveArtistIdentity`, `fetchReleaseGroups`, `ListArtistDiscography`. Maps
   `mbid` into `extras` on every result — the seed the artwork chain already depends on.
-- `apps/api/search/internal/adapters/coverartarchive/coverartarchive.go` — `ArtworkResolver`,
-  wired **first** in `buildArtworkChain` (`app/build_consensus_providers.go`). Already consumes release-group MBIDs.
+- `apps/api/search/internal/adapters/coverartarchive/store_covers.go` — the store fill's Cover Art
+  Archive front, asked by release-group MBID (the old `ArtworkResolver` chain went with #4481).
 - Wired in `app/build_search_service.go`: `sharedMB` as a `SearchProvider` and in the content options;
   config-gated by `cfg.HasMusicBrainz()`
   (`MUSICBRAINZ_USER_AGENT`).

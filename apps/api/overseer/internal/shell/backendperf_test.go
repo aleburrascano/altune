@@ -212,7 +212,7 @@ func TestBackendPerfConcurrentCollectAndSnapshot(t *testing.T) {
 func TestSeverityCriticalWhenSlowestRouteIsHot(t *testing.T) {
 	reader := &backendPerfFakeReader{}
 	reader.set(liveWith(map[string]core.RouteLatency{
-		"/v1/discovery/search": {Count: 100, Buckets: hist(map[string]uint64{"1000": 100})},
+		"/v1/search": {Count: 100, Buckets: hist(map[string]uint64{"1000": 100})},
 	}), nil)
 	b := backendPerfNewBucket(reader)
 	if err := backendPerfCollectStore(t, b); err != nil {
@@ -227,7 +227,7 @@ func TestSeverityCriticalWhenSlowestRouteIsHot(t *testing.T) {
 	if snap.State != core.StateLive {
 		t.Errorf("state = %q, want live — a slow route is not a stale source", snap.State)
 	}
-	if snap.Headline != "slowest p99 995 ms — /v1/discovery/search" {
+	if snap.Headline != "slowest p99 995 ms — /v1/search" {
 		t.Errorf("headline = %q, want the worst p99 and its route", snap.Headline)
 	}
 }
@@ -275,7 +275,7 @@ func TestSeverityOKWhenEveryRouteIsFast(t *testing.T) {
 func TestRouteWithFailingResponsesShowsErrorRate(t *testing.T) {
 	reader := &backendPerfFakeReader{}
 	reader.set(liveWith(map[string]core.RouteLatency{
-		"/v1/discovery/search": {
+		"/v1/search": {
 			Count:   100,
 			Buckets: hist(map[string]uint64{"10": 100}),
 			Status:  core.StatusClasses{Count2xx: 95, Count5xx: 5},
@@ -296,7 +296,7 @@ func TestRouteWithFailingResponsesShowsErrorRate(t *testing.T) {
 func TestHighErrorRateRaisesSeverity(t *testing.T) {
 	reader := &backendPerfFakeReader{}
 	reader.set(liveWith(map[string]core.RouteLatency{
-		"/v1/discovery/search": {
+		"/v1/search": {
 			Count:   100,
 			Buckets: hist(map[string]uint64{"10": 100}),
 			Status:  core.StatusClasses{Count5xx: 100},
@@ -312,7 +312,7 @@ func TestHighErrorRateRaisesSeverity(t *testing.T) {
 	if snap.Severity != core.SeverityCritical {
 		t.Errorf("severity = %q, want critical — a fast route serving only 5xx is a failure", snap.Severity)
 	}
-	if snap.Headline != "error rate 100.0% — /v1/discovery/search" {
+	if snap.Headline != "error rate 100.0% — /v1/search" {
 		t.Errorf("headline = %q, want the error rate and its route", snap.Headline)
 	}
 }
@@ -320,7 +320,7 @@ func TestHighErrorRateRaisesSeverity(t *testing.T) {
 func TestSingleErrorOnIdleRouteDoesNotGradeCritical(t *testing.T) {
 	reader := &backendPerfFakeReader{}
 	reader.set(liveWith(map[string]core.RouteLatency{
-		"/v1/discovery/search": {
+		"/v1/search": {
 			Count:   1,
 			Buckets: hist(map[string]uint64{"10": 1}),
 			Status:  core.StatusClasses{Count5xx: 1},
@@ -345,7 +345,7 @@ func TestSingleErrorOnIdleRouteDoesNotGradeCritical(t *testing.T) {
 func TestErrorRateGradesCriticalAtTheSampleFloor(t *testing.T) {
 	reader := &backendPerfFakeReader{}
 	reader.set(liveWith(map[string]core.RouteLatency{
-		"/v1/discovery/search": {
+		"/v1/search": {
 			Count:   minErrorSamples,
 			Buckets: hist(map[string]uint64{"10": minErrorSamples}),
 			Status:  core.StatusClasses{Count5xx: minErrorSamples},
@@ -361,7 +361,7 @@ func TestErrorRateGradesCriticalAtTheSampleFloor(t *testing.T) {
 	if snap.Severity != core.SeverityCritical {
 		t.Errorf("severity = %q, want critical — %d classified responses is a meaningful sample", snap.Severity, minErrorSamples)
 	}
-	if snap.Headline != "error rate 100.0% — /v1/discovery/search" {
+	if snap.Headline != "error rate 100.0% — /v1/search" {
 		t.Errorf("headline = %q, want the error rate and its route", snap.Headline)
 	}
 }
@@ -374,7 +374,7 @@ func TestIdleRouteDoesNotHideAFailingBusyRoute(t *testing.T) {
 			Buckets: hist(map[string]uint64{"10": 1}),
 			Status:  core.StatusClasses{Count5xx: 1},
 		},
-		"/v1/discovery/search": {
+		"/v1/search": {
 			Count:   200,
 			Buckets: hist(map[string]uint64{"10": 200}),
 			Status:  core.StatusClasses{Count2xx: 160, Count5xx: 40},
@@ -390,7 +390,7 @@ func TestIdleRouteDoesNotHideAFailingBusyRoute(t *testing.T) {
 	if snap.Severity != core.SeverityCritical {
 		t.Errorf("severity = %q, want critical — 40 of 200 responses were 5xx", snap.Severity)
 	}
-	if snap.Headline != "error rate 20.0% — /v1/discovery/search" {
+	if snap.Headline != "error rate 20.0% — /v1/search" {
 		t.Errorf("headline = %q, want the busy failing route, not the idle 100%% one", snap.Headline)
 	}
 }
@@ -398,7 +398,7 @@ func TestIdleRouteDoesNotHideAFailingBusyRoute(t *testing.T) {
 func TestWindowsErrorRateAcrossSuccessiveReads(t *testing.T) {
 	reader := &backendPerfFakeReader{}
 	reader.set(liveWith(map[string]core.RouteLatency{
-		"/v1/discovery/search": {
+		"/v1/search": {
 			Count:   1000,
 			Buckets: hist(map[string]uint64{"10": 1000}),
 			Status:  core.StatusClasses{Count5xx: 1000},
@@ -414,7 +414,7 @@ func TestWindowsErrorRateAcrossSuccessiveReads(t *testing.T) {
 	}
 
 	reader.set(liveWith(map[string]core.RouteLatency{
-		"/v1/discovery/search": {
+		"/v1/search": {
 			Count:   2000,
 			Buckets: hist(map[string]uint64{"10": 2000}),
 			Status:  core.StatusClasses{Count2xx: 1000, Count5xx: 1000},
@@ -448,7 +448,7 @@ func TestBackendPerfUnconfiguredDegradesNotCrashes(t *testing.T) {
 func TestWindowsLatencyAcrossSuccessiveReads(t *testing.T) {
 	reader := &backendPerfFakeReader{}
 	reader.set(liveWith(map[string]core.RouteLatency{
-		"/v1/discovery/search": {Count: 1000, Buckets: hist(map[string]uint64{"1000": 1000})},
+		"/v1/search": {Count: 1000, Buckets: hist(map[string]uint64{"1000": 1000})},
 	}), nil)
 	b := backendPerfNewBucket(reader)
 
@@ -460,7 +460,7 @@ func TestWindowsLatencyAcrossSuccessiveReads(t *testing.T) {
 	}
 
 	reader.set(liveWith(map[string]core.RouteLatency{
-		"/v1/discovery/search": {Count: 1100, Buckets: hist(map[string]uint64{"1000": 1000, "10": 100})},
+		"/v1/search": {Count: 1100, Buckets: hist(map[string]uint64{"1000": 1000, "10": 100})},
 	}), nil)
 	if err := backendPerfCollectStore(t, b); err != nil {
 		t.Fatalf("second Collect: %v", err)

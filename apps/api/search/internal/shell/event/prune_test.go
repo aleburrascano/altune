@@ -27,100 +27,56 @@ var testNow = time.Date(2026, 11, 25, 10, 30, 0, 0, time.FixedZone("UTC+2", 2*36
 
 func atTestNow() time.Time { return testNow }
 
-type timeRecordingPruner struct {
-	seen []time.Time
+type scriptedPruner struct {
+	seen   []time.Time
+	pruned int64
+	err    error
 }
 
-func (r *timeRecordingPruner) PruneDiscographyObserved(_ context.Context, now time.Time) (int64, error) {
-	r.seen = append(r.seen, now)
-	return 0, nil
+func (p *scriptedPruner) PruneEvents(_ context.Context, now time.Time) (int64, error) {
+	p.seen = append(p.seen, now)
+	return p.pruned, p.err
 }
 
-func (r *timeRecordingPruner) PruneEvents(_ context.Context, now time.Time) (int64, error) {
-	r.seen = append(r.seen, now)
-	return 0, nil
-}
-
-func TestPrune_BothPrunesAreGivenTheClocksInstantInUTC(t *testing.T) {
-	pruner := &timeRecordingPruner{}
+func TestPrune_ThePruneIsGivenTheClocksInstantInUTC(t *testing.T) {
+	pruner := &scriptedPruner{}
 
 	if err := shellevent.Prune(pruner, atTestNow)(t.Context()); err != nil {
 		t.Fatalf("run error = %v, want nil", err)
 	}
 
-	if len(pruner.seen) != 2 {
-		t.Fatalf("pruners were called %d times, want 2", len(pruner.seen))
-	}
-	for _, got := range pruner.seen {
-		if !got.Equal(testNow) || got.Location() != time.UTC {
-			t.Errorf("pruner was given %v, want %v in UTC", got, testNow.UTC())
-		}
+	if len(pruner.seen) != 1 || !pruner.seen[0].Equal(testNow) || pruner.seen[0].Location() != time.UTC {
+		t.Errorf("pruner was given %v, want once %v in UTC", pruner.seen, testNow.UTC())
 	}
 }
 
-type failingPruner struct {
-	discographyErr, evtErr error
-}
-
-func (f failingPruner) PruneDiscographyObserved(context.Context, time.Time) (int64, error) {
-	return 0, f.discographyErr
-}
-
-func (f failingPruner) PruneEvents(context.Context, time.Time) (int64, error) {
-	return 0, f.evtErr
-}
-
-func TestPrune_ReturnsTheFailureNamedAndLogsNothingOnEachFailurePath(t *testing.T) {
+func TestPrune_ReturnsTheFailureNamedAndLogsNothing(t *testing.T) {
 	boom := errors.New("boom")
-	cases := []struct {
-		name    string
-		pruner  failingPruner
-		wantErr string
-	}{
-		{name: "discography prune fails", pruner: failingPruner{discographyErr: boom}, wantErr: "prune discography events: boom"},
-		{name: "event prune fails", pruner: failingPruner{evtErr: boom}, wantErr: "prune discovery events: boom"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			var err error
-			logged := logsOf(t, func() { err = shellevent.Prune(tc.pruner, atTestNow)(t.Context()) })
+	var err error
 
-			if !errors.Is(err, boom) || err.Error() != tc.wantErr {
-				t.Errorf("run error = %v, want %q so the job runner logs it once", err, tc.wantErr)
-			}
-			if logged != "" {
-				t.Errorf("logged %q, want nothing: the job runner logs the failure", logged)
-			}
-		})
+	logged := logsOf(t, func() { err = shellevent.Prune(&scriptedPruner{err: boom}, atTestNow)(t.Context()) })
+
+	if !errors.Is(err, boom) || err.Error() != "prune discovery events: boom" {
+		t.Errorf("run error = %v, want %q so the job runner logs it once", err, "prune discovery events: boom")
+	}
+	if logged != "" {
+		t.Errorf("logged %q, want nothing: the job runner logs the failure", logged)
 	}
 }
 
-type countedPruner struct {
-	discography, other int64
-}
-
-func (c countedPruner) PruneDiscographyObserved(context.Context, time.Time) (int64, error) {
-	return c.discography, nil
-}
-
-func (c countedPruner) PruneEvents(context.Context, time.Time) (int64, error) {
-	return c.other, nil
-}
-
-func TestPrune_LogsBothCountsOnlyWhenRowsWereRemoved(t *testing.T) {
+func TestPrune_LogsTheCountOnlyWhenRowsWereRemoved(t *testing.T) {
 	cases := []struct {
 		name    string
-		pruner  countedPruner
+		pruned  int64
 		wantLog string
 	}{
-		{"both kinds removed", countedPruner{discography: 3, other: 2}, `level=INFO msg="discovery events pruned" discography_rows=3 other_rows=2` + "\n"},
-		{"only other events removed", countedPruner{other: 2}, `level=INFO msg="discovery events pruned" discography_rows=0 other_rows=2` + "\n"},
-		{"nothing removed", countedPruner{}, ""},
+		{"rows removed", 2, `level=INFO msg="discovery events pruned" rows=2` + "\n"},
+		{"nothing removed", 0, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var err error
-			logged := logsOf(t, func() { err = shellevent.Prune(tc.pruner, atTestNow)(t.Context()) })
+			logged := logsOf(t, func() { err = shellevent.Prune(&scriptedPruner{pruned: tc.pruned}, atTestNow)(t.Context()) })
 
 			if err != nil {
 				t.Fatalf("run error = %v, want nil", err)

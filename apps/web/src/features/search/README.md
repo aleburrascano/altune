@@ -24,7 +24,6 @@ The query lives in the address (`searchPath(query)` from `@shared/routes`, `/sea
 ## Words in the code
 
 - A hit (`Hit`) is one item the search found: a track, album, artist or playlist. The code does not call it a result, because "results" already names the ranked list of a search page (`SearchPage.results`) and the area that shows it (`view/results/`).
-- Release facts (`ReleaseFacts`) are a release's year, types, genres, rating and artwork, and credits (`Credits`) are its guests, genres, label and explicit flag. The port asks for each by what it needs; the HTTP adapter gets release facts from MusicBrainz and credits from Deezer.
 - An acquisition status (`AcquisitionStatus`) is how far the server has got with fetching a track's audio, and has the wire's name. Its one declaration is in `@shared/ui`, which also words it.
 
 ## Names a person can read
@@ -35,7 +34,7 @@ A button with visible text carries no `aria-label` that leaves the text out, bec
 
 - Decide who owns what. A track is in the library when the server sent `owned_track_id`, and a found song, an artist's top song or an unreleased song when it sent `owned`; an artist, or an album in a list, shows the server's `owned_count`, and the album page counts its tracks the server marks `owned`; the library tracks of an album or artist are asked for with `album_key` or `artist_key` set to the entity's `identity_key`. Never compare names.
 - Sort or filter by text. Sections, order and the top result are the server's; the only client filter is by result kind.
-- Record a search in the history unless the person submitted it or picked a suggestion. Typing alone would fill the history with half-typed queries.
+- Record a search in the history unless the person submitted it. Typing alone would fill the history with half-typed queries.
 - Send a query the server rejects. `core/searchQuery.ts` owns the minimum length and the word and character caps, and every query, typed or read from the address, goes through it once.
 - Ask for a page of results past offset 200, the last one the server accepts.
 - Send the retry of a failed download. It goes through `DownloadsPort`, which `src/web` fills from the `download` feature, so one song has one retry at a time. The answer already says why it was refused.
@@ -44,7 +43,7 @@ A button with visible text carries no `aria-label` that leaves the text out, bec
 - Let a save, retry or favourite send twice, or hide its error. Its button is disabled while that call is in flight; a failure names its own song or item, undoes only its own change, and can be retried.
 - Show an unknown kind or status as a known one. A result of a kind this client does not know is a plain row with no link, and an unknown acquisition status reads "In library".
 - Sort, filter or split the unreleased list. The full list shows what the server sent in its order; searching inside it sends the server's `q`, and the pending list is asked again every 10 seconds for 3 minutes.
-- Parse a feature credit out of a title. A track's guests are the result's own, else Deezer's; the year is MusicBrainz's, else the result's. A failed enrichment call is quietly ignored: the page does not depend on it.
+- Parse a feature credit out of a title. A track's guests and year are the ones the found song carries.
 - Save more than 4 of an album's tracks at once, or save one the server already marks as owned.
 - Send the wrong-album report twice. It is one `wrong_album` event whose `event_id` is made once per page and kept across retries, so the server drops a duplicate.
 - Build an event with its own payload keys. Every discovery event is built in `@shared/telemetry`, whose cases in `spec/cases/telemetry/discovery-events.json` the Swift app runs too.

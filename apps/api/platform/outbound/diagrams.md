@@ -14,7 +14,7 @@ flowchart LR
   m_platform_auth["platform/auth"] -->|2| m_platform_outbound
   m_platform_monitoring["platform/monitoring"] -->|3| m_platform_outbound
   m_playback["playback"] -->|2| m_platform_outbound
-  m_search["search"] -->|34| m_platform_outbound
+  m_search["search"] -->|15| m_platform_outbound
   m_platform_outbound -->|14| shared["shared"]
   m_platform_outbound --> h_music_youtube_com(["music.youtube.com"])
 ```

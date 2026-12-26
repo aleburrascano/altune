@@ -89,8 +89,7 @@ func TestWire_EveryErrorCodeTheSpecDeclaresIsInTheCatalog(t *testing.T) {
 		}
 	}
 	enums := map[string][]string{
-		"Problem.code":     doc.Components.Schemas["Problem"].Properties["code"].Enum,
-		"ContentFetchCode": doc.Components.Schemas["ContentFetchCode"].Enum,
+		"Problem.code": doc.Components.Schemas["Problem"].Properties["code"].Enum,
 	}
 	for name, values := range enums {
 		if len(values) == 0 {
@@ -327,8 +326,6 @@ func TestWire_EveryWriteTheSpecCallsNaturalOrKeyedGivesTheSameResultWhenRepeated
 	renamePlaylist := w.setup(http.MethodPost, "/v1/playlists", `{"name":"Rename me"}`)["id"].(string)
 	tracksPlaylist := w.setup(http.MethodPost, "/v1/playlists", `{"name":"Tracks"}`)["id"].(string)
 	w.setup(http.MethodPost, "/v1/playlists/"+tracksPlaylist+"/tracks/batch", `{"track_ids":`+ids3(a, b, c)+`}`)
-	w.setup(http.MethodPut, "/v1/discovery/favorites", `{"kind":"artist","title":"Delete Me"}`)
-	w.setup(http.MethodPost, "/v1/discovery/search-history", `{"query":"seed query"}`)
 	w.setup(http.MethodPut, "/v1/playback/queue-state", `{"track_ids":`+ids3(a, b)+`,"natural_order":`+ids3(a, b)+`,"current_index":0,"position_ms":0,"repeat_mode":"off","shuffled":false}`)
 	w.setStatus(retryTrack, "failed")
 	w.setReady(reacquireTrack)
@@ -362,17 +359,10 @@ func TestWire_EveryWriteTheSpecCallsNaturalOrKeyedGivesTheSameResultWhenRepeated
 	add := func(method, template, target, body string, state func() string) {
 		replays[method+" "+template] = w.replay(target, body, state)
 	}
-	favorites := w.mine(`SELECT title FROM search_favorites WHERE user_id = $1 ORDER BY title`)
-	history := w.mine(`SELECT query FROM search_history WHERE user_id = $1 ORDER BY query`)
 	queue := w.mine(`SELECT track_ids::text || current_idx || ':' || position_ms || repeat_mode FROM playback_queue_state WHERE user_id = $1 AND erased_at IS NULL`)
 	playlists := w.mine(`SELECT name FROM playlists WHERE user_id = $1 ORDER BY name`)
 	tracksPath := "/v1/playlists/" + tracksPlaylist + "/tracks"
 	add(http.MethodPost, "/v1/audio-urls", "/v1/audio-urls", `{"track_ids":`+ids3(audioTrack)+`}`, catalogAndJobs)
-	add(http.MethodPost, "/v1/discovery/events", "/v1/discovery/events", `{"type":"search_failed","event_id":"`+ids.Real().String()+`","payload":{}}`, w.mine(`SELECT count(*)::text FROM search_events WHERE user_id = $1`))
-	add(http.MethodDelete, "/v1/discovery/favorites", "/v1/discovery/favorites", `{"kind":"artist","title":"Delete Me"}`, favorites)
-	add(http.MethodPut, "/v1/discovery/favorites", "/v1/discovery/favorites", `{"kind":"artist","title":"Add Me"}`, favorites)
-	add(http.MethodDelete, "/v1/discovery/search-history", "/v1/discovery/search-history", ``, history)
-	add(http.MethodPost, "/v1/discovery/search-history", "/v1/discovery/search-history", `{"query":"replay query"}`, history)
 	searchFavorites := searcher.mine(`SELECT title FROM search_favorites WHERE user_id = $1 ORDER BY title`)
 	searchHistory := searcher.mine(`SELECT query FROM search_history WHERE user_id = $1 ORDER BY query`)
 	replays["POST /v1/search/events"] = searcher.replay("/v1/search/events", `{"type":"search_failed","event_id":"`+ids.Real().String()+`","payload":{}}`, searcher.mine(`SELECT count(*)::text FROM search_events WHERE user_id = $1`))
