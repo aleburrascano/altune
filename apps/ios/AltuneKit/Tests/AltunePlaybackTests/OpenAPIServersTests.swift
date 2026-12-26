@@ -171,7 +171,7 @@ struct OpenAPIServersTests {
          "writers":["W"],"copyright":"C","degraded":false}
         """
 
-    @Test("lyrics are asked for as a track by title and artist, and read with their lines")
+    @Test("lyrics are asked of the playback route as a track by title and artist, with their lines")
     func lyrics() async throws {
         let transport = StubTransport(json: Self.lyricsReply)
         let lyrics = try await servers(transport).lyrics.lyrics(
@@ -181,7 +181,7 @@ struct OpenAPIServersTests {
         #expect(lyrics.syncedLines.map(\.milliseconds) == [1_000, 3_000])
         #expect(lyrics.writers == ["W"])
         let sent = try #require(transport.requests.first)
-        #expect(sent.path == "/v1/discovery/lyrics")
+        #expect(sent.path == "/v1/playback/lyrics")
         #expect(sent.query == ["kind": "track", "title": "Song", "subtitle": "Band"])
     }
 

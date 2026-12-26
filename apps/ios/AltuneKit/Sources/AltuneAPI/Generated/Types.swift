@@ -37,6 +37,7 @@ public protocol APIProtocol: Sendable {
     func getV1Events(_ input: Operations.GetV1Events.Input) async throws -> Operations.GetV1Events.Output
     func getV1LibraryAlbums(_ input: Operations.GetV1LibraryAlbums.Input) async throws -> Operations.GetV1LibraryAlbums.Output
     func getV1LibraryArtists(_ input: Operations.GetV1LibraryArtists.Input) async throws -> Operations.GetV1LibraryArtists.Output
+    func getV1PlaybackLyrics(_ input: Operations.GetV1PlaybackLyrics.Input) async throws -> Operations.GetV1PlaybackLyrics.Output
     func getV1PlaybackQueueState(_ input: Operations.GetV1PlaybackQueueState.Input) async throws -> Operations.GetV1PlaybackQueueState.Output
     func putV1PlaybackQueueState(_ input: Operations.PutV1PlaybackQueueState.Input) async throws -> Operations.PutV1PlaybackQueueState.Output
     func deleteV1PlaybackQueueState(_ input: Operations.DeleteV1PlaybackQueueState.Input) async throws -> Operations.DeleteV1PlaybackQueueState.Output
@@ -324,6 +325,15 @@ extension APIProtocol {
         headers: Operations.GetV1LibraryArtists.Input.Headers = .init()
     ) async throws -> Operations.GetV1LibraryArtists.Output {
         try await getV1LibraryArtists(Operations.GetV1LibraryArtists.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    public func getV1PlaybackLyrics(
+        query: Operations.GetV1PlaybackLyrics.Input.Query,
+        headers: Operations.GetV1PlaybackLyrics.Input.Headers = .init()
+    ) async throws -> Operations.GetV1PlaybackLyrics.Output {
+        try await getV1PlaybackLyrics(Operations.GetV1PlaybackLyrics.Input(
             query: query,
             headers: headers
         ))

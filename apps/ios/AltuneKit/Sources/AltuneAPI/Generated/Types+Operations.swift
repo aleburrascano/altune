@@ -11691,6 +11691,427 @@ public enum Operations {
             }
         }
     }
+    public enum GetV1PlaybackLyrics {
+        public static let id: Swift.String = "get/v1/playback/lyrics"
+        public struct Input: Sendable, Hashable {
+            public struct Query: Sendable, Hashable {
+                public var kind: Swift.String
+                public var subtitle: Swift.String?
+                public var title: Swift.String
+                public init(
+                    kind: Swift.String,
+                    subtitle: Swift.String? = nil,
+                    title: Swift.String
+                ) {
+                    self.kind = kind
+                    self.subtitle = subtitle
+                    self.title = title
+                }
+            }
+            public var query: Operations.GetV1PlaybackLyrics.Input.Query
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1PlaybackLyrics.AcceptableContentType>]
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1PlaybackLyrics.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetV1PlaybackLyrics.Input.Headers
+            public init(
+                query: Operations.GetV1PlaybackLyrics.Input.Query,
+                headers: Operations.GetV1PlaybackLyrics.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    case json(Components.Schemas.LyricsResponseDTO)
+                    public var json: Components.Schemas.LyricsResponseDTO {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1PlaybackLyrics.Output.Ok.Body
+                public init(body: Operations.GetV1PlaybackLyrics.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            case ok(Operations.GetV1PlaybackLyrics.Output.Ok)
+            public var ok: Operations.GetV1PlaybackLyrics.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case playback_invalidLyricsQuery = "playback.invalid_lyrics_query"
+                            }
+                            public var code: Operations.GetV1PlaybackLyrics.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1PlaybackLyrics.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1PlaybackLyrics.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1PlaybackLyrics.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1PlaybackLyrics.Output.BadRequest.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1PlaybackLyrics.Output.BadRequest.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1PlaybackLyrics.Output.BadRequest.Body
+                public init(body: Operations.GetV1PlaybackLyrics.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            case badRequest(Operations.GetV1PlaybackLyrics.Output.BadRequest)
+            public var badRequest: Operations.GetV1PlaybackLyrics.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case auth_tokenMissing = "auth.token_missing"
+                                case auth_tokenMalformed = "auth.token_malformed"
+                                case auth_tokenInvalid = "auth.token_invalid"
+                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
+                                case auth_tokenExpired = "auth.token_expired"
+                                case auth_tokenRevoked = "auth.token_revoked"
+                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
+                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
+                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
+                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
+                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
+                            }
+                            public var code: Operations.GetV1PlaybackLyrics.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1PlaybackLyrics.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1PlaybackLyrics.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1PlaybackLyrics.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1PlaybackLyrics.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1PlaybackLyrics.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1PlaybackLyrics.Output.Unauthorized.Body
+                public init(body: Operations.GetV1PlaybackLyrics.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            case unauthorized(Operations.GetV1PlaybackLyrics.Output.Unauthorized)
+            public var unauthorized: Operations.GetV1PlaybackLyrics.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case playback_lyricsRateLimited = "playback.lyrics_rate_limited"
+                                case auth_throttled = "auth.throttled"
+                            }
+                            public var code: Operations.GetV1PlaybackLyrics.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1PlaybackLyrics.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1PlaybackLyrics.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1PlaybackLyrics.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1PlaybackLyrics.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1PlaybackLyrics.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1PlaybackLyrics.Output.TooManyRequests.Body
+                public init(body: Operations.GetV1PlaybackLyrics.Output.TooManyRequests.Body) {
+                    self.body = body
+                }
+            }
+            case tooManyRequests(Operations.GetV1PlaybackLyrics.Output.TooManyRequests)
+            public var tooManyRequests: Operations.GetV1PlaybackLyrics.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct InternalServerError: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case _internal = "internal"
+                            }
+                            public var code: Operations.GetV1PlaybackLyrics.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1PlaybackLyrics.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1PlaybackLyrics.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1PlaybackLyrics.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1PlaybackLyrics.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1PlaybackLyrics.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1PlaybackLyrics.Output.InternalServerError.Body
+                public init(body: Operations.GetV1PlaybackLyrics.Output.InternalServerError.Body) {
+                    self.body = body
+                }
+            }
+            case internalServerError(Operations.GetV1PlaybackLyrics.Output.InternalServerError)
+            public var internalServerError: Operations.GetV1PlaybackLyrics.Output.InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case auth_unavailable = "auth.unavailable"
+                                case service_unavailable = "service.unavailable"
+                            }
+                            public var code: Operations.GetV1PlaybackLyrics.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1PlaybackLyrics.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1PlaybackLyrics.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1PlaybackLyrics.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1PlaybackLyrics.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1PlaybackLyrics.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1PlaybackLyrics.Output.ServiceUnavailable.Body
+                public init(body: Operations.GetV1PlaybackLyrics.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            case serviceUnavailable(Operations.GetV1PlaybackLyrics.Output.ServiceUnavailable)
+            public var serviceUnavailable: Operations.GetV1PlaybackLyrics.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
     public enum GetV1PlaybackQueueState {
         public static let id: Swift.String = "get/v1/playback/queue-state"
         public struct Input: Sendable, Hashable {
