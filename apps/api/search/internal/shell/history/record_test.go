@@ -103,7 +103,7 @@ func TestRecorder_RecordSubmittedStoresAQueryOfOnlyPunctuationAsItAlwaysHas(t *t
 	}
 }
 
-func TestRecorder_RecordSubmittedRefusesAQueryTheFindRefusesAndStoresNothing(t *testing.T) {
+func TestRecorder_RecordSubmittedRefusesAnEmptyTooLongOrTooWordyQueryAndStoresNothing(t *testing.T) {
 	for name, raw := range map[string]string{
 		"empty":          "   ",
 		"too long":       strings.Repeat("a", core.MaxSearchQueryRunes+1),
