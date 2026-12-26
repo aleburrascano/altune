@@ -36,7 +36,7 @@ func drawAll(ctx context.Context, root string) ([]drawing, error) {
 	}
 	out := make([]drawing, 0, len(c.modules))
 	for _, module := range c.modules {
-		out = append(out, drawing{module: module, text: c.draw(module)})
+		out = append(out, drawing{module: module, text: drawer{c}.draw(module)})
 	}
 	return out, nil
 }

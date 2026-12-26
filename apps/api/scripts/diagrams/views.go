@@ -63,14 +63,16 @@ func nodeID(prefix, name string) string {
 	return prefix + strings.Trim(nodeIDPattern.ReplaceAllString(name, "_"), "_")
 }
 
-func (c *code) draw(module string) string {
+type drawer struct{ *code }
+
+func (c drawer) draw(module string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s diagrams\n\nDrawn from the code by `go run ./scripts/diagrams .` in `apps/api`. `apps/api/checks/diagrams.sh` fails when this file is stale.\n\n", module)
 	b.WriteString("## Outside\n\n")
 	b.WriteString(c.outside(module))
 	b.WriteString("\n## Inside\n\n")
 	b.WriteString(c.inside(module))
-	for _, p := range c.pipelines(module) {
+	for _, p := range newPipelineFinder(c).pipelines(module) {
 		b.WriteString("\n" + p)
 	}
 	return b.String()
@@ -93,7 +95,7 @@ type moduleImports struct {
 	shared  counted
 }
 
-func (c *code) importsOf(module string) moduleImports {
+func (c drawer) importsOf(module string) moduleImports {
 	found := moduleImports{callers: counted{}, uses: counted{}, shared: counted{}}
 	for _, pkg := range c.prod {
 		from := c.moduleOf(pkg.PkgPath)
@@ -104,7 +106,7 @@ func (c *code) importsOf(module string) moduleImports {
 	return found
 }
 
-func (c *code) countImport(module, from, toPath string, found moduleImports) {
+func (c drawer) countImport(module, from, toPath string, found moduleImports) {
 	to := c.moduleOf(toPath)
 	switch {
 	case from == module && to != "" && to != module:
@@ -126,7 +128,7 @@ func (n counted) total() int {
 	return sum
 }
 
-func (c *code) outside(module string) string {
+func (c drawer) outside(module string) string {
 	found := c.importsOf(module)
 	m := newMermaid()
 	self := nodeID("m_", module)
@@ -169,7 +171,7 @@ func callsOut(rel string) bool {
 	return isAdapter(rel) && !strings.Contains(rel, "/internal/adapters/memory")
 }
 
-func (c *code) hosts(module string) []string {
+func (c drawer) hosts(module string) []string {
 	found := counted{}
 	for _, pkg := range c.prodOf(module) {
 		if rel, _ := c.rel(pkg.PkgPath); !callsOut(rel) {
@@ -219,7 +221,7 @@ func stringOf(info *types.Info, n ast.Node) (string, bool) {
 	return "", false
 }
 
-func (c *code) partOf(module, pkgPath string) string {
+func (c drawer) partOf(module, pkgPath string) string {
 	rel, _ := c.rel(pkgPath)
 	inner := strings.TrimPrefix(strings.TrimPrefix(rel, module), "/")
 	switch {
@@ -243,7 +245,7 @@ func partRank(part string) int {
 
 type pair struct{ from, to string }
 
-func (c *code) partEdges(module string) (map[pair]int, map[string]bool, int) {
+func (c drawer) partEdges(module string) (map[pair]int, map[string]bool, int) {
 	edges := map[pair]int{}
 	present := map[string]bool{}
 	adapters := map[string]bool{}
@@ -265,7 +267,7 @@ func (c *code) partEdges(module string) (map[pair]int, map[string]bool, int) {
 	return edges, present, len(adapters)
 }
 
-func (c *code) adapterName(pkgPath string) (string, bool) {
+func (c drawer) adapterName(pkgPath string) (string, bool) {
 	rel, _ := c.rel(pkgPath)
 	_, after, ok := strings.Cut(rel, "/internal/adapters/")
 	if !ok {
@@ -279,7 +281,7 @@ func byPart(a, b string) int {
 	return cmp.Or(cmp.Compare(partRank(a), partRank(b)), strings.Compare(a, b))
 }
 
-func (c *code) inside(module string) string {
+func (c drawer) inside(module string) string {
 	edges, present, adapterCount := c.partEdges(module)
 	label := func(part string) string {
 		if part == "adapters" {
@@ -306,7 +308,7 @@ type port struct {
 	iface *types.Interface
 }
 
-func (c *code) ports(module string) []port {
+func (c drawer) ports(module string) []port {
 	var out []port
 	for _, pkg := range c.prodOf(module) {
 		if c.partOf(module, pkg.PkgPath) != "ports" {
@@ -343,7 +345,7 @@ type concrete struct {
 	named *types.Named
 }
 
-func (c *code) concreteTypes(module string, keep func(rel string) bool) []concrete {
+func (c drawer) concreteTypes(module string, keep func(rel string) bool) []concrete {
 	var out []concrete
 	for _, pkg := range c.prodOf(module) {
 		if rel, _ := c.rel(pkg.PkgPath); !keep(rel) {
@@ -377,7 +379,7 @@ func fills(t types.Type, iface *types.Interface) bool {
 	return types.Implements(t, iface) || types.Implements(types.NewPointer(t), iface)
 }
 
-func (c *code) portTable(module string) string {
+func (c drawer) portTable(module string) string {
 	ports := c.ports(module)
 	adapters := c.concreteTypes(module, isAdapter)
 	var rows []string

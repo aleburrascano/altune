@@ -29,7 +29,18 @@ type chain struct {
 	steps []step
 }
 
-func (c *code) isPipelineCall(info *types.Info, call *ast.CallExpr) (string, bool) {
+type pipelineCalls struct{ path string }
+
+type pipelineFinder struct {
+	views drawer
+	calls pipelineCalls
+}
+
+func newPipelineFinder(views drawer) pipelineFinder {
+	return pipelineFinder{views: views, calls: pipelineCalls{path: views.modulePath + "/shared/pipeline"}}
+}
+
+func (p pipelineCalls) isPipelineCall(info *types.Info, call *ast.CallExpr) (string, bool) {
 	var id *ast.Ident
 	switch fun := ast.Unparen(call.Fun).(type) {
 	case *ast.SelectorExpr:
@@ -47,7 +58,7 @@ func (c *code) isPipelineCall(info *types.Info, call *ast.CallExpr) (string, boo
 		return "", false
 	}
 	fn, ok := info.Uses[id].(*types.Func)
-	if !ok || fn.Pkg() == nil || fn.Pkg().Path() != c.modulePath+"/shared/pipeline" {
+	if !ok || fn.Pkg() == nil || fn.Pkg().Path() != p.path {
 		return "", false
 	}
 	if _, known := stepNameArg[fn.Name()]; !known {
@@ -58,16 +69,16 @@ func (c *code) isPipelineCall(info *types.Info, call *ast.CallExpr) (string, boo
 
 func qualifier(p *types.Package) string { return p.Name() }
 
-func (c *code) pipelines(module string) []string {
-	tests := c.testReach(module)
-	implementers := c.implementers(module)
+func (f pipelineFinder) pipelines(module string) []string {
+	tests := f.testReach(module)
+	implementers := f.implementers(module)
 	var chains []chain
-	for _, pkg := range c.prodOf(module) {
+	for _, pkg := range f.views.prodOf(module) {
 		for _, file := range productionFiles(pkg) {
 			for _, decl := range file.Decls {
 				fn, ok := decl.(*ast.FuncDecl)
 				if ok && fn.Body != nil {
-					chains = append(chains, c.chainsIn(pkg, fn)...)
+					chains = append(chains, f.calls.chainsIn(pkg, fn)...)
 				}
 			}
 		}
@@ -80,14 +91,14 @@ func (c *code) pipelines(module string) []string {
 }
 
 type chainScan struct {
-	c        *code
+	pipeline pipelineCalls
 	info     *types.Info
 	assigned map[types.Object]ast.Expr
 	calls    []*ast.CallExpr
 }
 
-func (c *code) chainsIn(pkg *packages.Package, fn *ast.FuncDecl) []chain {
-	scan := &chainScan{c: c, info: pkg.TypesInfo, assigned: map[types.Object]ast.Expr{}}
+func (p pipelineCalls) chainsIn(pkg *packages.Package, fn *ast.FuncDecl) []chain {
+	scan := &chainScan{pipeline: p, info: pkg.TypesInfo, assigned: map[types.Object]ast.Expr{}}
 	ast.Inspect(fn.Body, scan.visit)
 	fed := map[*ast.CallExpr]bool{}
 	for _, call := range scan.calls {
@@ -109,7 +120,7 @@ func (s *chainScan) visit(n ast.Node) bool {
 	case *ast.AssignStmt:
 		s.noteAssign(n)
 	case *ast.CallExpr:
-		if _, ok := s.c.isPipelineCall(s.info, n); ok {
+		if _, ok := s.pipeline.isPipelineCall(s.info, n); ok {
 			s.calls = append(s.calls, n)
 		}
 	}
@@ -132,7 +143,7 @@ func (s *chainScan) noteAssign(n *ast.AssignStmt) {
 }
 
 func (s *chainScan) previous(call *ast.CallExpr) *ast.CallExpr {
-	kind, _ := s.c.isPipelineCall(s.info, call)
+	kind, _ := s.pipeline.isPipelineCall(s.info, call)
 	if kind == "Start" || len(call.Args) == 0 {
 		return nil
 	}
@@ -147,7 +158,7 @@ func (s *chainScan) previous(call *ast.CallExpr) *ast.CallExpr {
 func (s *chainScan) stepsTo(last *ast.CallExpr) []step {
 	var steps []step
 	for at := last; at != nil; at = s.previous(at) {
-		steps = append([]step{s.c.stepOf(s.info, at)}, steps...)
+		steps = append([]step{s.pipeline.stepOf(s.info, at)}, steps...)
 	}
 	return steps
 }
@@ -167,8 +178,8 @@ func funcTitle(pkg *packages.Package, fn *ast.FuncDecl) string {
 	return pkg.Types.Name() + "." + name + "." + fn.Name.Name
 }
 
-func (c *code) stepOf(info *types.Info, call *ast.CallExpr) step {
-	kind, _ := c.isPipelineCall(info, call)
+func (p pipelineCalls) stepOf(info *types.Info, call *ast.CallExpr) step {
+	kind, _ := p.isPipelineCall(info, call)
 	s := step{name: "?", takes: "?", gives: "?"}
 	at := stepNameArg[kind]
 	if at+1 >= len(call.Args) {
@@ -226,10 +237,10 @@ func stepKey(info *types.Info, fnExpr ast.Expr) string {
 	return ""
 }
 
-func (c *code) implementers(module string) map[string][]string {
+func (f pipelineFinder) implementers(module string) map[string][]string {
 	out := map[string][]string{}
-	all := c.concreteTypes(module, func(string) bool { return true })
-	for _, p := range c.ports(module) {
+	all := f.views.concreteTypes(module, func(string) bool { return true })
+	for _, p := range f.views.ports(module) {
 		for i := range p.iface.NumMethods() {
 			method := p.iface.Method(i)
 			for _, t := range all {
@@ -249,7 +260,7 @@ func (c *code) implementers(module string) map[string][]string {
 const runsAChain = "a pipeline chain is run"
 
 type callGraph struct {
-	c        *code
+	pipeline pipelineCalls
 	concrete []concrete
 	impls    map[string][]string
 	uses     map[string]map[string]bool
@@ -283,7 +294,7 @@ func (g *callGraph) recordFunc(info *types.Info, decl ast.Decl) (*ast.FuncDecl, 
 }
 
 func (g *callGraph) funcsUsed(info *types.Info, body *ast.BlockStmt) (map[string]bool, map[string]bool) {
-	steps := g.c.stepRefs(info, body)
+	steps := g.pipeline.stepRefs(info, body)
 	used, built := map[string]bool{}, map[string]bool{}
 	ast.Inspect(body, func(n ast.Node) bool {
 		id, isIdent := n.(*ast.Ident)
@@ -302,10 +313,10 @@ func (g *callGraph) funcsUsed(info *types.Info, body *ast.BlockStmt) (map[string
 	return used, built
 }
 
-func (c *code) stepRefs(info *types.Info, body *ast.BlockStmt) map[*ast.Ident]bool {
+func (p pipelineCalls) stepRefs(info *types.Info, body *ast.BlockStmt) map[*ast.Ident]bool {
 	refs := map[*ast.Ident]bool{}
 	ast.Inspect(body, func(n ast.Node) bool {
-		if id := c.stepRefOf(info, n); id != nil {
+		if id := p.stepRefOf(info, n); id != nil {
 			refs[id] = true
 		}
 		return true
@@ -313,12 +324,12 @@ func (c *code) stepRefs(info *types.Info, body *ast.BlockStmt) map[*ast.Ident]bo
 	return refs
 }
 
-func (c *code) stepRefOf(info *types.Info, n ast.Node) *ast.Ident {
+func (p pipelineCalls) stepRefOf(info *types.Info, n ast.Node) *ast.Ident {
 	call, ok := n.(*ast.CallExpr)
 	if !ok {
 		return nil
 	}
-	kind, ok := c.isPipelineCall(info, call)
+	kind, ok := p.isPipelineCall(info, call)
 	if at := stepNameArg[kind] + 1; ok && at < len(call.Args) {
 		return stepIdent(ast.Unparen(call.Args[at]))
 	}
@@ -330,7 +341,7 @@ func (g *callGraph) funcsNamed(info *types.Info, id *ast.Ident) []string {
 	if !ok {
 		return nil
 	}
-	if f.Pkg() != nil && f.Pkg().Path() == g.c.modulePath+"/shared/pipeline" && f.Name() == "Run" {
+	if f.Pkg() != nil && f.Pkg().Path() == g.pipeline.path && f.Name() == "Run" {
 		return []string{runsAChain}
 	}
 	return append([]string{f.Origin().FullName()}, g.implementersOf(f)...)
@@ -414,19 +425,19 @@ func (g *callGraph) credited(test string) map[string]bool {
 	return credited
 }
 
-func (c *code) testReach(module string) map[string][]string {
+func (f pipelineFinder) testReach(module string) map[string][]string {
 	g := &callGraph{
-		c:        c,
-		concrete: c.concreteTypes(module, func(string) bool { return true }),
+		pipeline: f.calls,
+		concrete: f.views.concreteTypes(module, func(string) bool { return true }),
 		impls:    map[string][]string{},
 		uses:     map[string]map[string]bool{},
 		builds:   map[string]map[string]bool{},
 	}
 	var tests []string
-	for _, pkg := range c.testsOf(module) {
+	for _, pkg := range f.views.testsOf(module) {
 		tests = append(tests, g.record(pkg, testFiles(pkg))...)
 	}
-	for _, pkg := range c.prodOf(module) {
+	for _, pkg := range f.views.prodOf(module) {
 		g.record(pkg, productionFiles(pkg))
 	}
 	reach := map[string][]string{}
