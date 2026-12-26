@@ -31,6 +31,7 @@ function parseAbout(value: unknown, at: string): AlbumAbout {
     sources: listOf(fields.sources, `${at}.sources`, parseSource),
     links: parseLinks(fields.sources, `${at}.sources`),
     identityKey: textOf(fields.identity_key, `${at}.identity_key`),
+    favoriteKey: '',
   };
 }
 

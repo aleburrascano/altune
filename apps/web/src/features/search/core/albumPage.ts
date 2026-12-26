@@ -31,6 +31,7 @@ export interface AlbumAbout {
   readonly sources: readonly HitSource[];
   readonly links: readonly SourceLink[];
   readonly identityKey: string;
+  readonly favoriteKey: string;
 }
 
 export interface AlbumPage {
