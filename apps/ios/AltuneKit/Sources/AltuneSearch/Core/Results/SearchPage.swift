@@ -19,6 +19,15 @@ public struct SearchPage: Equatable, Sendable {
 }
 
 extension SearchPage {
+    package static func found(
+        query: String, searchID: SearchID?, top: Hit?, sections: [HitSection],
+        kinds: [HitKind]
+    ) -> SearchPage {
+        SearchPage(query: query)
+    }
+}
+
+extension SearchPage {
     package var failureSubject: FailureSubject? {
         searchID.map(FailureSubject.search)
     }
