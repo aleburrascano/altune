@@ -21,7 +21,6 @@ public struct Hit: Equatable, Sendable {
     package var previewURL: URL?
     package var featuredArtists: [String] = []
     package var trackCount: Int?
-    package var recordType: RecordType = .unknown
     package var ownership: Ownership?
     package var ownedCount: Int?
     public package(set) var resultSignature: ResultSignature?
