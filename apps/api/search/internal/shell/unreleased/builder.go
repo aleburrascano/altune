@@ -28,6 +28,8 @@ var (
 	ErrLaneRequired     = errors.New("unreleased builder: a lane is required")
 	ErrClockRequired    = errors.New("unreleased: a clock is required")
 	ErrLoggerRequired   = errors.New("unreleased: a logger is required")
+
+	errBuildEnded = errors.New("unreleased builder: the build's deadline ended it")
 )
 
 type BuilderDeps struct {
@@ -89,7 +91,7 @@ type buildRun struct {
 }
 
 func (b *Builder) Build(ctx context.Context, channel artist.Channel) (Built, error) {
-	ctx, cancel := context.WithTimeout(ctx, b.d.Deadline)
+	ctx, cancel := context.WithTimeoutCause(ctx, b.d.Deadline, errBuildEnded)
 	defer cancel()
 	links, err := b.d.Links.ArtistFacts(ctx, channel.ID())
 	if err != nil {
@@ -217,10 +219,18 @@ func (b *Builder) details(ctx context.Context, run *buildRun, wanted []core.Geni
 			return nil, err
 		}
 		if _, asked := details[id]; !asked && ctx.Err() != nil {
-			break
+			return details, stopped(ctx)
 		}
 	}
 	return details, nil
+}
+
+func stopped(ctx context.Context) error {
+	cause := context.Cause(ctx)
+	if errors.Is(cause, errBuildEnded) {
+		return nil
+	}
+	return fmt.Errorf("ask Genius: the build was stopped: %w", cause)
 }
 
 func (b *Builder) askDetail(ctx context.Context, run *buildRun, id core.GeniusID, details map[core.GeniusID]unreleased.Detail) error {
