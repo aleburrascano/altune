@@ -320,15 +320,19 @@ func parseYTMAlbum(mr any) *ytmAlbum {
 		a.Type = ytmStr(runs[0], ytmPath{"text"})
 		a.Artists = ytmAlbumArtists(runs)
 		a.Year = ytmStr(runs[len(runs)-1], ytmPath{"text"})
-		byline := runs[1:]
-		if len(byline) > 0 && year(a.Year) > 0 {
-			byline = byline[:len(byline)-1]
-		}
-		a.Names = ytmArtistNames(byline)
+		a.Names = ytmArtistNames(ytmAlbumByline(runs, a.Year))
 	}
 	a.IsExplicit = outbound.YouTubeMusicHasExplicitBadge(ytmGet(mr, ytmPath{"badges"}))
 	a.Thumbnails = parseYTMThumbnails(ytmGet(mr, ytmPath{"thumbnail", "musicThumbnailRenderer", "thumbnail", "thumbnails"}))
 	return a
+}
+
+func ytmAlbumByline(runs []any, yearText string) []any {
+	byline := runs[1:]
+	if len(byline) > 0 && year(yearText) > 0 {
+		byline = byline[:len(byline)-1]
+	}
+	return byline
 }
 
 func ytmAlbumArtists(runs []any) []ytmArtistRef {

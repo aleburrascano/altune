@@ -357,23 +357,8 @@ func (m *PostgresCatalogMirror) indexShadows(ctx context.Context) ([]indexRename
 
 func (m *PostgresCatalogMirror) swap(ctx context.Context, renames []indexRename, origin catalog.Origin, now time.Time) error {
 	err := database.InTx(ctx, m.pool, func(tx pgx.Tx) error {
-		if err := execIn(ctx, tx, swapLockTimeout); err != nil {
-			return err
-		}
-		for _, t := range catalog.Tables() {
-			live := quoted(liveName(t.Name))
-			for _, sql := range []string{
-				"DROP TABLE " + live,
-				"ALTER TABLE " + quoted(shadowName(t.Name)) + " RENAME TO " + live,
-				"ALTER TABLE " + live + " ENABLE ROW LEVEL SECURITY",
-			} {
-				if err := execIn(ctx, tx, sql); err != nil {
-					return err
-				}
-			}
-		}
-		for _, r := range renames {
-			if err := execIn(ctx, tx, "ALTER INDEX "+quoted(r.shadow)+" RENAME TO "+quoted(r.live)); err != nil {
+		for _, sql := range swapStatements(renames) {
+			if err := execIn(ctx, tx, sql); err != nil {
 				return err
 			}
 		}
@@ -383,6 +368,22 @@ func (m *PostgresCatalogMirror) swap(ctx context.Context, renames []indexRename,
 		return fmt.Errorf("swap the loaded catalog mirror in: %w", err)
 	}
 	return nil
+}
+
+func swapStatements(renames []indexRename) []string {
+	statements := []string{swapLockTimeout}
+	for _, t := range catalog.Tables() {
+		live := quoted(liveName(t.Name))
+		statements = append(statements,
+			"DROP TABLE "+live,
+			"ALTER TABLE "+quoted(shadowName(t.Name))+" RENAME TO "+live,
+			"ALTER TABLE "+live+" ENABLE ROW LEVEL SECURITY",
+		)
+	}
+	for _, r := range renames {
+		statements = append(statements, "ALTER INDEX "+quoted(r.shadow)+" RENAME TO "+quoted(r.live))
+	}
+	return statements
 }
 
 func (m *PostgresCatalogMirror) Apply(ctx context.Context, applied catalog.Applied, now time.Time) error {

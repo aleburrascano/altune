@@ -202,7 +202,10 @@ func (f *StoreFacts) Stored(ctx context.Context, key store.Key) (store.Stored, e
 	if key.Kind != find.KindAlbum || len(members) == 0 {
 		return stored, nil
 	}
-	group := members[0]
+	return f.withAlbumFacts(stored, members[0]), nil
+}
+
+func (f *StoreFacts) withAlbumFacts(stored store.Stored, group core.MusicBrainzID) store.Stored {
 	if r, ok := f.releases[group]; ok {
 		stored.Releases, stored.Barcode = store.FetchedAt(r.at), r.value.Barcode
 	}
@@ -212,7 +215,7 @@ func (f *StoreFacts) Stored(ctx context.Context, key store.Key) (store.Stored, e
 	if c, ok := f.copyrights[stored.Barcode]; ok && stored.Barcode != "" {
 		stored.Copyright = store.FetchedAt(c.at)
 	}
-	return stored, nil
+	return stored
 }
 
 func (f *StoreFacts) held(kind find.Kind, id core.MusicBrainzID) bool {
@@ -242,8 +245,8 @@ func (f *StoreFacts) SaveLink(ctx context.Context, key store.Key, link store.Lin
 	return f.save(ctx, func() { f.links[key] = store.StoredLink{Link: link, Version: store.RuleVersion, At: now} })
 }
 
-func (f *StoreFacts) SaveArtist(ctx context.Context, artist store.Artist, now time.Time) error {
-	return f.save(ctx, func() { f.artists[artist.MusicBrainz] = dated[store.Artist]{artist, now} })
+func (f *StoreFacts) SaveArtist(ctx context.Context, a store.Artist, now time.Time) error {
+	return f.save(ctx, func() { f.artists[a.MusicBrainz] = dated[store.Artist]{a, now} })
 }
 
 func (f *StoreFacts) SaveReleaseGroup(ctx context.Context, group store.ReleaseGroup, now time.Time) error {

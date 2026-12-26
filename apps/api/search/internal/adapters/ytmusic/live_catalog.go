@@ -224,11 +224,11 @@ func videoItem(video *ytmVideo) find.Item {
 	}
 }
 
-func albumItem(album *ytmAlbum) find.Item {
+func albumItem(a *ytmAlbum) find.Item {
 	return find.Item{
-		Kind: find.KindAlbum, Title: album.Title, Artists: names(album.Artists),
-		Year: year(album.Year), Release: core.ParseRecordType(strings.ToLower(strings.TrimSpace(album.Type))),
-		Explicit: album.IsExplicit, Image: largestYTThumbnail(album.Thumbnails), Source: link(album.BrowseID, ytmBrowseURL),
+		Kind: find.KindAlbum, Title: a.Title, Artists: names(a.Artists),
+		Year: year(a.Year), Release: core.ParseRecordType(strings.ToLower(strings.TrimSpace(a.Type))),
+		Explicit: a.IsExplicit, Image: largestYTThumbnail(a.Thumbnails), Source: link(a.BrowseID, ytmBrowseURL),
 	}
 }
 
