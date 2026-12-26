@@ -18,6 +18,13 @@ jobs:
     runs-on: host
     timeout-minutes: 60
     steps:
+      - name: newest iOS build reads this server
+        run: |
+          ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 "$VM" "set -e
+            git -C ~/altune fetch --prune origin
+            git -C ~/altune show ${{ github.sha }}:apps/api/deploy/ios-reads-server.sh >~/.altune-ios-reads-server
+            cd ~/altune && bash ~/.altune-ios-reads-server ${{ github.sha }}"
+
       - name: release staging
         run: |
           ssh -i "$VM_KEY" -o BatchMode=yes -o ConnectTimeout=15 "$VM" "set -e
