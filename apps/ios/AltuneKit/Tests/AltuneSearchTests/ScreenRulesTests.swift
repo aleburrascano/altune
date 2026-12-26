@@ -97,7 +97,7 @@ struct ScreenRulesTests {
             $0.featuredArtists = ["Romanthony", "Todd Edwards"]
         }
 
-        let facts = hit.facts(enrichment: Enrichment(releaseYear: nil, lookedUpGuests: []))
+        let facts = hit.facts
 
         #expect(facts.first { !$0.links.isEmpty }?.links == ["Romanthony", "Todd Edwards"])
         #expect(facts.filter { !$0.links.isEmpty }.count == 1)

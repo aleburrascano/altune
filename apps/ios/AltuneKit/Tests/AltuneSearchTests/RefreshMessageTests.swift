@@ -30,9 +30,9 @@ struct RefreshMessageTests {
         await rig.search.onSearch { _ in Fixture.page([track]) }
         let model = rig.feature.makeTrackDetail(try Rig.target(track))
         await model.load()
-        await rig.detail.set(related: .failure(.refused(.server)))
+        await rig.search.onSearch { _ in .failure(.refused(.server)) }
         await model.refresh()
-        await rig.detail.set(related: .failure(.cancelled))
+        await rig.search.onSearch { _ in .failure(.cancelled) }
 
         await model.refresh()
         model.stopPolling()

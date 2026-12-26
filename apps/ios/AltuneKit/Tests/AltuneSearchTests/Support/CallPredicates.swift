@@ -25,11 +25,6 @@ extension FakeDetailServer.Call {
         return false
     }
 
-    var isRelated: Bool {
-        if case .related = self { return true }
-        return false
-    }
-
     var isArtistUnreleased: Bool {
         if case .artistUnreleased = self { return true }
         return false
@@ -43,15 +38,6 @@ extension FakeDetailServer.Call {
     var isWrongAlbum: Bool {
         if case .wrongAlbum = self { return true }
         return false
-    }
-
-    var isEnrichment: Bool {
-        switch self {
-        case .releaseYear, .guestArtists:
-            return true
-        default:
-            return false
-        }
     }
 }
 

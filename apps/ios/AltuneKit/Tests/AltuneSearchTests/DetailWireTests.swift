@@ -30,7 +30,8 @@ struct DetailWireTests {
                     in: body)
         )
 
-        let list = try await Rig.liveServers(transport).catalog.detail.relatedTracks(of: source)
+        let list = try await Rig.liveServers(transport).catalog.detail.albumTracks(
+            of: source, hint: AlbumHint(title: "A", artist: nil))
 
         #expect(list == HitList(items: [], outcome: outcome))
     }

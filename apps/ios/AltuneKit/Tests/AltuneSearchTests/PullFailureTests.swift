@@ -16,11 +16,11 @@ struct PullFailureTests {
         await rig.search.onSearch { _ in Fixture.page([track]) }
         let model = rig.feature.makeTrackDetail(try Rig.target(track))
         await model.load()
-        await rig.detail.set(related: .failure(.refused(.server)))
+        await rig.search.onSearch { _ in .failure(.refused(.server)) }
 
         await model.refresh()
         let shown = model.refreshFailure
-        await rig.detail.set(related: .success(HitList(items: [])))
+        await rig.search.onSearch { _ in Fixture.page([track]) }
         await model.refresh()
         model.stopPolling()
 

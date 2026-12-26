@@ -68,14 +68,11 @@ struct DetailModelTests: SearchModelSuite {
         try #require(
             model.resolution.phase == .failed("Couldn't load. The server had a problem. Try again.")
         )
-        try #require(model.related.view == .loading)
 
         await answer(with: [wanted])
-        await rig.detail.set(related: .success(HitList(items: [Fixture.track("t2")])))
         await model.retryLoad()
 
         #expect(model.resolution.phase == .ready(wanted))
-        #expect(model.related.view == .items([Fixture.track("t2")]))
         model.stopPolling()
     }
 
@@ -91,31 +88,32 @@ struct DetailModelTests: SearchModelSuite {
                 == .failed("Couldn't load. The server took too long to answer. Try again."))
     }
 
-    @Test("related tracks load for the page's source once the hit is found")
-    func relatedTracks() async throws {
+    @Test("a song page asks for nothing but its hit: no related songs, year or guests")
+    func songPageFindsOnly() async throws {
         let wanted = Fixture.track("t1")
-        let related = [Fixture.track("t7"), Fixture.track("t8")]
         await answer(with: [wanted])
-        await rig.detail.set(related: .success(HitList(items: related)))
         let model = rig.feature.makeTrackDetail(try Rig.target(wanted))
 
         await model.load()
-
-        #expect(model.related.view == .items(related))
-        #expect(await rig.detail.log.calls.contains(.related(Fixture.source("t1"))))
-    }
-
-    @Test("related tracks that fail leave the page and say why")
-    func relatedFail() async throws {
-        let wanted = Fixture.track("t1")
-        await answer(with: [wanted])
-        await rig.detail.set(related: .failure(.refused(.server)))
-        let model = rig.feature.makeTrackDetail(try Rig.target(wanted))
-
-        await model.load()
+        model.stopPolling()
 
         #expect(model.resolution.phase == .ready(wanted))
-        #expect(model.related.view == .error("Couldn't load. The server had a problem. Try again."))
+        #expect(await rig.search.log.count(matching: { $0.isSearch }) == 1)
+        #expect(await rig.detail.log.calls.allSatisfy(\.isLibrary))
+    }
+
+    @Test("an album page asks for its tracks and the library, and no year or guests")
+    func albumPageAsksNoExtras() async throws {
+        let wanted = Fixture.album("a1")
+        await answer(with: [wanted])
+        let model = rig.feature.makeAlbumDetail(try Rig.target(wanted))
+
+        await model.load()
+        model.stopPolling()
+
+        let calls = await rig.detail.log.calls
+        #expect(!calls.isEmpty)
+        #expect(calls.allSatisfy { $0.isAlbumTracks || $0.isLibrary })
     }
 
     @Test(
@@ -126,15 +124,16 @@ struct DetailModelTests: SearchModelSuite {
             (.failed, .failed),
         ]
     )
-    func relatedOutcomes(outcome: ProviderOutcome, view: ListView) async throws {
-        let wanted = Fixture.track("t1")
+    func listOutcomes(outcome: ProviderOutcome, view: ListView) async throws {
+        let wanted = Fixture.album("a1")
         await answer(with: [wanted])
-        await rig.detail.set(related: .success(HitList(items: [], outcome: outcome)))
-        let model = rig.feature.makeTrackDetail(try Rig.target(wanted))
+        await rig.detail.set(albumTracks: .success(HitList(items: [], outcome: outcome)))
+        let model = rig.feature.makeAlbumDetail(try Rig.target(wanted))
 
         await model.load()
+        model.stopPolling()
 
-        #expect(model.related.view == view)
+        #expect(model.tracksView == view)
     }
 
     @Test("the track page follows a download until it is saved")

@@ -104,10 +104,6 @@ final class WireServer: @unchecked Sendable {
             "/v1/discovery/suggest": .wire(200, Schema.SuggestResponse(suggestions: [])),
             "/v1/search/history": .wire(200, WireBody.history([])),
             "/v1/discovery/unreleased/search": .wire(200, WireBody.unreleasedSearch([])),
-            "/v1/discovery/enrichment": .wire(
-                200, WireBody.musicBrainz(year: 0, hasContent: false)),
-            "/v1/discovery/enrichment/deezer": .wire(
-                200, WireBody.deezer(guests: [], hasContent: false)),
         ]
     }
 
@@ -122,7 +118,6 @@ final class WireServer: @unchecked Sendable {
                 )
             ),
             ("/tracks", .wire(200, WireBody.content(items: []))),
-            ("/related", .wire(200, WireBody.content(items: []))),
         ]
     }
 

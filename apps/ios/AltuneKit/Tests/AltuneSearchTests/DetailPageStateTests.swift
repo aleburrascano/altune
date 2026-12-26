@@ -36,7 +36,7 @@ struct DetailPageStateTests: SearchModelSuite {
         #expect(artistPage.unreleasedRailState == .shown)
     }
 
-    @Test("a track page shows loading for its hit and its related tracks until the hit is found")
+    @Test("a track page shows loading for its hit until the hit is found")
     func trackPageLoading() async throws {
         let wanted = Fixture.track("t1")
         let gate = Gate()
@@ -50,11 +50,9 @@ struct DetailPageStateTests: SearchModelSuite {
         try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
 
         try #require(model.resolution.phase == .loading)
-        try #require(model.related.view == .loading)
         await gate.open()
         await loading.finished()
         #expect(model.resolution.phase == .ready(wanted))
-        #expect(model.related.view == .empty)
     }
 
     @Test("an album page shows its tracks as loading until the album is found")

@@ -132,39 +132,6 @@ enum WireBody {
             hasMore: false, items: items, limit: 100, offset: 0, total: items.count)
     }
 
-    static func musicBrainz(year: Int, hasContent: Bool = true) -> Schema.EnrichmentResponseDTO {
-        Schema.EnrichmentResponseDTO(
-            artworkUrl: "",
-            degraded: false,
-            genres: [],
-            hasContent: hasContent,
-            mbid: "mb-1",
-            primaryType: "",
-            rating: 0,
-            ratingVotes: 0,
-            secondaryTypes: [],
-            year: year
-        )
-    }
-
-    static func deezer(
-        guests: [String],
-        hasContent: Bool = true
-    ) -> Schema.DeezerEnrichmentResponseDTO {
-        Schema.DeezerEnrichmentResponseDTO(
-            bpm: 0,
-            degraded: false,
-            explicit: false,
-            featuredArtists: guests.map { .init(name: $0, role: .featured) },
-            gain: 0,
-            genres: [],
-            hasContent: hasContent,
-            label: "",
-            recordType: ._empty_,
-            upc: ""
-        )
-    }
-
     static let versions: [Schema.UnreleasedVersionDTO] = [
         .init(extras: .init(), title: "v1"),
         .init(extras: .init(), label: "Snippet", quality: "Low", title: "v2"),

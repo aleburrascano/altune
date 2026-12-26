@@ -88,18 +88,16 @@ struct SearchAPITests {
         #expect(result == .refused(.server))
     }
 
-    @Test("an album, related tracks or artist the source does not serve is a list that failed")
+    @Test("an album or artist the source does not serve is a list that failed")
     func detailNotServed() async throws {
         let transport = StubTransport(refusing: 404)
         let detail = Rig.liveServers(transport).catalog.detail
 
         let album = try await detail.albumTracks(
             of: source, hint: AlbumHint(title: "A", artist: nil))
-        let related = try await detail.relatedTracks(of: source)
         let artist = try await detail.artistContent(of: source)
 
         #expect(album == HitList(items: [], outcome: .failed))
-        #expect(related == HitList(items: [], outcome: .failed))
         #expect(
             artist
                 == ArtistContent(

@@ -86,12 +86,14 @@ struct SearchEventsTests {
 
         events.signals.failed(.recordSearch, nil, .offline)
         events.signals.failed(
-            .refreshRelated, .source(HitSource(provider: "deezer", externalID: "t1")), .timedOut)
+            .refreshAlbumTracks, .source(HitSource(provider: "deezer", externalID: "t1")),
+            .timedOut)
 
         #expect(reported.all.map(\.source) == [.mutation, .query])
         #expect(reported.all.first?.message == "search record_search failed: offline")
         #expect(
-            reported.all.last?.message == "search refresh_related failed for deezer:t1: timedOut")
+            reported.all.last?.message
+                == "search refresh_album_tracks failed for deezer:t1: timedOut")
     }
 
     @Test("[discover.query.submit] a submitted search ends as results shown with the search id")

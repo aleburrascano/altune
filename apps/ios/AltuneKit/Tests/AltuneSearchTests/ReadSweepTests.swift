@@ -38,24 +38,6 @@ struct ReadSweepTests {
         #expect(model.state.value?.groups.flatMap(\.entries).map(\.title) == ["B"])
     }
 
-    @Test("a cancelled enrichment read is asked again when the page comes back")
-    func enrichmentAskedAgain() async throws {
-        let track = Fixture.track("t1")
-        await rig.search.onSearch { _ in Fixture.page([track]) }
-        await rig.detail.set(releaseYear: .failure(.cancelled))
-        let model = rig.feature.makeTrackDetail(try Rig.target(track))
-        await model.load()
-        model.stopPolling()
-        await rig.detail.set(releaseYear: .success(1999))
-
-        await model.load()
-        model.stopPolling()
-
-        #expect(
-            track.facts(enrichment: model.enrichment.enrichment).first { $0.label == "Year" }?.value
-                == "1999")
-    }
-
     @Test("a save's read waiting behind a pull still runs when the pull is cancelled")
     func saveReadOutlivesAPull() async throws {
         let track = Fixture.track("t1")
@@ -90,17 +72,17 @@ struct ReadSweepTests {
 
     @Test("a cancelled refresh leaves a failed list's message on screen")
     func cancelledKeepsAFailedList() async throws {
-        let track = Fixture.track("t1")
-        await rig.search.onSearch { _ in Fixture.page([track]) }
-        await rig.detail.set(related: .failure(.refused(.server)))
-        let model = rig.feature.makeTrackDetail(try Rig.target(track))
+        let album = Fixture.album("a1")
+        await rig.search.onSearch { _ in Fixture.page([album]) }
+        await rig.detail.set(albumTracks: .failure(.refused(.server)))
+        let model = rig.feature.makeAlbumDetail(try Rig.target(album))
         await model.load()
         model.stopPolling()
-        await rig.detail.set(related: .failure(.cancelled))
+        await rig.detail.set(albumTracks: .failure(.cancelled))
 
         await model.refresh()
         model.stopPolling()
 
-        #expect(model.related.view == .error("Couldn't load. The server had a problem. Try again."))
+        #expect(model.tracksView == .error("Couldn't load. The server had a problem. Try again."))
     }
 }

@@ -32,25 +32,15 @@ struct OpenAPIDetailServerTests {
         #expect(transport.requests.first?.query == ["title": "Discovery", "limit": "250"])
     }
 
-    @Test("related tracks are asked for by source, at most 20")
-    func relatedTracksLimit() async throws {
-        let transport = StubTransport(wire: WireBody.content(items: []))
-
-        _ = try await Rig.liveServers(transport).catalog.detail.relatedTracks(of: source)
-
-        let sent = try #require(transport.requests.first)
-        #expect(sent.path == "/v1/discovery/tracks/deezer/9/related")
-        #expect(sent.query == ["limit": "20"])
-    }
-
     @Test("an id with a slash or space stays one path segment")
     func pathEncoding() async throws {
         let transport = StubTransport(wire: WireBody.content(items: []))
 
-        _ = try await Rig.liveServers(transport).catalog.detail.relatedTracks(
-            of: HitSource(provider: "deezer", externalID: "a/b c"))
+        _ = try await Rig.liveServers(transport).catalog.detail.albumTracks(
+            of: HitSource(provider: "deezer", externalID: "a/b c"),
+            hint: AlbumHint(title: "A", artist: nil))
 
-        #expect(transport.requests.first?.path == "/v1/discovery/tracks/deezer/a%2Fb%20c/related")
+        #expect(transport.requests.first?.path == "/v1/discovery/albums/deezer/a%2Fb%20c/tracks")
     }
 
     @Test("artist content is two lists from one call, with the sizes the web page asks for")

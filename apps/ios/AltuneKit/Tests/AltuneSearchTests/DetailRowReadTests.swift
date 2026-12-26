@@ -17,7 +17,6 @@ struct DetailRowReadTests {
         let hit = Fixture.track("t1")
         let saved = Fixture.track("t1", owned: Fixture.owned(.pending))
         await rig.search.onSearch { _ in Fixture.page([hit]) }
-        await rig.detail.set(related: .success(HitList(items: [])))
         let model = rig.feature.makeTrackDetail(try #require(DetailTarget(hit: hit)))
         await ended { await model.load() }
         await rig.search.onSearch { _ in .failure(.refused(.server)) }

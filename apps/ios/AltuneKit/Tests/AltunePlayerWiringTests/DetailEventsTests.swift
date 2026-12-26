@@ -96,7 +96,7 @@ struct DetailEventsTests {
 
     @Test("a list view settles a detail only once it has an answer")
     func settlementOfView() {
-        let kind = EventDetailSettledContentKind.relatedTracks
+        let kind = EventDetailSettledContentKind.albumTracks
 
         #expect(DetailSettlement(kind: kind, list: .loading) == nil)
         #expect(DetailSettlement(kind: kind, list: .pending) == nil)
@@ -133,7 +133,7 @@ struct DetailEventsTests {
         events.detailShown(hit: track, kind: .track)
         events.detailLeft(hit: track)
         events.detailSettled(
-            hit: track, DetailSettlement(kind: .relatedTracks, status: .empty, count: 0))
+            hit: track, DetailSettlement(kind: .albumTracks, status: .empty, count: 0))
 
         #expect(types == [.detailShown, .detailLeft])
     }

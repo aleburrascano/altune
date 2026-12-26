@@ -72,18 +72,18 @@ struct ReadFailureReportTests {
         #expect(count(.refreshHit) == 1)
     }
 
-    @Test("a first read of a page's related songs that fails reports nothing")
+    @Test("a first read of an album page's tracks that fails reports nothing")
     func loaderFirstReadFails() async throws {
-        let hit = Fixture.track("t1")
+        let hit = Fixture.album("a1")
         await rig.search.onSearch { _ in Fixture.page([hit]) }
-        await rig.detail.set(related: .failure(.offline))
-        let model = rig.feature(signals: seen.signals).makeTrackDetail(
+        await rig.detail.set(albumTracks: .failure(.offline))
+        let model = rig.feature(signals: seen.signals).makeAlbumDetail(
             try #require(DetailTarget(hit: hit)))
 
         await ended { await model.load() }
 
-        #expect(model.related.view == .error("Couldn't load. You seem to be offline. Try again."))
-        #expect(count(.refreshRelated) == 0)
+        #expect(model.tracksView == .error("Couldn't load. You seem to be offline. Try again."))
+        #expect(count(.refreshAlbumTracks) == 0)
     }
 
     @Test("a first results page that fails shows the failure and reports nothing")

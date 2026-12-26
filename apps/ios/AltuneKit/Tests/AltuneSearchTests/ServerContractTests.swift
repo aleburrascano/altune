@@ -237,21 +237,16 @@ struct ServerContractTests {
 
         let album = try await servers.catalog.detail.albumTracks(
             of: Self.source, hint: AlbumHint(title: "A", artist: nil))
-        let related = try await servers.catalog.detail.relatedTracks(of: Self.source)
         let content = try await servers.catalog.detail.artistContent(of: Self.source)
         let unreleased = try await servers.catalog.detail.artistUnreleased(
             of: Self.source, artistName: "Ada", matching: "")
         let library = try await servers.catalog.detail.libraryTracks(
             .album(identityKey: "k"), .rereading(nil))
-        let lookup = EnrichmentLookup(kind: .album, title: "A")
 
         #expect(album == empty)
-        #expect(related == empty)
         #expect(content == ArtistContent(topTracks: empty, albums: empty))
         #expect(unreleased == UnreleasedList(items: []))
         #expect(library == LibraryTrackPage(items: [], total: 0))
-        #expect(try await servers.catalog.detail.releaseYear(of: lookup) == nil)
-        #expect(try await servers.catalog.detail.guestArtists(of: lookup).isEmpty)
         #expect(try await servers.catalog.search.history().isEmpty)
         #expect(try await servers.catalog.search.suggest("da").isEmpty)
         #expect(try await servers.catalog.search.unreleased(matching: "da").isEmpty)

@@ -56,13 +56,4 @@ struct FailedReadRuleTests {
         #expect(MorePages.idle.after(reread: false) == .idle)
         #expect(MorePages.idle.after(reread: true) == .idle)
     }
-
-    @Test("an enrichment read with a cancelled half is not kept, so it is asked again")
-    func enrichment() {
-        #expect(Enrichment.read(year: .failure(.cancelled), guests: .success(["A"])) == nil)
-        #expect(Enrichment.read(year: .success(1999), guests: .failure(.cancelled)) == nil)
-        #expect(
-            Enrichment.read(year: .success(1999), guests: .failure(.offline))
-                == Enrichment(releaseYear: 1999, lookedUpGuests: []))
-    }
 }
