@@ -3,8 +3,10 @@ package handler
 import (
 	"altune/api/search/internal/core"
 	"altune/api/search/internal/shell"
+	shellfavorite "altune/api/search/internal/shell/favorite"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/apispec"
+	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/ids"
 	"altune/api/shared/requestuser"
@@ -12,6 +14,17 @@ import (
 
 	"github.com/go-chi/chi/v5"
 )
+
+type FavoriteHandler struct {
+	svc     *shellfavorite.Service
+	limiter func(http.Handler) http.Handler
+}
+
+func NewFavoriteHandler(svc *shellfavorite.Service, limit RequestLimit, now clock.Func) (*FavoriteHandler, error) {
+	return &FavoriteHandler{svc: svc, limiter: newUserRateLimiter(limit, now)}, nil
+}
+
+func (h *FavoriteHandler) Mount(chi.Router) {}
 
 type favoritesHandler struct {
 	favoritesSvc *shell.FavoritesService

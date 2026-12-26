@@ -3,8 +3,10 @@ package handler
 import (
 	"altune/api/search/internal/core"
 	"altune/api/search/internal/shell"
+	shellevent "altune/api/search/internal/shell/event"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/apispec"
+	"altune/api/shared/clock"
 	"altune/api/shared/correlation"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/ids"
@@ -16,6 +18,18 @@ import (
 
 	"github.com/go-chi/chi/v5"
 )
+
+type EventHandler struct {
+	recorder     *shellevent.Recorder
+	clientEvents ClientEventSink
+	limiter      func(http.Handler) http.Handler
+}
+
+func NewEventHandler(recorder *shellevent.Recorder, clientEvents ClientEventSink, limit RequestLimit, now clock.Func) (*EventHandler, error) {
+	return &EventHandler{recorder: recorder, clientEvents: clientEvents, limiter: newUserRateLimiter(limit, now)}, nil
+}
+
+func (h *EventHandler) Mount(chi.Router) {}
 
 type eventHandler struct {
 	eventSvc     *shell.RecordEventService
