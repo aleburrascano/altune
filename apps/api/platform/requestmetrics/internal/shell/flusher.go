@@ -32,20 +32,20 @@ func (f *Flusher) Flush(ctx context.Context) error {
 	dropped := droppedError(batch.Dropped())
 	deltas := batch.Deltas()
 	if len(deltas) == 0 {
-		f.metrics.CarriedRows(0)
+		f.metrics.SetCarriedRows(0)
 		return dropped
 	}
 	err := f.store.Add(ctx, deltas)
 	if err == nil {
-		f.metrics.CarriedRows(0)
+		f.metrics.SetCarriedRows(0)
 		return dropped
 	}
 	if errors.Is(err, core.ErrOutcomeRefused) {
-		f.metrics.CarriedRows(0)
+		f.metrics.SetCarriedRows(0)
 		return errors.Join(unwritten(deltas, "dropped since the store refuses them", err), dropped)
 	}
 	f.source.Restore(batch)
-	f.metrics.CarriedRows(len(deltas))
+	f.metrics.SetCarriedRows(len(deltas))
 	return errors.Join(unwritten(deltas, "kept for the next flush", err), dropped)
 }
 

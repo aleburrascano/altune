@@ -59,7 +59,7 @@ func (m *StoreMetrics) StoreHealth() StoreHealth {
 	}
 }
 
-func (m *StoreMetrics) CarriedRows(n int) {
+func (m *StoreMetrics) SetCarriedRows(n int) {
 	m.carried.Set(int64(n))
 }
 
