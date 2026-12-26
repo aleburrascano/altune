@@ -23,9 +23,13 @@ struct OpenAPIDetailServer: DetailServer {
         guard source.provider == .youtube else { return .unserved }
         let input = Operations.GetV1SearchArtistsChannel.Input(
             path: .init(channel: source.externalID.value))
-        return try await api.read(
-            { try await api.client.getV1SearchArtistsChannel(input).ok.body.json },
-            as: WireMapping.artistPage, unserved: .unserved)
+        do throws(RequestFailure) {
+            return try await api.read(
+                { try await api.client.getV1SearchArtistsChannel(input).ok.body.json },
+                as: WireMapping.artistPage, unserved: .unserved)
+        } catch .refused(.rejected) {
+            return .unserved
+        }
     }
 
     func artistUnreleased(
