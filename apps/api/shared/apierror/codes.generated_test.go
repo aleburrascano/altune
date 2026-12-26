@@ -133,6 +133,8 @@ func TestCatalog_ListsEveryCodeTheAPICanAnswerWith(t *testing.T) {
 		{"playback.unrecognized_source_id", apierror.KindInvalid},
 		{"playback.malformed_track_id", apierror.KindInvalid},
 		{"playback.natural_order_mismatch", apierror.KindInvalid},
+		{"playback.invalid_lyrics_query", apierror.KindInvalid},
+		{"playback.lyrics_rate_limited", apierror.KindRateLimited},
 		{"acquisition.retry_not_failed", apierror.KindConflict},
 		{"acquisition.cooldown_active", apierror.KindRateLimited},
 		{"acquisition.reacquire_not_ready", apierror.KindConflict},
