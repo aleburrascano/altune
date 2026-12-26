@@ -99,7 +99,7 @@ public struct SearchFeature: Sendable {
     public func makeAlbumDetail(_ target: DetailTarget) -> AlbumDetailModel {
         AlbumDetailModel(
             frame: frame(
-                target, find: HitResolution.albumPage(of: target, from: servers.catalog.detail)),
+                target, find: HitResolution.readingAlbum(of: target, from: servers.catalog.detail)),
             detail: detailAccess, library: servers.collection.library)
     }
 

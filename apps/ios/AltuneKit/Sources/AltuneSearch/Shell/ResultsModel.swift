@@ -1,5 +1,4 @@
 import AltuneShared
-import AltuneStrings
 import Observation
 
 @MainActor
@@ -7,13 +6,12 @@ import Observation
 public final class ResultsModel {
     public let query: String
     @ObservationIgnored private let searched: Query
-    private(set) var pages: Load<[SearchPage]> {
-        didSet { hits = loadedPages.allResults }
+    private(set) var found: Load<SearchPage> {
+        didSet { hits = found.value?.results ?? [] }
     }
     private var hits: [Hit] = []
     private var refreshAction = RepeatableAction.idle
     @ObservationIgnored private let rows: RowActions
-    public private(set) var morePages = MorePages.idle
     public private(set) var filter = ResultsFilter.all
     public let unreleased: Loader<[UnreleasedHit]>
 
@@ -22,7 +20,6 @@ public final class ResultsModel {
     @ObservationIgnored private let signals: SearchSignals
     @ObservationIgnored private let reads: ReadQueue
     @ObservationIgnored private let reloads = ReadSite<ReadEnded>()
-    @ObservationIgnored private let moreLoads = ReadSite<ReadEnded>()
     @ObservationIgnored private let refreshes = ReadSite<RequestFailure?>()
     @ObservationIgnored private let firstLoads = ReadSite<RequestFailure?>()
     @ObservationIgnored private let pageRefreshes = ReadSite<RequestFailure?>()
@@ -32,7 +29,7 @@ public final class ResultsModel {
         let search = parts.search.search
         self.query = query.text
         searched = query
-        pages = .loading
+        found = .loading
         self.rows = rows
         reads = ReadQueue(readCounter: parts.search.setup.counter)
         self.search = search
@@ -52,31 +49,15 @@ public final class ResultsModel {
     }
 
     public var view: SearchView {
-        SearchView(pages: pages)
-    }
-
-    var loadedPages: [SearchPage] {
-        pages.value ?? []
-    }
-
-    public var firstPage: SearchPage? {
-        loadedPages.first
+        SearchView(page: found)
     }
 
     public var page: SearchPage? {
-        firstPage
-    }
-
-    private var hasMorePages: Bool {
-        NextPage.after(loadedPages) != nil
-    }
-
-    public var correction: Correction? {
-        Correction(page: firstPage)
+        found.value
     }
 
     public var announcement: String {
-        view.announcement(count: hits.count, isPartial: firstPage?.isPartial == true)
+        view.announcement(count: hits.count)
     }
 
     public var chips: [ResultsFilter] {
@@ -92,15 +73,7 @@ public final class ResultsModel {
     }
 
     public var plainResults: [Hit] {
-        firstPage?.plainResults ?? []
-    }
-
-    public var showsLoadMore: Bool {
-        morePages.showsButton(hasMorePages: hasMorePages)
-    }
-
-    public var loadMoreTitle: String {
-        morePages.title
+        page?.plainResults ?? []
     }
 
     public var unreleasedPreview: UnreleasedResultsContent {
@@ -112,11 +85,11 @@ public final class ResultsModel {
     }
 
     public func pick(_ hit: Hit) -> ResultPick {
-        ResultPick(hit, among: hits, on: firstPage)
+        ResultPick(hit, among: hits, on: page)
     }
 
     private func isTop(_ hit: Hit) -> Bool {
-        firstPage?.isTop(hit) == true
+        page?.isTop(hit) == true
     }
 
     public func select(_ filter: ResultsFilter) {
@@ -124,56 +97,27 @@ public final class ResultsModel {
     }
 
     func start() async {
-        async let results: Void = loadFirstPage()
+        async let results: Void = loadFind()
         async let released: Void = unreleased.load()
         _ = await (results, released)
     }
 
     public func reload() async {
-        let before = pages
-        pages = .loading
+        let before = found
+        found = .loading
         let ended = await reads.run(at: reloads) { asked in
-            await readFirstPage(asked)
+            await readFind(asked)
             return ReadEnded.read
         }
-        pages = ended.shown(pages, before: before)
-    }
-
-    public func loadMore() async {
-        guard morePages.canLoad(after: loadedPages) else { return }
-        let before = morePages
-        morePages = .loading
-        let ended = await reads.run(at: moreLoads) { asked in
-            await readNextPage(asked)
-            return ReadEnded.read
-        }
-        morePages = ended.shown(morePages, before: before)
-    }
-
-    private func readNextPage(_ asked: ReadAsked) async {
-        guard let next = NextPage.after(loadedPages) else {
-            morePages = .idle
-            return
-        }
-        let finish = signals.pageRequested(firstPage?.searchID)
-        do throws(RequestFailure) {
-            let page = try await search.search(next.request(query: searched))
-            pages = .loaded(loadedPages.adding(page))
-            rows.rowsRead(page.shownHits, asked: asked)
-            listLoaded()
-            morePages = .idle
-            finish()
-        } catch {
-            morePages = morePages.after(error)
-        }
+        found = ended.shown(found, before: before)
     }
 
     func refresh() async {
         guard !refreshAction.isRunning else { return }
         refreshAction = refreshAction.started
         async let released = unreleased.refresh()
-        let pagesFailure = await reads.run(at: refreshes) { asked in await lookAgain(asked) }
-        showRefresh(FailureMessage.chosen([pagesFailure, await released]))
+        let findFailure = await reads.run(at: refreshes) { asked in await lookAgain(asked) }
+        showRefresh(FailureMessage.chosen([findFailure, await released]))
         refreshAction = refreshAction.ended
     }
 
@@ -183,84 +127,79 @@ public final class ResultsModel {
     }
 
     private func lookAgain(_ asked: ReadAsked) async -> RequestFailure? {
-        guard let current = pages.refreshable else {
-            pages = .loading
-            return await readFirstPage(asked)
+        guard found.refreshable != nil else {
+            found = .loading
+            return await readFind(asked)
         }
-        var fresh: [SearchPage] = []
-        for index in current.indices {
-            guard let request = NextPage.request(forPageAt: index, of: fresh, query: searched)
-            else { break }
-            do throws(RequestFailure) {
-                fresh.append(try await search.search(request))
-            } catch {
-                signals.report(.refreshResults, about: firstPage?.failureSubject, error)
-                return error
-            }
-        }
-        showRead(loadedPages.refreshed(with: fresh, asked: current.count))
-        rows.rowsRead(fresh.flatMap(\.shownHits), asked: asked)
-        listLoaded()
-        followAcquisitions()
-        return nil
+        let failure = await readShown(asked)
+        if failure == nil { followAcquisitions() }
+        return failure
     }
 
     @discardableResult
     func refresh(after hit: Hit) async -> RequestFailure? {
         let key = hit.saveKey
         async let released = unreleased.refresh()
-        let pagesFailure = await refreshPages(about: key) { $0.shows(key) }
-        let failure = FailureMessage.chosen([pagesFailure, await released])
+        let findFailure = await refreshFind(about: key) { $0.shows(key) }
+        let failure = FailureMessage.chosen([findFailure, await released])
         followAcquisitions()
         return failure
     }
 
-    private func refreshDownloadingPages() async {
-        showRefresh(await refreshPages { $0.isAcquiring })
+    private func refreshDownloadingFind() async {
+        showRefresh(await refreshFind { $0.isAcquiring })
     }
 
     package func waitForPollingToEnd() async {
         await poll.finished()
     }
 
-    private func showRead(_ read: [SearchPage]) {
-        pages = .loaded(read)
-        morePages = morePages.after(reread: hasMorePages)
-    }
-
-    private func loadFirstPage() async {
-        _ = await reads.run(at: firstLoads) { asked in await readFirstPage(asked) }
+    private func loadFind() async {
+        _ = await reads.run(at: firstLoads) { asked in await readFind(asked) }
     }
 
     @discardableResult
-    private func readFirstPage(_ asked: ReadAsked) async -> RequestFailure? {
+    private func readFind(_ asked: ReadAsked) async -> RequestFailure? {
         do throws(RequestFailure) {
-            let page = try await search.search(NextPage.firstRequest(query: searched))
-            showRead([page])
-            rows.rowsRead(page.shownHits, asked: asked)
-            listLoaded()
+            show(try await search.search(SearchRequest(query: searched)), asked: asked)
             followAcquisitions()
             return nil
         } catch {
-            if pages.reports(error) {
-                signals.report(.refreshResults, about: firstPage?.failureSubject, error)
+            if found.reports(error) {
+                signals.report(.refreshResults, about: page?.failureSubject, error)
             }
-            pages = pages.after(error)
+            found = found.after(error)
             return error
         }
+    }
+
+    private func readShown(_ asked: ReadAsked) async -> RequestFailure? {
+        do throws(RequestFailure) {
+            show(try await search.search(SearchRequest(query: searched)), asked: asked)
+            return nil
+        } catch {
+            signals.report(.refreshResults, about: page?.failureSubject, error)
+            return error
+        }
+    }
+
+    private func show(_ read: SearchPage, asked: ReadAsked) {
+        found = .loaded(read)
+        rows.rowsRead(read.shownHits, asked: asked)
+        listLoaded()
     }
 
     public func rowAppeared() {
         guard
             let searchID = ShownReport.due(
-                on: firstPage, hits: hits, reported: shownFor)
+                on: page, hits: hits, reported: shownFor)
         else { return }
         shownFor = searchID
         signals.resultsShown(searchID, hits.map(shown))
     }
 
     private func listLoaded() {
-        guard let searchID = firstPage?.searchID else { return }
+        guard let searchID = page?.searchID else { return }
         signals.resultsListed(searchID, hits.map(shown))
     }
 
@@ -270,8 +209,8 @@ public final class ResultsModel {
 
     func followAcquisitions() {
         poll.start(
-            while: { [weak self] in self?.loadedPages.anyAcquiring == true },
-            refresh: { [weak self] in await self?.refreshDownloadingPages() }
+            while: { [weak self] in self?.page?.isAcquiring == true },
+            refresh: { [weak self] in await self?.refreshDownloadingFind() }
         )
     }
 }
@@ -283,34 +222,12 @@ extension ResultsModel {
     }
 
     @discardableResult
-    private func refreshPages(
+    private func refreshFind(
         about subject: AnyHashable? = nil, where wanted: (SearchPage) -> Bool
     ) async -> RequestFailure? {
         await reads.run(at: pageRefreshes, about: subject) { asked in
-            await readPages(where: wanted, asked: asked)
+            guard let current = found.refreshable, wanted(current) else { return nil }
+            return await readShown(asked)
         }
-    }
-
-    private func readPages(
-        where wanted: (SearchPage) -> Bool, asked: ReadAsked
-    ) async -> RequestFailure? {
-        guard let current = pages.refreshable else { return nil }
-        var updated = current
-        var read: [Hit] = []
-        for index in current.positions(where: wanted) {
-            guard let request = NextPage.request(forPageAt: index, of: current, query: searched)
-            else { continue }
-            do throws(RequestFailure) {
-                updated[index] = try await search.search(request)
-                read.append(contentsOf: updated[index].shownHits)
-            } catch {
-                signals.report(.refreshResults, about: firstPage?.failureSubject, error)
-                return error
-            }
-        }
-        showRead(loadedPages.refreshed(with: updated, asked: current.count))
-        rows.rowsRead(read, asked: asked)
-        listLoaded()
-        return nil
     }
 }

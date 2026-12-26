@@ -17,7 +17,6 @@ extension Strings.Search {
     public enum Line {}
     public enum List {}
     public enum Load {}
-    public enum LoadMore {}
     public enum Names {}
     public enum Owned {}
     public enum Ownership {}
@@ -27,7 +26,6 @@ extension Strings.Search {
     public enum Results {}
     public enum Save {}
     public enum SeeAll {}
-    public enum Suggestion {}
     public enum TopMatch {}
     public enum Track {}
     public enum Unreleased {}
@@ -295,4 +293,8 @@ extension Strings.Search.List.Partial {
 
 extension Strings.Search.List.Pending {
     public static let status = "Still loading, check back in a moment."
+}
+
+extension Strings.Search.List.Source {
+    public static let failed = "Couldn't load this from its source right now. Try again."
 }

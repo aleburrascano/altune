@@ -28,17 +28,4 @@ extension WireMapping {
             $0.ownership = wire.owned.flatMap(ownership)
         }
     }
-
-    static func suggestionKind(_ wire: Wire.SpellingHintsKind) -> SuggestionKind {
-        switch wire {
-        case .artist:
-            return .artist
-        case .track:
-            return .track
-        case .album:
-            return .album
-        case .query:
-            return .query
-        }
-    }
 }

@@ -2,7 +2,6 @@ import AltuneShared
 
 package protocol SearchServer: Sendable {
     func search(_ request: SearchRequest) async throws(RequestFailure) -> SearchPage
-    func suggest(_ query: Query) async throws(RequestFailure) -> [Suggestion]
     func history() async throws(RequestFailure) -> [HistoryEntry]
     func record(query: Query, _ writing: Writing) async throws(RequestFailure)
     func clearHistory(_ writing: Writing) async throws(RequestFailure)

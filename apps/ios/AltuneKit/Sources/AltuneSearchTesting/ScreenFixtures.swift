@@ -168,14 +168,6 @@ public struct CannedSearchServer: SearchServer {
             sections: Self.sections, kinds: request.kinds)
     }
 
-    package func suggest(_ query: Query) async throws(RequestFailure) -> [Suggestion] {
-        [
-            Suggestion(text: "daft punk", kind: .artist),
-            Suggestion(text: "daft punk discovery", kind: .album),
-            Suggestion(text: "daft punk get lucky", kind: .track),
-        ]
-    }
-
     package func history() async throws(RequestFailure) -> [HistoryEntry] {
         ScreenFixtures.recentQueries.map { HistoryEntry(query: $0) }
     }

@@ -57,9 +57,7 @@ private struct AlbumBody: View {
                 emptyText: Strings.Search.Album.Tracks.empty,
                 actions: model.rows,
                 savesDisabled: model.saver.isSaving,
-                retryAction: .albumDetailListRetry,
-                settles: .albumTracks,
-                onRetry: { Task { await model.retryLoad() } }
+                settles: .albumTracks
             )
             LibraryTracksSection(library: model.library.tracks)
         }

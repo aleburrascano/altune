@@ -1,27 +1,7 @@
-extension Strings.Search.List.Source {
-    public static let failed = "Couldn't load this from its source right now. Try again."
-}
-
 extension Strings.Search.Load {
     public static func failed(reason: String) -> String {
         "Couldn't load. \(reason) Try again."
     }
-}
-
-extension Strings.Search.LoadMore {
-    public enum Loading {}
-    public enum Retry {}
-    public static func failed(reason: String) -> String {
-        "Couldn't load more results. \(reason) Try again."
-    }
-}
-
-extension Strings.Search.LoadMore.Loading {
-    public static let status = "Loading more…"
-}
-
-extension Strings.Search.LoadMore.Retry {
-    public static let action = "Try loading more again"
 }
 
 extension Strings.Search.Names {
@@ -128,13 +108,10 @@ extension Strings.Search.Refresh {
 extension Strings.Search.Results {
     public enum Albums {}
     public enum Artists {}
-    public enum Corrected {}
     public enum Loading {}
     public enum More {}
     public enum NoMatch {}
     public enum None {}
-    public enum Original {}
-    public enum Partial {}
     public enum Search {}
     public enum Top {}
     public enum Tracks {}
@@ -161,12 +138,6 @@ extension Strings.Search.Results.Artists.SeeAll {
     public static let label = "See all artists"
 }
 
-extension Strings.Search.Results.Corrected {
-    public static func status(query: String) -> String {
-        "Showing results for “\(query)”."
-    }
-}
-
 extension Strings.Search.Results.Loading {
     public static let status = "Searching…"
 }
@@ -183,24 +154,6 @@ extension Strings.Search.Results.NoMatch {
 
 extension Strings.Search.Results.None {
     public static let status = "No matches"
-}
-
-extension Strings.Search.Results.Original {
-    public static func action(query: String) -> String {
-        "Search instead for “\(query)”"
-    }
-}
-
-extension Strings.Search.Results.Partial {
-    public static func count(count: Int) -> String {
-        count == 1
-            ? "\(count) result. Some results may be missing"
-            : "\(count) results. Some results may be missing"
-    }
-    public static let failed = """
-        Some results may be missing. A music source did not answer in time. Search again in a \
-        moment.
-        """
 }
 
 extension Strings.Search.Results.Search {
@@ -271,14 +224,6 @@ extension Strings.Search.SeeAll {
     public static let action = "See all"
 }
 
-extension Strings.Search.Suggestion {
-    public enum Query {}
-}
-
-extension Strings.Search.Suggestion.Query {
-    public static let title = "Search"
-}
-
 extension Strings.Search.TopMatch {
     public enum NoMatch {}
     public static func failed(name: String, reason: String) -> String {
@@ -294,4 +239,62 @@ extension Strings.Search.TopMatch.NoMatch {
 
 extension Strings.Search.Track {
     public enum Featuring {}
+}
+
+extension Strings.Search.Track.Featuring {
+    public static func label(name: String) -> String {
+        "Songs featuring \(name)"
+    }
+}
+
+extension Strings.Search.Unreleased {
+    public enum Checking {}
+    public enum GeniusLookup {}
+    public enum List {}
+    public enum Looking {}
+    public enum NoRelease {}
+    public enum OffStreaming {}
+    public enum Open {}
+    public enum OpenWeb {}
+    public enum Retry {}
+    public enum Save {}
+    public enum Saved {}
+    public enum Screen {}
+    public enum Search {}
+    public enum SeeAll {}
+    public enum SeeAllCount {}
+    public enum StillChecking {}
+    public enum Unavailable {}
+    public static let empty = "No unreleased songs found."
+    public static let title = "Unreleased"
+}
+
+extension Strings.Search.Unreleased.Checking {
+    public static let status = "Checking for unreleased songs…"
+}
+
+extension Strings.Search.Unreleased.GeniusLookup {
+    public static let action = "Look it up on Genius"
+    public static func label(title: String) -> String {
+        "Look up \(title) on Genius"
+    }
+}
+
+extension Strings.Search.Unreleased.List {
+    public enum Finding {}
+    public enum Loading {}
+    public enum NoMatch {}
+    public enum Slow {}
+    public static let empty = "No playable songs for this artist."
+    public static func failed(reason: String) -> String {
+        "Couldn't load unreleased songs. \(reason) Try again."
+    }
+}
+
+extension Strings.Search.Unreleased.List.Finding {
+    public static let status = "Still finding more…"
+}
+
+extension Strings.Search.Unreleased.List.Loading {
+    public static let status = "Loading unreleased songs…"
 }

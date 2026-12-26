@@ -9,7 +9,6 @@ package typealias SearchAnswer<Input: Sendable, Output: Sendable> =
 package actor FakeSearchServer: SearchServer {
     package enum Call: Equatable, Sendable {
         case search(SearchRequest)
-        case suggest(String)
         case history
         case record(String)
         case clearHistory
@@ -19,7 +18,6 @@ package actor FakeSearchServer: SearchServer {
     package let log = CallLog<Call>()
 
     private var searchReply: SearchAnswer<SearchRequest, SearchPage> = { _ in .failure(.offline) }
-    private var suggestReply: SearchAnswer<String, [Suggestion]> = { _ in .success([]) }
     private var historyReply: @Sendable () async -> Result<[HistoryEntry], RequestFailure> = {
         .success([])
     }
@@ -35,14 +33,6 @@ package actor FakeSearchServer: SearchServer {
 
     package func onSearch(_ reply: @escaping @Sendable (SearchRequest) async -> SearchPage) {
         searchReply = { .success(await reply($0)) }
-    }
-
-    package func onSuggest(_ reply: @escaping SearchAnswer<String, [Suggestion]>) {
-        suggestReply = reply
-    }
-
-    package func onSuggest(_ reply: @escaping @Sendable (String) async -> [Suggestion]) {
-        suggestReply = { .success(await reply($0)) }
     }
 
     package func onHistory(
@@ -78,11 +68,6 @@ package actor FakeSearchServer: SearchServer {
     package func search(_ request: SearchRequest) async throws(RequestFailure) -> SearchPage {
         await log.record(.search(request))
         return try await searchReply(request).get()
-    }
-
-    package func suggest(_ query: Query) async throws(RequestFailure) -> [Suggestion] {
-        await log.record(.suggest(query.text))
-        return try await suggestReply(query.text).get()
     }
 
     package func history() async throws(RequestFailure) -> [HistoryEntry] {

@@ -32,7 +32,7 @@ public final class HitResolution {
         { () async throws(RequestFailure) -> FoundPage? in try await search.page(of: target) }
     }
 
-    static func albumPage(of target: DetailTarget, from detail: any DetailServer) -> Find {
+    static func readingAlbum(of target: DetailTarget, from detail: any DetailServer) -> Find {
         { () async throws(RequestFailure) -> FoundPage? in try await detail.albumPage(of: target) }
     }
 

@@ -71,17 +71,9 @@ struct DiscoverScreen: View {
 
     @ViewBuilder private var content: some View {
         switch model.pane {
-        case .suggestions:
-            SuggestionsList(suggestions: model.suggestions) { index, text in
-                Task { await model.pick(suggestion: text, at: index) }
-            }
         case .results:
             if let results = model.results {
-                ResultsView(
-                    model: results,
-                    actions: model.rows,
-                    onSearchInstead: { query in Task { await model.searchInstead(for: query) } }
-                )
+                ResultsView(model: results, actions: model.rows)
             }
         case .recent:
             RecentSearchesView(model: model.recent) { entry in
