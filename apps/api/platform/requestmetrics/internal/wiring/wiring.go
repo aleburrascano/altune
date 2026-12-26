@@ -48,7 +48,7 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	outcomes := persistence.OutcomesIn(d.Database)
+	outcomes := persistence.OutcomesIn(d.Database, d.Now)
 	if outcomes == nil {
 		panic("requestmetrics: New needs a database to store the route outcomes in")
 	}

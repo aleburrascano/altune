@@ -36,7 +36,7 @@ var (
 )
 
 func storeOn(pool *pgxpool.Pool) *persistence.PostgresOutcomeStore {
-	return persistence.OutcomesIn(persistence.NewDatabase(pool))
+	return persistence.OutcomesIn(persistence.NewDatabase(pool), func() time.Time { return testHour })
 }
 
 func TestNewDatabase_RefusesANilPoolWhenItIsBuilt(t *testing.T) {
