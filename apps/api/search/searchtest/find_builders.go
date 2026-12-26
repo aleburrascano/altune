@@ -115,7 +115,7 @@ func tracksOver(t memory.TB, catalog ports.LiveCatalog, mem shellfind.Memory) *s
 func FindDeps(t memory.TB, bg *background.Tracker, catalog ports.LiveCatalog, mem shellfind.Memory, events ports.EventStore) shellfind.Deps {
 	t.Helper()
 	return shellfind.Deps{
-		Catalog: catalog, Memory: mem, Events: events, Launcher: bg,
+		Catalog: catalog, Memory: mem, Events: events, Owned: memory.OwnedSongs{}, Launcher: bg,
 		IDs: ids.Source(func() uuid.UUID { return FindSearchID }), Now: FindNow,
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}

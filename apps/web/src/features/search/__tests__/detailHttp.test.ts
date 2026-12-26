@@ -168,6 +168,7 @@ describe('the lists and the wrong-album report of a detail page over HTTP', () =
         rating: { value: RATING, votes: VOTES },
         copyright: '2019 Harbour Records',
         identity_key: 'low water|maple sails dune lanterns',
+        favorite_key: 'maple sails dune lanterns|low water',
       }),
       tracks: [
         albumTrackFactory.build({
@@ -201,6 +202,7 @@ describe('the lists and the wrong-album report of a detail page over HTTP', () =
       sources: [{ provider: 'youtube', externalId: 'MPREb_dawnAlbum01' }],
       links: [{ provider: 'youtube', url: 'https://music.youtube.com/browse/MPREb_dawnAlbum01' }],
       identityKey: 'low water|maple sails dune lanterns',
+      favoriteKey: 'maple sails dune lanterns|low water',
     });
     expect(page?.tracks[0]).toMatchObject({
       kind: 'track',

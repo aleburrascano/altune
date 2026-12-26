@@ -10,6 +10,8 @@ import (
 	"altune/api/search/internal/core/store"
 	shellartist "altune/api/search/internal/shell/artist"
 	shellstore "altune/api/search/internal/shell/store"
+	"altune/api/shared/ids"
+	"altune/api/shared/music"
 	"errors"
 	"fmt"
 	"io"
@@ -127,6 +129,27 @@ func getArtist(t *testing.T, router chi.Router) handler.ArtistPageResponse {
 	var body handler.ArtistPageResponse
 	discDecodeJSON(t, rec, &body)
 	return body
+}
+
+func TestArtist_ASavedTopSongCarriesItsOwnedTrack(t *testing.T) {
+	saved := find.Owned{Track: ids.NewTrackId(), Status: music.AcquisitionReady}
+	owned := memory.OwnedSongs{Songs: map[ids.UserId]map[string]find.Owned{discTestUserId: {music.TrackIdentityKey("Harbour Song 2", "Maple Sails"): saved}}}
+
+	body := getArtist(t, artistRouterOwning(t, mapleCatalog(t, maplePage(t)), shellstore.NoMemory{}, owned))
+
+	top := body.Sections[0]
+	if top.Kind != handler.ArtistSectionKindTopSongs || len(top.Items) != 5 {
+		t.Fatalf("first section = %+v, want the five top songs", top)
+	}
+	want := handler.OwnedTrackDTO{TrackID: core.OwnedTrackID(saved.Track.String()), Status: music.AcquisitionStatusReady}
+	if got := top.Items[1].Owned; got == nil || *got != want {
+		t.Errorf("Harbour Song 2 owned = %+v, want the saved track, ready", got)
+	}
+	for i, song := range top.Items {
+		if i != 1 && song.Owned != nil {
+			t.Errorf("%s owned = %+v, want none: the listener did not save it", song.Title, song.Owned)
+		}
+	}
 }
 
 func TestArtist_AnswersTheArtistAndItsSectionsInOrderFromYouTube(t *testing.T) {

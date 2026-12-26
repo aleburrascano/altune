@@ -1704,6 +1704,7 @@ export interface components {
       readonly artists: readonly string[];
       readonly copyright?: string;
       readonly explicit: boolean;
+      readonly favorite_key: string;
       readonly genres: readonly string[];
       readonly identity_key: string;
       readonly image_url?: string;
@@ -2456,6 +2457,7 @@ export interface components {
       readonly identity_key: string;
       readonly image_url?: string;
       readonly kind: components['schemas']['ResultKindName'];
+      readonly owned?: components['schemas']['OwnedTrackDTO'];
       readonly sources: readonly components['schemas']['ProviderLink'][];
       readonly title: string;
       readonly year?: number;

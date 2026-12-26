@@ -15282,7 +15282,8 @@
           "explicit",
           "genres",
           "sources",
-          "identity_key"
+          "identity_key",
+          "favorite_key"
         ],
         "properties": {
           "artists": {
@@ -15296,6 +15297,9 @@
           },
           "explicit": {
             "type": "boolean"
+          },
+          "favorite_key": {
+            "type": "string"
           },
           "genres": {
             "items": {
@@ -17846,6 +17850,9 @@
           },
           "kind": {
             "$ref": "#/components/schemas/ResultKindName"
+          },
+          "owned": {
+            "$ref": "#/components/schemas/OwnedTrackDTO"
           },
           "sources": {
             "items": {

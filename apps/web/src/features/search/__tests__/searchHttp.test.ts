@@ -105,6 +105,35 @@ describe('the search port over HTTP', () => {
     ]);
   });
 
+  it('marks a found song the listener saved with the owned track the server sent', async () => {
+    const saved = foundItemFactory.build({ owned: { track_id: 'lib-1', status: 'ready' } });
+    const other = foundItemFactory.build({ title: 'Second Light' });
+    const body = findResponseFactory.build({
+      top_result: saved,
+      sections: [findSectionFactory.build({ items: [other] })],
+    });
+    const { search } = httpSearchPorts([jsonReply(STATUS_OK, body)]);
+
+    const page = await search.search({
+      q: 'first light',
+      offset: 0,
+      limit: PAGE_SIZE,
+      searchId: null,
+      kinds: [],
+    });
+
+    expect(
+      page.results.map(({ inLibrary, ownedTrackId, ownedStatus }) => ({
+        inLibrary,
+        ownedTrackId,
+        ownedStatus,
+      })),
+    ).toEqual([
+      { inLibrary: true, ownedTrackId: 'lib-1', ownedStatus: 'ready' },
+      { inLibrary: false, ownedTrackId: null, ownedStatus: null },
+    ]);
+  });
+
   it('keeps only the kinds it was asked for', async () => {
     const body = findResponseFactory.build({
       top_result: foundItemFactory.build({ kind: 'artist', title: 'Ada Artist' }),

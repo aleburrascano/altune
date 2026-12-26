@@ -466,6 +466,7 @@ export const artistPageResponseFactory = Factory.define<Schemas['ArtistPageRespo
 export const albumFactory = Factory.define<Schemas['AlbumDTO']>(() => ({
   artists: ['Ada Artist'],
   explicit: false,
+  favorite_key: 'ada artist|dawn',
   genres: [],
   identity_key: 'dawn|ada artist',
   sources: [

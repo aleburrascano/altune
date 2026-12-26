@@ -160,6 +160,14 @@ func TestAlbum_AnswersTheAlbumAndItsTracksFromYouTube(t *testing.T) {
 	}
 }
 
+func TestAlbum_TheAlbumCarriesTheKeyItsFavouriteIsStoredUnder(t *testing.T) {
+	body := getAlbum(t, albumRouter(t, lowWaterCatalog(t), shellstore.NoMemory{}, &listenerShelf{}))
+
+	if want := core.FavoriteKey(core.ResultKindAlbum, "Low Water", "Maple Sails, Dune Lanterns"); body.Album.FavoriteKey != want {
+		t.Errorf("favorite key = %q, want %q: the key /search sends for Low Water by all its artists, so the heart reads and toggles one favourite", body.Album.FavoriteKey, want)
+	}
+}
+
 func TestAlbum_AnIDThatIsNotMPREbAndElevenCharactersIsAnInvalidParameter(t *testing.T) {
 	rec := discServe(t, albumRouter(t, lowWaterCatalog(t), shellstore.NoMemory{}, &listenerShelf{}), http.MethodGet, albumPath("MPREb_short"), nil)
 

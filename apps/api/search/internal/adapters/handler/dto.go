@@ -567,6 +567,7 @@ type FoundItemDTO struct {
 	Sources         []ProviderLink `json:"sources"`
 	IdentityKey     string         `json:"identity_key"`
 	FavoriteKey     string         `json:"favorite_key"`
+	Owned           *OwnedTrackDTO `json:"owned,omitempty"`
 }
 
 type ArtistPageResponse struct {
@@ -608,6 +609,7 @@ type AlbumDTO struct {
 	Copyright   string           `json:"copyright,omitempty"`
 	Sources     []ProviderLink   `json:"sources"`
 	IdentityKey string           `json:"identity_key"`
+	FavoriteKey string           `json:"favorite_key"`
 }
 
 type AlbumRatingDTO struct {

@@ -7,6 +7,8 @@ import (
 	"altune/api/search/internal/core/store"
 	shellartist "altune/api/search/internal/shell/artist"
 	shellstore "altune/api/search/internal/shell/store"
+	"altune/api/shared/ids"
+	"altune/api/shared/music"
 	"context"
 	"errors"
 	"testing"
@@ -72,6 +74,28 @@ func TestView_TheStoreSortsThePagesReleasesBeforeTheViewIsRemembered(t *testing.
 	}
 	if len(mem.remembered) != 1 || len(mem.remembered[0].Sections) != 1 {
 		t.Errorf("remembered = %+v, want the view remembered once", mem.remembered)
+	}
+}
+
+func TestView_MarksTheTopSongsTheListenerSaved(t *testing.T) {
+	listener := ids.NewUserId(ids.Real())
+	saved := find.Owned{Track: ids.NewTrackId(), Status: music.AcquisitionReady}
+	tide := find.Item{Kind: find.KindTrack, Title: "Tide Pool", Artists: []string{"Maple Sails"}, Source: core.ProviderLink{Provider: core.ProviderYouTube, ExternalID: "tidePool001"}}
+	harbour := find.Item{Kind: find.KindTrack, Title: "Harbour Lights", Artists: []string{"Maple Sails"}, Source: core.ProviderLink{Provider: core.ProviderYouTube, ExternalID: "harbour0001"}}
+	catalog := &memory.ArtistCatalog{Pages: map[artistcore.Channel]artistcore.Page{channel(t): {Channel: channel(t), Header: artistcore.Header{Name: "Maple Sails"}, TopSongs: []find.Item{tide, harbour}}}}
+	owned := memory.OwnedSongs{Songs: map[ids.UserId]map[string]find.Owned{listener: {music.TrackIdentityKey("Tide Pool", "Maple Sails"): saved}}}
+	viewer, err := shellartist.New(catalog, &liveMemory{}, owned)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	view, err := viewer.View(t.Context(), artistcore.Request{Channel: channel(t), Listener: listener})
+	if err != nil || len(view.Sections) != 1 || len(view.Sections[0].Results) != 2 {
+		t.Fatalf("View = %+v, %v; want the two top songs", view, err)
+	}
+	songs := view.Sections[0].Results
+	if !songs[0].Owns || songs[0].Owned != saved || songs[1].Owns {
+		t.Errorf("top songs owned = %v %+v, %v; want only Tide Pool marked with the saved track", songs[0].Owns, songs[0].Owned, songs[1].Owns)
 	}
 }
 

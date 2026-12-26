@@ -7,6 +7,7 @@ import (
 	shellstore "altune/api/search/internal/shell/store"
 	"altune/api/search/searchtest"
 	"altune/api/shared/ids"
+	"altune/api/shared/music"
 	"context"
 	"encoding/json"
 	"errors"
@@ -99,6 +100,51 @@ func findAs(t *testing.T, user ids.UserId, catalog *memory.LiveCatalog, events *
 	return slate
 }
 
+func foundSongs(slate findcore.Slate) []findcore.Result {
+	var songs []findcore.Result
+	if slate.Top != nil && slate.Top.Kind == findcore.KindTrack {
+		songs = append(songs, *slate.Top)
+	}
+	for _, section := range slate.Sections {
+		if section.Kind == findcore.KindTrack {
+			songs = append(songs, section.Results...)
+		}
+	}
+	return songs
+}
+
+func TestFind_MarksTheSongsTheListenerSaved(t *testing.T) {
+	listener := ids.NewUserId(ids.Real())
+	saved := findcore.Owned{Track: ids.NewTrackId(), Status: music.AcquisitionReady}
+	d := searchtest.FindDeps(t, memory.NewTracker(t), queen(), shellstore.NoMemory{}, &memory.FakeEventStore{})
+	d.Owned = memory.OwnedSongs{Songs: map[ids.UserId]map[string]findcore.Owned{
+		listener: {music.TrackIdentityKey("Bohemian Rhapsody", "Queen"): saved},
+	}}
+	finder, err := shellfind.New(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	query, err := findcore.NewQuery("bohemian rhapsody")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	slate, err := finder.Find(t.Context(), listener, query)
+	if err != nil {
+		t.Fatalf("Find: %v", err)
+	}
+	songs := foundSongs(slate)
+	if len(songs) != 2 {
+		t.Fatalf("found songs %+v, want the two Bohemian Rhapsody songs", songs)
+	}
+	for _, song := range songs {
+		queens := song.Artists[0] == "Queen"
+		if song.Owns != queens || (queens && song.Owned != saved) {
+			t.Errorf("%s by %v = owns %v %+v, want only the Queen song marked with the saved track", song.Title, song.Artists, song.Owns, song.Owned)
+		}
+	}
+}
+
 func payloadValue(t *testing.T, event core.InteractionEvent, key string) any {
 	t.Helper()
 	raw, ok := event.Payload[key]
@@ -179,6 +225,7 @@ func TestNew_RefusesAMissingEventStoreLauncherIDsClockOrLogger(t *testing.T) {
 		want  error
 	}{
 		{"events", func(d *shellfind.Deps) { d.Events = nil }, shellfind.ErrEventsRequired},
+		{"owned", func(d *shellfind.Deps) { d.Owned = nil }, shellfind.ErrOwnedRequired},
 		{"launcher", func(d *shellfind.Deps) { d.Launcher = nil }, shellfind.ErrLauncherRequired},
 		{"ids", func(d *shellfind.Deps) { d.IDs = nil }, shellfind.ErrIDsRequired},
 		{"clock", func(d *shellfind.Deps) { d.Now = nil }, shellfind.ErrClockRequired},

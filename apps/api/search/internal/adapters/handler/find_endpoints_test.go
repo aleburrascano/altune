@@ -9,6 +9,7 @@ import (
 	shellfind "altune/api/search/internal/shell/find"
 	shellstore "altune/api/search/internal/shell/store"
 	"altune/api/search/searchtest"
+	"altune/api/shared/ids"
 	"altune/api/shared/music"
 	"context"
 	"errors"
@@ -32,7 +33,14 @@ func findRouter(t *testing.T, catalog *memory.LiveCatalog, limit handler.Request
 
 func findRouterRemembering(t *testing.T, catalog *memory.LiveCatalog, limit handler.RequestLimit, mem shellfind.Memory) chi.Router {
 	t.Helper()
-	finder, err := shellfind.New(searchtest.FindDeps(t, memory.NewTracker(t), catalog, mem, &memory.FakeEventStore{}))
+	return findRouterOwning(t, catalog, limit, mem, memory.OwnedSongs{})
+}
+
+func findRouterOwning(t *testing.T, catalog *memory.LiveCatalog, limit handler.RequestLimit, mem shellfind.Memory, owned memory.OwnedSongs) chi.Router {
+	t.Helper()
+	d := searchtest.FindDeps(t, memory.NewTracker(t), catalog, mem, &memory.FakeEventStore{})
+	d.Owned = owned
+	finder, err := shellfind.New(d)
 	if err != nil {
 		t.Fatalf("shellfind.New: %v", err)
 	}
@@ -130,6 +138,43 @@ func TestFind_EachFoundItemCarriesTheKeysTheLibraryAndFavouritesMatch(t *testing
 	for _, item := range []foundKeys{artist, track, album} {
 		if item.FavoriteKey != wantFavorites[item.Title] {
 			t.Errorf("%s favorite_key = %q, want the key a favourite of its title and artists is stored under %q", item.Title, item.FavoriteKey, wantFavorites[item.Title])
+		}
+	}
+}
+
+func TestFind_ASavedSongCarriesItsOwnedTrack(t *testing.T) {
+	saved := find.Owned{Track: ids.NewTrackId(), Status: music.AcquisitionPending}
+	catalog := &memory.LiveCatalog{Items: []find.Item{
+		{Kind: find.KindTrack, Title: "Back To Friends", Artists: []string{"sombr"}, Source: ytLink("backFriend1")},
+		{Kind: find.KindTrack, Title: "Undressed", Artists: []string{"sombr"}, Source: ytLink("undressed01")},
+	}}
+	owned := memory.OwnedSongs{Songs: map[ids.UserId]map[string]find.Owned{discTestUserId: {music.TrackIdentityKey("Back To Friends", "sombr"): saved}}}
+
+	rec := discServe(t, findRouterOwning(t, catalog, roomyLimit, shellstore.NoMemory{}, owned), http.MethodGet, findPath("sombr"), nil)
+
+	discAssertStatus(t, rec, http.StatusOK)
+	var body handler.FindResponse
+	discDecodeJSON(t, rec, &body)
+	items := []handler.FoundItemDTO{}
+	if body.TopResult != nil {
+		items = append(items, *body.TopResult)
+	}
+	for _, section := range body.Sections {
+		items = append(items, section.Items...)
+	}
+	if len(items) != 2 {
+		t.Fatalf("found %+v, want the two songs", items)
+	}
+	for _, item := range items {
+		switch item.Title {
+		case "Back To Friends":
+			if item.Owned == nil || item.Owned.TrackID != core.OwnedTrackID(saved.Track.String()) || item.Owned.Status != music.AcquisitionStatusPending {
+				t.Errorf("Back To Friends owned = %+v, want the saved track, pending", item.Owned)
+			}
+		default:
+			if item.Owned != nil {
+				t.Errorf("%s owned = %+v, want none: the listener did not save it", item.Title, item.Owned)
+			}
 		}
 	}
 }

@@ -11,6 +11,7 @@ import type { LibraryTrackPage, SavedTrack } from '@features/search/core/owned';
 import { strings } from '@generated/strings';
 import { expectAccessible } from '@testing/axe';
 import { deferred } from '@testing/fakeAuthSource';
+import { flushPromises } from '@testing/flushPromises';
 import { OUTSIDE_ARTWORK } from '@testing/outsideArtwork';
 import { albumPageOf, hitOf, libraryPageOf, pageOf, recordingPlayback } from '@testing/searchFakes';
 import { performedActions, recordingTelemetry } from '@testing/telemetryFakes';
@@ -123,6 +124,52 @@ describe('the album page', () => {
     expect(screen.getByText('Album · Ada Artist, Bo Guest · 2019')).toBeVisible();
     expect(screen.getByText(strings.search.mark.explicit.status)).toBeVisible();
     expect(screen.getByText('1 of 2 in your library')).toBeVisible();
+  });
+
+  it('favourites the album under the key the server sent', async () => {
+    const added: string[] = [];
+    const page = pageWith([OTHER_TRACK], { favoriteKey: 'ada artist|dawn' });
+    const user = renderDetail(
+      PATH,
+      albumPorts(page, {
+        favorites: {
+          list: () => Promise.resolve({ items: [], total: 0 }),
+          add: (ref) => {
+            added.push(`${ref.kind}:${ref.title}:${ref.subtitle ?? ''}`);
+            return Promise.resolve();
+          },
+        },
+      }),
+    );
+    await screen.findByRole('heading', { name: 'Dawn' });
+    await flushPromises();
+
+    await user.click(screen.getByRole('button', { name: 'Favourite' }));
+
+    expect(added).toEqual(['album:Dawn:Ada Artist']);
+  });
+
+  it('shows the album is a favourite when its key is in the list', async () => {
+    const page = pageWith([OTHER_TRACK], { favoriteKey: 'ada artist|dawn' });
+    const favourite = {
+      key: 'ada artist|dawn',
+      kind: 'album' as const,
+      title: 'Dawn',
+      subtitle: 'Ada Artist',
+      imageUrl: null,
+      source: null,
+    };
+    renderDetail(
+      PATH,
+      albumPorts(page, {
+        favorites: { list: () => Promise.resolve({ items: [favourite], total: 1 }) },
+      }),
+    );
+
+    expect(await screen.findByRole('button', { name: 'Favourited' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 
   it.each([
