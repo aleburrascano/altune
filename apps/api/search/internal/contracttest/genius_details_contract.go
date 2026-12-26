@@ -57,6 +57,8 @@ func contractDetailStale(t *testing.T, d ports.GeniusDetails) {
 	}
 }
 
+const detailReadAfterResave = 2 * time.Hour
+
 func contractDetailResaved(t *testing.T, d ports.GeniusDetails) {
 	if err := d.SaveDetail(t.Context(), 7, contractDetail(), unreleasedNow); err != nil {
 		t.Fatalf("SaveDetail: %v", err)
@@ -65,7 +67,7 @@ func contractDetailResaved(t *testing.T, d ports.GeniusDetails) {
 		t.Fatalf("SaveDetail again: %v", err)
 	}
 
-	got, err := d.Details(t.Context(), []core.GeniusID{7}, unreleasedNow.Add(2*time.Hour))
+	got, err := d.Details(t.Context(), []core.GeniusID{7}, unreleasedNow.Add(detailReadAfterResave))
 
 	if err != nil || !reflect.DeepEqual(got, map[core.GeniusID]unreleased.Detail{7: {Album: "Kid A"}}) {
 		t.Errorf("Details = %+v, %v; want the second detail", got, err)

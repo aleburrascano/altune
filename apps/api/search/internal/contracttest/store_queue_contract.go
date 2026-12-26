@@ -97,6 +97,11 @@ func contractQueueKnownAtCap(t *testing.T, newQueue func(*testing.T, int) ports.
 	}
 }
 
+const (
+	queueBeforePostponed = 2 * time.Minute
+	queueAfterPostponed  = 2 * time.Hour
+)
+
 func contractQueueDueOldestFirst(t *testing.T, newQueue func(*testing.T, int) ports.StoreQueue) {
 	q := newQueue(t, store.QueueCap)
 	mustWant(t, q, storeNow, wantedSong("old"))
@@ -105,8 +110,8 @@ func contractQueueDueOldestFirst(t *testing.T, newQueue func(*testing.T, int) po
 		t.Fatalf("Postpone: %v", err)
 	}
 
-	before := dueKeys(mustDue(t, q, storeNow.Add(2*time.Minute)))
-	after := dueKeys(mustDue(t, q, storeNow.Add(2*time.Hour)))
+	before := dueKeys(mustDue(t, q, storeNow.Add(queueBeforePostponed)))
+	after := dueKeys(mustDue(t, q, storeNow.Add(queueAfterPostponed)))
 
 	if !slices.Equal(before, []core.ProviderExternalID{"new"}) || !slices.Equal(after, []core.ProviderExternalID{"old", "new"}) {
 		t.Errorf("due = %v then %v, want only new while old waits, then old first", before, after)

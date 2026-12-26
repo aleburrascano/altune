@@ -240,10 +240,12 @@ func contractAppearancesUnknown(t *testing.T, f SeededStoreFacts) {
 	}
 }
 
+const appearanceSecondCheck = 2 * time.Minute
+
 func contractAppearancesReadEveryCandidateWithItsCheck(t *testing.T, f SeededStoreFacts) {
 	mustSaveAppearances(t, f, appearanceCandidates(), storeNow)
 	mustLinkAppearance(t, f, "1384782173", artist.AppearanceLinked, harderThanEverHit(t), storeNow.Add(time.Minute))
-	mustLinkAppearance(t, f, "1017053934", artist.AppearanceNone, artist.AlbumHit{}, storeNow.Add(2*time.Minute))
+	mustLinkAppearance(t, f, "1017053934", artist.AppearanceNone, artist.AlbumHit{}, storeNow.Add(appearanceSecondCheck))
 
 	got := mustAppearances(t, f).Candidates
 
@@ -253,7 +255,7 @@ func contractAppearancesReadEveryCandidateWithItsCheck(t *testing.T, f SeededSto
 	if !got[0].Linked || !checkedAt(got[0].Checked).Equal(storeNow.Add(time.Minute)) {
 		t.Errorf("first = %+v, want linked at the link time", got[0])
 	}
-	if got[1].Linked || !checkedAt(got[1].Checked).Equal(storeNow.Add(2*time.Minute)) {
+	if got[1].Linked || !checkedAt(got[1].Checked).Equal(storeNow.Add(appearanceSecondCheck)) {
 		t.Errorf("second = %+v, want checked as none at its time", got[1])
 	}
 	if got[2].Linked || fetchedAt(got[2].Checked) {

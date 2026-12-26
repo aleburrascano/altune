@@ -17,6 +17,18 @@ var (
 	unreleasedOther   = mustContractChannel("UCyI0V6RmULLsRxegMTCmkWQ")
 )
 
+const (
+	unreleasedLongAfter      = 40 * 24 * time.Hour
+	unreleasedBuildExpired   = 8 * 24 * time.Hour
+	unreleasedRetryAt        = 2 * time.Hour
+	unreleasedBeforeAnyDue   = 30 * time.Minute
+	unreleasedAfterBothDue   = 3 * time.Hour
+	unreleasedPastWant       = 31 * 24 * time.Hour
+	unreleasedRetryDaysLater = 48 * time.Hour
+	unreleasedAfterRetryDays = 49 * time.Hour
+	unreleasedWantedAgain    = 2 * 24 * time.Hour
+)
+
 func mustContractChannel(text string) artist.Channel {
 	c, err := artist.NewChannel(text)
 	if err != nil {
@@ -112,7 +124,7 @@ func contractUnreleasedWantedAgain(t *testing.T, b ports.UnreleasedBuilds) {
 	if err := b.SaveBuild(t.Context(), unreleasedChannel, built, contractSongs()); err != nil {
 		t.Fatalf("SaveBuild: %v", err)
 	}
-	later := unreleasedNow.Add(40 * 24 * time.Hour)
+	later := unreleasedNow.Add(unreleasedLongAfter)
 
 	mustWantBuild(t, b, unreleasedChannel, later)
 
@@ -163,7 +175,7 @@ func contractUnreleasedTry(t *testing.T, b ports.UnreleasedBuilds) {
 	if err := b.SaveBuild(t.Context(), unreleasedChannel, built, contractSongs()); err != nil {
 		t.Fatalf("SaveBuild: %v", err)
 	}
-	tried := built.Failed(unreleasedNow.Add(8*24*time.Hour), 0.5)
+	tried := built.Failed(unreleasedNow.Add(unreleasedBuildExpired), 0.5)
 
 	if err := b.SaveTry(t.Context(), unreleasedChannel, tried); err != nil {
 		t.Fatalf("SaveTry: %v", err)
@@ -180,17 +192,17 @@ func contractUnreleasedTry(t *testing.T, b ports.UnreleasedBuilds) {
 func contractUnreleasedDue(t *testing.T, b ports.UnreleasedBuilds) {
 	mustWantBuild(t, b, unreleasedChannel, unreleasedNow)
 	mustWantBuild(t, b, unreleasedOther, unreleasedNow)
-	if err := b.SaveTry(t.Context(), unreleasedChannel, unreleased.Wanted(unreleasedNow).Later(unreleasedNow.Add(2*time.Hour))); err != nil {
+	if err := b.SaveTry(t.Context(), unreleasedChannel, unreleased.Wanted(unreleasedNow).Later(unreleasedNow.Add(unreleasedRetryAt))); err != nil {
 		t.Fatalf("SaveTry: %v", err)
 	}
 	if err := b.SaveTry(t.Context(), unreleasedOther, unreleased.Wanted(unreleasedNow).Later(unreleasedNow.Add(time.Hour))); err != nil {
 		t.Fatalf("SaveTry: %v", err)
 	}
 
-	if _, _, found, err := b.Due(t.Context(), unreleasedNow.Add(30*time.Minute)); err != nil || found {
+	if _, _, found, err := b.Due(t.Context(), unreleasedNow.Add(unreleasedBeforeAnyDue)); err != nil || found {
 		t.Errorf("Due before either = found %v, %v; want none", found, err)
 	}
-	channel, build, found, err := b.Due(t.Context(), unreleasedNow.Add(3*time.Hour))
+	channel, build, found, err := b.Due(t.Context(), unreleasedNow.Add(unreleasedAfterBothDue))
 	if err != nil || !found || channel != unreleasedOther || !build.NextAt.Equal(unreleasedNow.Add(time.Hour)) {
 		t.Errorf("Due = %v %+v found %v, %v; want the one due soonest", channel.ID(), build, found, err)
 	}
@@ -203,7 +215,7 @@ func contractUnreleasedDueAsked(t *testing.T, b ports.UnreleasedBuilds) {
 		t.Fatalf("SaveBuild: %v", err)
 	}
 
-	if _, _, found, err := b.Due(t.Context(), unreleasedNow.Add(31*24*time.Hour)); err != nil || found {
+	if _, _, found, err := b.Due(t.Context(), unreleasedNow.Add(unreleasedPastWant)); err != nil || found {
 		t.Errorf("Due = found %v, %v; want none, nobody asked in 30 days", found, err)
 	}
 }
@@ -282,11 +294,11 @@ func contractUnreleasedSearchLiteral(t *testing.T, b ports.UnreleasedBuilds) {
 
 func contractUnreleasedDueAskedDaysAgo(t *testing.T, b ports.UnreleasedBuilds) {
 	mustWantBuild(t, b, unreleasedChannel, unreleasedNow)
-	if err := b.SaveTry(t.Context(), unreleasedChannel, unreleased.Wanted(unreleasedNow).Later(unreleasedNow.Add(48*time.Hour))); err != nil {
+	if err := b.SaveTry(t.Context(), unreleasedChannel, unreleased.Wanted(unreleasedNow).Later(unreleasedNow.Add(unreleasedRetryDaysLater))); err != nil {
 		t.Fatalf("SaveTry: %v", err)
 	}
 
-	channel, _, found, err := b.Due(t.Context(), unreleasedNow.Add(49*time.Hour))
+	channel, _, found, err := b.Due(t.Context(), unreleasedNow.Add(unreleasedAfterRetryDays))
 
 	if err != nil || !found || channel != unreleasedChannel {
 		t.Errorf("Due = %v found %v, %v; want the artist asked two days ago", channel.ID(), found, err)
@@ -302,7 +314,7 @@ func contractUnreleasedWantGivenUp(t *testing.T, b ports.UnreleasedBuilds) {
 	if err := b.SaveTry(t.Context(), unreleasedChannel, givenUp); err != nil {
 		t.Fatalf("SaveTry: %v", err)
 	}
-	later := unreleasedNow.Add(2 * 24 * time.Hour)
+	later := unreleasedNow.Add(unreleasedWantedAgain)
 
 	mustWantBuild(t, b, unreleasedChannel, later)
 
@@ -318,7 +330,7 @@ func contractUnreleasedWantGivenUp(t *testing.T, b ports.UnreleasedBuilds) {
 func contractUnreleasedWantDuringBuild(t *testing.T, b ports.UnreleasedBuilds) {
 	mustWantBuild(t, b, unreleasedChannel, unreleasedNow)
 	read := mustBuild(t, b, unreleasedChannel)
-	asked := unreleasedNow.Add(40 * 24 * time.Hour)
+	asked := unreleasedNow.Add(unreleasedLongAfter)
 	mustWantBuild(t, b, unreleasedChannel, asked)
 
 	if err := b.SaveBuild(t.Context(), unreleasedChannel, read.Built("Radiohead", true, asked.Add(time.Minute)), contractSongs()); err != nil {
@@ -333,7 +345,7 @@ func contractUnreleasedWantDuringBuild(t *testing.T, b ports.UnreleasedBuilds) {
 func contractUnreleasedWantDuringTry(t *testing.T, b ports.UnreleasedBuilds) {
 	mustWantBuild(t, b, unreleasedChannel, unreleasedNow)
 	read := mustBuild(t, b, unreleasedChannel)
-	asked := unreleasedNow.Add(40 * 24 * time.Hour)
+	asked := unreleasedNow.Add(unreleasedLongAfter)
 	mustWantBuild(t, b, unreleasedChannel, asked)
 
 	if err := b.SaveTry(t.Context(), unreleasedChannel, read.Failed(asked.Add(time.Minute), 0.5)); err != nil {
