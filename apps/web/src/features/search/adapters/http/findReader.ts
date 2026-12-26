@@ -1,4 +1,9 @@
-import { hitKindOf, parseLinks, parseSource } from '@features/search/adapters/http/readers';
+import {
+  hitKindOf,
+  parseLinks,
+  parseOwned,
+  parseSource,
+} from '@features/search/adapters/http/readers';
 import type { Hit, HitKind } from '@features/search/core/hit';
 import { NO_DETAILS } from '@features/search/core/hit';
 import type { HitSection, SearchPage } from '@features/search/core/resultPage';
@@ -21,6 +26,7 @@ export function parseFoundItem(value: unknown, at: string): Hit {
   const fields = fieldsOf(value, at);
   const artists = listOrNone(fields.artists, `${at}.artists`, parseArtist);
   const sources = listOrNone(fields.sources, `${at}.sources`, parseSource);
+  const owned = parseOwned(fields.owned, `${at}.owned`);
   return {
     kind: hitKindOf(fields.kind),
     title: textOf(fields.title, `${at}.title`),
@@ -42,12 +48,12 @@ export function parseFoundItem(value: unknown, at: string): Hit {
     links: parseLinks(fields.sources, `${at}.sources`),
     details: NO_DETAILS,
     hasLyrics: false,
-    inLibrary: false,
+    inLibrary: owned !== null,
     collapsedArtists: 0,
     trackCount: null,
     recordType: 'unknown',
-    ownedTrackId: null,
-    ownedStatus: null,
+    ownedTrackId: owned?.trackId ?? null,
+    ownedStatus: owned?.status ?? null,
     ownedCount: null,
     resultSignature: null,
     confidence: null,

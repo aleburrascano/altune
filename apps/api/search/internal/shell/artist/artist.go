@@ -2,6 +2,7 @@ package artist
 
 import (
 	"altune/api/search/internal/ports"
+	"altune/api/shared/ids"
 	"altune/api/shared/pipeline"
 	"context"
 	"errors"
@@ -47,5 +48,12 @@ func (v *Viewer) View(ctx context.Context, req artistcore.Request) (artistcore.V
 	if err != nil {
 		return artistcore.View{}, fmt.Errorf("view an artist: %w", err)
 	}
-	return view, nil
+	if ids.GuardNotSystem(req.Listener) != nil {
+		return view, nil
+	}
+	saved, ok := v.owned.Owned(ctx, req.Listener)
+	if !ok {
+		return view, nil
+	}
+	return artistcore.OwnView(view, saved), nil
 }

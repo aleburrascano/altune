@@ -93,7 +93,7 @@ func foundItemOf(result find.Result) FoundItemDTO {
 		artists = []string{}
 	}
 	named := foundNameOf(result.Kind, result.Title, artists)
-	return FoundItemDTO{
+	dto := FoundItemDTO{
 		Kind:            foundKindOf(result.Kind),
 		Title:           result.Title,
 		Artists:         artists,
@@ -106,6 +106,14 @@ func foundItemOf(result find.Result) FoundItemDTO {
 		IdentityKey:     identityKeyOf(named),
 		FavoriteKey:     core.FavoriteKeyOf(named),
 	}
+	if result.Owns {
+		dto.Owned = ownedTrackOf(result.Owned)
+	}
+	return dto
+}
+
+func ownedTrackOf(o find.Owned) *OwnedTrackDTO {
+	return &OwnedTrackDTO{TrackID: core.OwnedTrackID(o.Track.String()), Status: o.Status.Wire()}
 }
 
 func foundNameOf(kind find.Kind, title string, artists []string) core.SearchResult {

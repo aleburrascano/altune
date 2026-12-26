@@ -51,7 +51,7 @@ export function albumHitOf(page: AlbumPage): Hit {
     subtitle: about.artists.length === 0 ? null : about.artists.join(', '),
     imageUrl: about.imageUrl,
     identityKey: about.identityKey,
-    favoriteKey: '',
+    favoriteKey: about.favoriteKey,
     sources: about.sources,
     year: about.year,
     durationSeconds: null,

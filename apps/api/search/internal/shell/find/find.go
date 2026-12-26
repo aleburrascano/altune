@@ -96,7 +96,18 @@ func (f *Finder) Find(ctx context.Context, user ids.UserId, query findcore.Query
 	}
 	slate.ID = core.SearchID(f.d.IDs().String())
 	f.record(ctx, user, slate)
-	return slate, nil
+	return f.own(ctx, user, slate), nil
+}
+
+func (f *Finder) own(ctx context.Context, user ids.UserId, slate findcore.Slate) findcore.Slate {
+	if ids.GuardNotSystem(user) != nil {
+		return slate
+	}
+	saved, ok := f.d.Owned.Owned(ctx, user)
+	if !ok {
+		return slate
+	}
+	return findcore.Own(slate, saved)
 }
 
 func (f *Finder) record(ctx context.Context, user ids.UserId, slate findcore.Slate) {

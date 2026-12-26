@@ -4,6 +4,7 @@ import (
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
 	"altune/api/shared/ids"
+	"slices"
 	"time"
 )
 
@@ -18,6 +19,11 @@ type Request struct {
 }
 
 func OwnView(v View, saved map[string]find.Owned) View {
+	sections := slices.Clone(v.Sections)
+	for i := range sections {
+		sections[i].Results = find.OwnResults(sections[i].Results, saved)
+	}
+	v.Sections = sections
 	return v
 }
 

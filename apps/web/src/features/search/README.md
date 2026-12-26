@@ -33,7 +33,7 @@ A button with visible text carries no `aria-label` that leaves the text out, bec
 
 ## Must not
 
-- Decide who owns what. A track is in the library when the server sent `owned_track_id`, and an unreleased song when it sent `owned`; an artist, or an album in a list, shows the server's `owned_count`, and the album page counts its tracks the server marks `owned`; the library tracks of an album or artist are asked for with `album_key` or `artist_key` set to the entity's `identity_key`. Never compare names.
+- Decide who owns what. A track is in the library when the server sent `owned_track_id`, and a found song, an artist's top song or an unreleased song when it sent `owned`; an artist, or an album in a list, shows the server's `owned_count`, and the album page counts its tracks the server marks `owned`; the library tracks of an album or artist are asked for with `album_key` or `artist_key` set to the entity's `identity_key`. Never compare names.
 - Sort or filter by text. Sections, order and the top result are the server's; the only client filter is by result kind.
 - Record a search in the history unless the person submitted it or picked a suggestion. Typing alone would fill the history with half-typed queries.
 - Send a query the server rejects. `core/searchQuery.ts` owns the minimum length and the word and character caps, and every query, typed or read from the address, goes through it once.
