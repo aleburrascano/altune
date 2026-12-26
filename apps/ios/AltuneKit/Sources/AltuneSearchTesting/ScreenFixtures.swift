@@ -140,37 +140,10 @@ extension SearchFeature {
 
 public struct CannedSearchServer: SearchServer {
     package func search(_ request: SearchRequest) async throws(RequestFailure) -> SearchPage {
-        let everything = ScreenFixtures.albums + ScreenFixtures.tracks + [ScreenFixtures.artist]
-        let wanted =
-            request.kinds.isEmpty
-            ? everything : everything.filter { request.kinds.contains($0.kind) }
-        let start = min(request.offset, wanted.count)
-        let end = min(start + request.limit, wanted.count)
-        let shown = Array(wanted[start..<end])
-        return SearchPage(query: request.query.text) {
-            $0.offset = start
-            $0.hasMore = end < wanted.count
-            $0.results = shown
-            guard start == 0 else { return }
-            $0.topResult = request.kinds.isEmpty ? ScreenFixtures.artist : shown.first
-            $0.sections =
-                request.kinds.isEmpty ? Self.sections : Self.blended(wanted, top: shown.first)
-        }
+        SearchPage.found(
+            query: request.query.text, searchID: nil, top: ScreenFixtures.artist,
+            sections: Self.sections, kinds: request.kinds)
     }
-
-    private static func blended(_ wanted: [Hit], top: Hit?) -> [HitSection] {
-        let rest = wanted.filter { $0.identityKey != top?.identityKey }
-        let kinds = rest.map(\.kind).reduce(into: [HitKind]()) { kinds, kind in
-            if !kinds.contains(kind) { kinds.append(kind) }
-        }
-        return kinds.map { kind in
-            let items = rest.filter { $0.kind == kind }
-            let shown = Array(items.prefix(sectionCap))
-            return HitSection(kind: kind, hasMore: items.count > sectionCap, items: shown)
-        }
-    }
-
-    private static let sectionCap = 10
 
     package func suggest(_ query: Query) async throws(RequestFailure) -> [Suggestion] {
         [
@@ -195,7 +168,6 @@ public struct CannedSearchServer: SearchServer {
     private static let sections = [
         HitSection(kind: .album, hasMore: false, items: ScreenFixtures.albums),
         HitSection(kind: .track, hasMore: true, items: ScreenFixtures.tracks),
-        HitSection(kind: .artist, hasMore: false, items: [ScreenFixtures.artist]),
     ]
 }
 

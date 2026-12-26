@@ -23,7 +23,15 @@ extension SearchPage {
         query: String, searchID: SearchID?, top: Hit?, sections: [HitSection],
         kinds: [HitKind]
     ) -> SearchPage {
-        SearchPage(query: query)
+        let wanted = { (kind: HitKind) in kinds.isEmpty || kinds.contains(kind) }
+        let kept = sections.filter { wanted($0.kind) }
+        let shownTop = top.flatMap { wanted($0.kind) ? $0 : nil }
+        return SearchPage(query: query) {
+            $0.searchID = searchID
+            $0.topResult = shownTop
+            $0.sections = kept
+            $0.results = (shownTop.map { [$0] } ?? []) + kept.flatMap(\.items)
+        }
     }
 }
 

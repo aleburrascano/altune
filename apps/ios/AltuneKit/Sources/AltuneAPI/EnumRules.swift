@@ -8,6 +8,7 @@ public enum EnumRules {
         Operations.GetAuthV1User.id: authFamily,
         Operations.PutAuthV1User.id: authFamily,
 
+        Operations.GetV1Search.id: foundFamily,
         Operations.GetV1DiscoverySearch.id: resultFamily,
         Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.id: resultFamily,
         Operations.GetV1DiscoveryTracksProviderExternalIdRelated.id: resultFamily,
@@ -52,6 +53,12 @@ public enum EnumRules {
 
     private static let acquisitionStage = rule(
         "stage", ["download", "search", "select", "store", "tag", "update_track"], .use("search"))
+
+    private static let foundFamily: [EnumRule] = [
+        rule("kind", ["album", "artist", "playlist", "track", "unknown"], .use("unknown")),
+        rule("provider", providers, .use("unknown")),
+        rule("status", acquisitionStatuses, .use("pending")),
+    ]
 
     private static let resultFamily: [EnumRule] = [
         rule("kind", ["album", "artist", "playlist", "track", "unknown"], .use("unknown")),

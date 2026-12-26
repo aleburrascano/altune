@@ -1,22 +1,32 @@
 import AltuneAPI
 
 extension WireMapping {
-    static func page(_ wire: Wire.DiscoverySearchResponse) -> SearchPage {
-        SearchPage(query: wire.query) {
-            $0.offset = wire.offset
-            $0.hasMore = wire.hasMore
-            $0.isPartial = wire.partial
-            $0.searchID = id(wire.searchId)
-            $0.correctedQuery = nonEmpty(wire.correctedQuery)
-            $0.originalQuery = nonEmpty(wire.originalQuery)
-            $0.topResult = wire.topResult.map(hit)
-            $0.sections = wire.sections.map(section)
-            $0.results = wire.results.map(hit)
-        }
+    static func found(_ wire: Wire.FindResponse, kinds: [HitKind]) -> SearchPage {
+        SearchPage.found(
+            query: wire.query,
+            searchID: id(wire.searchId),
+            top: wire.topResult.map(found),
+            sections: wire.sections.map(foundSection),
+            kinds: kinds)
     }
 
-    static func section(_ wire: Wire.ResultSectionDTO) -> HitSection {
-        HitSection(kind: kind(wire.kind), hasMore: wire.hasMore, items: wire.items.map(hit))
+    static func foundSection(_ wire: Wire.FindSectionDTO) -> HitSection {
+        HitSection(kind: kind(wire.kind), hasMore: wire.hasMore, items: wire.items.map(found))
+    }
+
+    static func found(_ wire: Wire.FoundItemDTO) -> Hit {
+        Hit(kind: kind(wire.kind), title: wire.title) {
+            $0.subtitle = nonEmpty(wire.artists.joined(separator: ", "))
+            $0.imageURL = webURL(wire.imageUrl)
+            $0.identityKey = id(wire.identityKey)
+            $0.favoriteKey = id(wire.favoriteKey)
+            $0.sources = wire.sources.compactMap(source)
+            $0.year = wire.year
+            $0.durationSeconds = wire.durationSeconds
+            $0.explicit = wire.explicit
+            $0.album = nonEmpty(wire.album)
+            $0.ownership = wire.owned.flatMap(ownership)
+        }
     }
 
     static func suggestionKind(_ wire: Wire.SpellingHintsKind) -> SuggestionKind {

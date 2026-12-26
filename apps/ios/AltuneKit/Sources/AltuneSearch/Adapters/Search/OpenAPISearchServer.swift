@@ -8,19 +8,11 @@ struct OpenAPISearchServer: SearchServer {
     let api: SearchAPI
 
     func search(_ request: SearchRequest) async throws(RequestFailure) -> SearchPage {
-        let kinds = request.kinds.map { WireMapping.name($0).rawValue }.joined(separator: ",")
-        let query = Operations.GetV1DiscoverySearch.Input.Query(
-            kinds: kinds.isEmpty ? nil : kinds,
-            limit: request.limit,
-            offset: request.offset > 0 ? request.offset : nil,
-            q: request.query.text,
-            saveHistory: "false",
-            searchId: request.searchID?.value
-        )
+        let input = Operations.GetV1Search.Input(query: .init(q: request.query.text))
         let wire = try await api.call {
-            try await api.client.getV1DiscoverySearch(.init(query: query)).ok.body.json
+            try await api.client.getV1Search(input).ok.body.json
         }
-        return WireMapping.page(wire)
+        return WireMapping.found(wire, kinds: request.kinds)
     }
 
     func suggest(_ query: Query) async throws(RequestFailure) -> [Suggestion] {

@@ -63,6 +63,16 @@ enum WireMapping {
         return HitSource(provider: known, externalID: ExternalID(wire.externalId))
     }
 
+    static func source(_ wire: Wire.ProviderLink) -> HitSource? {
+        guard let known = provider(wire.provider), !wire.externalId.isEmpty else { return nil }
+        return HitSource(provider: known, externalID: ExternalID(wire.externalId))
+    }
+
+    static func ownership(_ wire: Wire.OwnedTrackDTO) -> Ownership? {
+        guard let trackID: TrackID = id(wire.trackId) else { return nil }
+        return Ownership(trackID: trackID, status: status(wire.status))
+    }
+
     static func provider(_ wire: Wire.Provider) -> Provider? {
         wire == .unknown ? nil : Provider(wire.rawValue)
     }
