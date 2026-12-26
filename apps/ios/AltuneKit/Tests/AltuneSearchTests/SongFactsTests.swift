@@ -18,7 +18,7 @@ struct SongFactsTests {
         #expect(song.line == "Song · Queen")
     }
 
-    @Test("a song with a genre and its own guests lists them after its length")
+    @Test("a song's genre and guests are no facts of its page, since a found song carries neither")
     func ownExtras() {
         let song = Hit(kind: .track, title: "Get Lucky") {
             $0.subtitle = "Daft Punk"
@@ -27,7 +27,7 @@ struct SongFactsTests {
             $0.featuredArtists = ["Pharrell"]
         }
 
-        #expect(song.facts.map(\.label) == ["Length", "Genre", "Featuring"])
+        #expect(song.facts.map(\.label) == ["Length"])
         #expect(song.line == "Song · Daft Punk feat. Pharrell")
     }
 }

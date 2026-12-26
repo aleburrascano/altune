@@ -326,21 +326,6 @@ extension Components {
                 case views
             }
         }
-        public struct ArtistContentResponseDTO: Codable, Hashable, Sendable {
-            public var albums: Components.Schemas.ContentFetchResponseDTO
-            public var topTracks: Components.Schemas.ContentFetchResponseDTO
-            public init(
-                albums: Components.Schemas.ContentFetchResponseDTO,
-                topTracks: Components.Schemas.ContentFetchResponseDTO
-            ) {
-                self.albums = albums
-                self.topTracks = topTracks
-            }
-            public enum CodingKeys: String, CodingKey {
-                case albums
-                case topTracks = "top_tracks"
-            }
-        }
         public struct ArtistGroupDTO: Codable, Hashable, Sendable {
             public var artist: Swift.String
             public var artworkUrl: Swift.String?
@@ -431,16 +416,6 @@ extension Components {
             case appearsOn = "appears_on"
             case fansAlsoLike = "fans_also_like"
         }
-        @frozen public enum ArtworkPath: String, Codable, Hashable, Sendable, CaseIterable {
-            case none = "none"
-            case provider = "provider"
-            case cache = "cache"
-            case degraded = "degraded"
-            case pending = "pending"
-            case name = "name"
-            case identity = "identity"
-            case durableIdentity = "durable-identity"
-        }
         public struct AudioLinkDTO: Codable, Hashable, Sendable {
             public var externalId: Swift.String
             public var provider: Components.Schemas.Provider
@@ -523,21 +498,6 @@ extension Components {
                 case scanned
                 case truncated
                 case updated
-            }
-        }
-        public struct CacheDTO: Codable, Hashable, Sendable {
-            public var fetchedAt: Swift.String?
-            public var hit: Swift.Bool
-            public init(
-                fetchedAt: Swift.String? = nil,
-                hit: Swift.Bool
-            ) {
-                self.fetchedAt = fetchedAt
-                self.hit = hit
-            }
-            public enum CodingKeys: String, CodingKey {
-                case fetchedAt = "fetched_at"
-                case hit
             }
         }
         public struct CatalogSourceRequest: Codable, Hashable, Sendable {
@@ -693,77 +653,6 @@ extension Components {
             case removeFinished = "remove_finished"
             case actionPerformed = "action_performed"
         }
-        public struct CollapsedArtistDTO: Codable, Hashable, Sendable {
-            public var extras: Components.Schemas.ExtrasDTO
-            public var imageUrl: Swift.String?
-            public var sources: [Components.Schemas.ProviderLink]
-            public var subtitle: Swift.String
-            public var title: Swift.String
-            public init(
-                extras: Components.Schemas.ExtrasDTO,
-                imageUrl: Swift.String? = nil,
-                sources: [Components.Schemas.ProviderLink],
-                subtitle: Swift.String,
-                title: Swift.String
-            ) {
-                self.extras = extras
-                self.imageUrl = imageUrl
-                self.sources = sources
-                self.subtitle = subtitle
-                self.title = title
-            }
-            public enum CodingKeys: String, CodingKey {
-                case extras
-                case imageUrl = "image_url"
-                case sources
-                case subtitle
-                case title
-            }
-        }
-        @frozen public enum ConfidenceName: String, Codable, Hashable, Sendable, CaseIterable {
-            case low = "low"
-            case medium = "medium"
-            case high = "high"
-        }
-        @frozen public enum ContentFetchCode: String, Codable, Hashable, Sendable, CaseIterable {
-            case discovery_contentUnserved = "discovery.content_unserved"
-            case discovery_providerTimeout = "discovery.provider_timeout"
-            case discovery_providerRateLimited = "discovery.provider_rate_limited"
-            case discovery_providerCircuitOpen = "discovery.provider_circuit_open"
-            case discovery_providerError = "discovery.provider_error"
-            case search_contentUnserved = "search.content_unserved"
-            case search_providerTimeout = "search.provider_timeout"
-            case search_providerRateLimited = "search.provider_rate_limited"
-            case search_providerCircuitOpen = "search.provider_circuit_open"
-            case search_providerError = "search.provider_error"
-        }
-        public struct ContentFetchResponseDTO: Codable, Hashable, Sendable {
-            public var code: Components.Schemas.ContentFetchCode?
-            public var items: [Components.Schemas.SearchResultDTO]
-            public var partial: Swift.Bool
-            public var providerName: Components.Schemas.Provider
-            public var status: Components.Schemas.ProviderStatusName
-            public init(
-                code: Components.Schemas.ContentFetchCode? = nil,
-                items: [Components.Schemas.SearchResultDTO],
-                partial: Swift.Bool,
-                providerName: Components.Schemas.Provider,
-                status: Components.Schemas.ProviderStatusName
-            ) {
-                self.code = code
-                self.items = items
-                self.partial = partial
-                self.providerName = providerName
-                self.status = status
-            }
-            public enum CodingKeys: String, CodingKey {
-                case code
-                case items
-                case partial
-                case providerName = "provider_name"
-                case status
-            }
-        }
         public struct CreatePlaylistRequest: Codable, Hashable, Sendable {
             public var name: Swift.String?
             public init(name: Swift.String? = nil) {
@@ -871,53 +760,6 @@ extension Components {
                 case title
             }
         }
-        public struct DeezerEnrichmentResponseDTO: Codable, Hashable, Sendable {
-            public var bpm: Swift.Int
-            public var degraded: Swift.Bool
-            public var explicit: Swift.Bool
-            public var featuredArtists: [Components.Schemas.SearchFeaturedArtistDTO]?
-            public var gain: Swift.Double
-            public var genres: [Swift.String]
-            public var hasContent: Swift.Bool
-            public var label: Swift.String
-            public var recordType: Components.Schemas.RecordType
-            public var upc: Swift.String
-            public init(
-                bpm: Swift.Int,
-                degraded: Swift.Bool,
-                explicit: Swift.Bool,
-                featuredArtists: [Components.Schemas.SearchFeaturedArtistDTO]? = nil,
-                gain: Swift.Double,
-                genres: [Swift.String],
-                hasContent: Swift.Bool,
-                label: Swift.String,
-                recordType: Components.Schemas.RecordType,
-                upc: Swift.String
-            ) {
-                self.bpm = bpm
-                self.degraded = degraded
-                self.explicit = explicit
-                self.featuredArtists = featuredArtists
-                self.gain = gain
-                self.genres = genres
-                self.hasContent = hasContent
-                self.label = label
-                self.recordType = recordType
-                self.upc = upc
-            }
-            public enum CodingKeys: String, CodingKey {
-                case bpm
-                case degraded
-                case explicit
-                case featuredArtists = "featured_artists"
-                case gain
-                case genres
-                case hasContent = "has_content"
-                case label
-                case recordType = "record_type"
-                case upc
-            }
-        }
         public struct DiscoveryEventRequest: Codable, Hashable, Sendable {
             public var clientOccurredAt: Swift.String?
             public var correlationId: Swift.String?
@@ -953,141 +795,7 @@ extension Components {
                 case _type = "type"
             }
         }
-        public struct DiscoverySearchResponse: Codable, Hashable, Sendable {
-            public var cache: Components.Schemas.CacheDTO
-            public var correctedQuery: Swift.String?
-            public var exploration: Swift.Bool?
-            public var hasMore: Swift.Bool
-            public var offset: Swift.Int
-            public var originalQuery: Swift.String?
-            public var partial: Swift.Bool
-            public var providers: [Components.Schemas.ProviderStatusDTO]
-            public var query: Swift.String
-            public var queryNorm: Swift.String
-            public var related: [Components.Schemas.RelatedGroupDTO]?
-            public var results: [Components.Schemas.SearchResultDTO]
-            public var searchId: Swift.String
-            public var sections: [Components.Schemas.ResultSectionDTO]
-            public var topResult: Components.Schemas.SearchResultDTO?
-            public var total: Swift.Int
-            public init(
-                cache: Components.Schemas.CacheDTO,
-                correctedQuery: Swift.String? = nil,
-                exploration: Swift.Bool? = nil,
-                hasMore: Swift.Bool,
-                offset: Swift.Int,
-                originalQuery: Swift.String? = nil,
-                partial: Swift.Bool,
-                providers: [Components.Schemas.ProviderStatusDTO],
-                query: Swift.String,
-                queryNorm: Swift.String,
-                related: [Components.Schemas.RelatedGroupDTO]? = nil,
-                results: [Components.Schemas.SearchResultDTO],
-                searchId: Swift.String,
-                sections: [Components.Schemas.ResultSectionDTO],
-                topResult: Components.Schemas.SearchResultDTO? = nil,
-                total: Swift.Int
-            ) {
-                self.cache = cache
-                self.correctedQuery = correctedQuery
-                self.exploration = exploration
-                self.hasMore = hasMore
-                self.offset = offset
-                self.originalQuery = originalQuery
-                self.partial = partial
-                self.providers = providers
-                self.query = query
-                self.queryNorm = queryNorm
-                self.related = related
-                self.results = results
-                self.searchId = searchId
-                self.sections = sections
-                self.topResult = topResult
-                self.total = total
-            }
-            public enum CodingKeys: String, CodingKey {
-                case cache
-                case correctedQuery = "corrected_query"
-                case exploration
-                case hasMore = "has_more"
-                case offset
-                case originalQuery = "original_query"
-                case partial
-                case providers
-                case query
-                case queryNorm = "query_norm"
-                case related
-                case results
-                case searchId = "search_id"
-                case sections
-                case topResult = "top_result"
-                case total
-            }
-        }
         public typealias EmptyBody = OpenAPIRuntime.OpenAPIObjectContainer
-        public struct EnrichmentResponseDTO: Codable, Hashable, Sendable {
-            public var artworkUrl: Swift.String
-            public var degraded: Swift.Bool
-            public struct ExternalIdsPayload: Codable, Hashable, Sendable {
-                public var additionalProperties: [String: Swift.String]
-                public init(additionalProperties: [String: Swift.String] = .init()) {
-                    self.additionalProperties = additionalProperties
-                }
-                public init(from decoder: any Swift.Decoder) throws {
-                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
-                }
-                public func encode(to encoder: any Swift.Encoder) throws {
-                    try encoder.encodeAdditionalProperties(additionalProperties)
-                }
-            }
-            public var externalIds: Components.Schemas.EnrichmentResponseDTO.ExternalIdsPayload?
-            public var genres: [Swift.String]
-            public var hasContent: Swift.Bool
-            public var mbid: Swift.String
-            public var primaryType: Swift.String
-            public var rating: Swift.Double
-            public var ratingVotes: Swift.Int
-            public var secondaryTypes: [Swift.String]
-            public var year: Swift.Int
-            public init(
-                artworkUrl: Swift.String,
-                degraded: Swift.Bool,
-                externalIds: Components.Schemas.EnrichmentResponseDTO.ExternalIdsPayload? = nil,
-                genres: [Swift.String],
-                hasContent: Swift.Bool,
-                mbid: Swift.String,
-                primaryType: Swift.String,
-                rating: Swift.Double,
-                ratingVotes: Swift.Int,
-                secondaryTypes: [Swift.String],
-                year: Swift.Int
-            ) {
-                self.artworkUrl = artworkUrl
-                self.degraded = degraded
-                self.externalIds = externalIds
-                self.genres = genres
-                self.hasContent = hasContent
-                self.mbid = mbid
-                self.primaryType = primaryType
-                self.rating = rating
-                self.ratingVotes = ratingVotes
-                self.secondaryTypes = secondaryTypes
-                self.year = year
-            }
-            public enum CodingKeys: String, CodingKey {
-                case artworkUrl = "artwork_url"
-                case degraded
-                case externalIds = "external_ids"
-                case genres
-                case hasContent = "has_content"
-                case mbid
-                case primaryType = "primary_type"
-                case rating
-                case ratingVotes = "rating_votes"
-                case secondaryTypes = "secondary_types"
-                case year
-            }
-        }
         public struct ErrorBody: Codable, Hashable, Sendable {
             public var code: Swift.Int
             public var errorCode: Components.Schemas.Kind
@@ -1309,176 +1017,6 @@ extension Components {
             case acquisitionUi = "acquisition_ui"
             case detailHealth = "detail_health"
         }
-        public struct ExtrasDTO: Codable, Hashable, Sendable {
-            public var album: Swift.String?
-            public var appleDigitalMaster: Swift.Bool?
-            public var area: Swift.String?
-            public var artistType: Swift.String?
-            public var artworkPath: Components.Schemas.ArtworkPath?
-            public var bio: Swift.String?
-            public var collapsedArtists: [Components.Schemas.CollapsedArtistDTO]?
-            public var composer: Swift.String?
-            public var copyright: Swift.String?
-            public var disambiguation: Swift.String?
-            public var discNumber: Swift.Int?
-            public var duration: Swift.Int?
-            public var explicit: Swift.Bool?
-            public var featuredArtists: [Components.Schemas.SearchFeaturedArtistDTO]?
-            public var genre: Swift.String?
-            public var genreId: Swift.Int?
-            public var hasLyrics: Swift.Bool?
-            public var isrc: Swift.String?
-            public var likesCount: Swift.Int?
-            public var mbTags: Swift.String?
-            public var mbid: Swift.String?
-            public var nbFan: Swift.Int?
-            public var ownedAcquisitionStatus: Components.Schemas.AcquisitionStatusName?
-            public var ownedCount: Swift.Int?
-            public var ownedTrackId: Swift.String?
-            public var playbackCount: Swift.Int?
-            public var previewUrl: Swift.String?
-            public var rank: Swift.Int?
-            public var recordLabel: Swift.String?
-            public var recordType: Components.Schemas.RecordType?
-            public var releaseDate: Swift.String?
-            public var repostsCount: Swift.Int?
-            public var resolutionTier: Components.Schemas.ResolutionTierName?
-            public var secondaryTypes: Swift.String?
-            public var source: Components.Schemas.ExtrasSourceName?
-            public var topPick: Swift.Bool?
-            public var trackCount: Swift.Int?
-            public var trackNumber: Swift.Int?
-            public var upc: Swift.String?
-            public var year: Swift.Int?
-            public init(
-                album: Swift.String? = nil,
-                appleDigitalMaster: Swift.Bool? = nil,
-                area: Swift.String? = nil,
-                artistType: Swift.String? = nil,
-                artworkPath: Components.Schemas.ArtworkPath? = nil,
-                bio: Swift.String? = nil,
-                collapsedArtists: [Components.Schemas.CollapsedArtistDTO]? = nil,
-                composer: Swift.String? = nil,
-                copyright: Swift.String? = nil,
-                disambiguation: Swift.String? = nil,
-                discNumber: Swift.Int? = nil,
-                duration: Swift.Int? = nil,
-                explicit: Swift.Bool? = nil,
-                featuredArtists: [Components.Schemas.SearchFeaturedArtistDTO]? = nil,
-                genre: Swift.String? = nil,
-                genreId: Swift.Int? = nil,
-                hasLyrics: Swift.Bool? = nil,
-                isrc: Swift.String? = nil,
-                likesCount: Swift.Int? = nil,
-                mbTags: Swift.String? = nil,
-                mbid: Swift.String? = nil,
-                nbFan: Swift.Int? = nil,
-                ownedAcquisitionStatus: Components.Schemas.AcquisitionStatusName? = nil,
-                ownedCount: Swift.Int? = nil,
-                ownedTrackId: Swift.String? = nil,
-                playbackCount: Swift.Int? = nil,
-                previewUrl: Swift.String? = nil,
-                rank: Swift.Int? = nil,
-                recordLabel: Swift.String? = nil,
-                recordType: Components.Schemas.RecordType? = nil,
-                releaseDate: Swift.String? = nil,
-                repostsCount: Swift.Int? = nil,
-                resolutionTier: Components.Schemas.ResolutionTierName? = nil,
-                secondaryTypes: Swift.String? = nil,
-                source: Components.Schemas.ExtrasSourceName? = nil,
-                topPick: Swift.Bool? = nil,
-                trackCount: Swift.Int? = nil,
-                trackNumber: Swift.Int? = nil,
-                upc: Swift.String? = nil,
-                year: Swift.Int? = nil
-            ) {
-                self.album = album
-                self.appleDigitalMaster = appleDigitalMaster
-                self.area = area
-                self.artistType = artistType
-                self.artworkPath = artworkPath
-                self.bio = bio
-                self.collapsedArtists = collapsedArtists
-                self.composer = composer
-                self.copyright = copyright
-                self.disambiguation = disambiguation
-                self.discNumber = discNumber
-                self.duration = duration
-                self.explicit = explicit
-                self.featuredArtists = featuredArtists
-                self.genre = genre
-                self.genreId = genreId
-                self.hasLyrics = hasLyrics
-                self.isrc = isrc
-                self.likesCount = likesCount
-                self.mbTags = mbTags
-                self.mbid = mbid
-                self.nbFan = nbFan
-                self.ownedAcquisitionStatus = ownedAcquisitionStatus
-                self.ownedCount = ownedCount
-                self.ownedTrackId = ownedTrackId
-                self.playbackCount = playbackCount
-                self.previewUrl = previewUrl
-                self.rank = rank
-                self.recordLabel = recordLabel
-                self.recordType = recordType
-                self.releaseDate = releaseDate
-                self.repostsCount = repostsCount
-                self.resolutionTier = resolutionTier
-                self.secondaryTypes = secondaryTypes
-                self.source = source
-                self.topPick = topPick
-                self.trackCount = trackCount
-                self.trackNumber = trackNumber
-                self.upc = upc
-                self.year = year
-            }
-            public enum CodingKeys: String, CodingKey {
-                case album
-                case appleDigitalMaster = "apple_digital_master"
-                case area
-                case artistType = "artist_type"
-                case artworkPath = "artwork_path"
-                case bio
-                case collapsedArtists = "collapsed_artists"
-                case composer
-                case copyright
-                case disambiguation
-                case discNumber = "disc_number"
-                case duration
-                case explicit
-                case featuredArtists = "featured_artists"
-                case genre
-                case genreId = "genre_id"
-                case hasLyrics = "has_lyrics"
-                case isrc
-                case likesCount = "likes_count"
-                case mbTags = "mb_tags"
-                case mbid
-                case nbFan = "nb_fan"
-                case ownedAcquisitionStatus = "owned_acquisition_status"
-                case ownedCount = "owned_count"
-                case ownedTrackId = "owned_track_id"
-                case playbackCount = "playback_count"
-                case previewUrl = "preview_url"
-                case rank
-                case recordLabel = "record_label"
-                case recordType = "record_type"
-                case releaseDate = "release_date"
-                case repostsCount = "reposts_count"
-                case resolutionTier = "resolution_tier"
-                case secondaryTypes = "secondary_types"
-                case source
-                case topPick = "top_pick"
-                case trackCount = "track_count"
-                case trackNumber = "track_number"
-                case upc
-                case year
-            }
-        }
-        @frozen public enum ExtrasSourceName: String, Codable, Hashable, Sendable, CaseIterable {
-            case library = "library"
-        }
         public struct FavoriteDTO: Codable, Hashable, Sendable {
             public var externalId: Swift.String?
             public var imageUrl: Swift.String?
@@ -1597,9 +1135,6 @@ extension Components {
                 case mbid
                 case name
             }
-        }
-        @frozen public enum FeaturedRoleName: String, Codable, Hashable, Sendable, CaseIterable {
-            case featured = "featured"
         }
         public struct FindResponse: Codable, Hashable, Sendable {
             public var query: Swift.String
@@ -2350,37 +1885,6 @@ extension Components {
                 case url
             }
         }
-        public struct ProviderStatusDTO: Codable, Hashable, Sendable {
-            public var latencyMs: Swift.Int
-            public var provider: Components.Schemas.Provider
-            public var resultCount: Swift.Int
-            public var status: Components.Schemas.ProviderStatusName
-            public init(
-                latencyMs: Swift.Int,
-                provider: Components.Schemas.Provider,
-                resultCount: Swift.Int,
-                status: Components.Schemas.ProviderStatusName
-            ) {
-                self.latencyMs = latencyMs
-                self.provider = provider
-                self.resultCount = resultCount
-                self.status = status
-            }
-            public enum CodingKeys: String, CodingKey {
-                case latencyMs = "latency_ms"
-                case provider
-                case resultCount = "result_count"
-                case status
-            }
-        }
-        @frozen public enum ProviderStatusName: String, Codable, Hashable, Sendable, CaseIterable {
-            case ok = "ok"
-            case timeout = "timeout"
-            case error = "error"
-            case rateLimited = "rate_limited"
-            case circuitOpen = "circuit_open"
-            case pending = "pending"
-        }
         @frozen public enum QueueSourceDTO: Codable, Hashable, Sendable {
             case library(Components.Schemas.QueueSourceLibraryDTO)
             case playlist(Components.Schemas.QueueSourcePlaylistDTO)
@@ -2556,13 +2060,6 @@ extension Components {
                 case query
             }
         }
-        @frozen public enum RecordType: String, Codable, Hashable, Sendable, CaseIterable {
-            case _empty_ = ""
-            case album = "album"
-            case single = "single"
-            case ep = "ep"
-            case compilation = "compilation"
-        }
         public struct RecoverRequest: Codable, Hashable, Sendable {
             public var codeChallenge: Swift.String?
             public var codeChallengeMethod: Swift.String?
@@ -2581,30 +2078,6 @@ extension Components {
                 case codeChallengeMethod = "code_challenge_method"
                 case email
             }
-        }
-        public struct RelatedGroupDTO: Codable, Hashable, Sendable {
-            public var items: [Components.Schemas.SearchResultDTO]
-            public var relatedTo: Swift.String
-            public var relationship: Components.Schemas.RelationshipKind
-            public init(
-                items: [Components.Schemas.SearchResultDTO],
-                relatedTo: Swift.String,
-                relationship: Components.Schemas.RelationshipKind
-            ) {
-                self.items = items
-                self.relatedTo = relatedTo
-                self.relationship = relationship
-            }
-            public enum CodingKeys: String, CodingKey {
-                case items
-                case relatedTo = "related_to"
-                case relationship
-            }
-        }
-        @frozen public enum RelationshipKind: String, Codable, Hashable, Sendable, CaseIterable {
-            case libraryMatches = "library_matches"
-            case albumTracks = "album_tracks"
-            case artistAlbums = "artist_albums"
         }
         public struct RemoveTracksFromPlaylistRequest: Codable, Hashable, Sendable {
             public var trackIds: [Components.Schemas.Uuid]?
@@ -2647,13 +2120,6 @@ extension Components {
             case all = "all"
             case one = "one"
         }
-        @frozen public enum ResolutionTierName: String, Codable, Hashable, Sendable, CaseIterable {
-            case none = "none"
-            case isrc = "isrc"
-            case upc = "upc"
-            case mbid = "mbid"
-            case bridge = "bridge"
-        }
         public struct ResolveAudioURLsRequest: Codable, Hashable, Sendable {
             public var trackIds: [Swift.String]?
             public init(trackIds: [Swift.String]? = nil) {
@@ -2684,25 +2150,6 @@ extension Components {
             case album = "album"
             case track = "track"
             case playlist = "playlist"
-        }
-        public struct ResultSectionDTO: Codable, Hashable, Sendable {
-            public var hasMore: Swift.Bool
-            public var items: [Components.Schemas.SearchResultDTO]
-            public var kind: Components.Schemas.ResultKindName
-            public init(
-                hasMore: Swift.Bool,
-                items: [Components.Schemas.SearchResultDTO],
-                kind: Components.Schemas.ResultKindName
-            ) {
-                self.hasMore = hasMore
-                self.items = items
-                self.kind = kind
-            }
-            public enum CodingKeys: String, CodingKey {
-                case hasMore = "has_more"
-                case items
-                case kind
-            }
         }
         public typealias ResyncData = OpenAPIRuntime.OpenAPIObjectContainer
         public struct ResyncFrame: Codable, Hashable, Sendable {
@@ -2823,29 +2270,6 @@ extension Components {
                 case trackIds = "track_ids"
             }
         }
-        public struct SearchFeaturedArtistDTO: Codable, Hashable, Sendable {
-            public var deezerId: Swift.Int?
-            public var mbid: Swift.String?
-            public var name: Swift.String
-            public var role: Components.Schemas.FeaturedRoleName
-            public init(
-                deezerId: Swift.Int? = nil,
-                mbid: Swift.String? = nil,
-                name: Swift.String,
-                role: Components.Schemas.FeaturedRoleName
-            ) {
-                self.deezerId = deezerId
-                self.mbid = mbid
-                self.name = name
-                self.role = role
-            }
-            public enum CodingKeys: String, CodingKey {
-                case deezerId = "deezer_id"
-                case mbid
-                case name
-                case role
-            }
-        }
         public struct SearchHistoryItemDTO: Codable, Hashable, Sendable {
             public var executedAt: Swift.String
             public var query: Swift.String
@@ -2878,57 +2302,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case items
                 case total
-            }
-        }
-        public struct SearchResultDTO: Codable, Hashable, Sendable {
-            public var artworkSource: Components.Schemas.Provider?
-            public var confidence: Components.Schemas.ConfidenceName
-            public var extras: Components.Schemas.ExtrasDTO
-            public var favoriteKey: Swift.String
-            public var identityKey: Swift.String?
-            public var imageUrl: Swift.String?
-            public var kind: Components.Schemas.ResultKindName
-            public var resultSignature: Swift.String
-            public var sources: [Components.Schemas.SourceRefDTO]
-            public var subtitle: Swift.String?
-            public var title: Swift.String
-            public init(
-                artworkSource: Components.Schemas.Provider? = nil,
-                confidence: Components.Schemas.ConfidenceName,
-                extras: Components.Schemas.ExtrasDTO,
-                favoriteKey: Swift.String,
-                identityKey: Swift.String? = nil,
-                imageUrl: Swift.String? = nil,
-                kind: Components.Schemas.ResultKindName,
-                resultSignature: Swift.String,
-                sources: [Components.Schemas.SourceRefDTO],
-                subtitle: Swift.String? = nil,
-                title: Swift.String
-            ) {
-                self.artworkSource = artworkSource
-                self.confidence = confidence
-                self.extras = extras
-                self.favoriteKey = favoriteKey
-                self.identityKey = identityKey
-                self.imageUrl = imageUrl
-                self.kind = kind
-                self.resultSignature = resultSignature
-                self.sources = sources
-                self.subtitle = subtitle
-                self.title = title
-            }
-            public enum CodingKeys: String, CodingKey {
-                case artworkSource = "artwork_source"
-                case confidence
-                case extras
-                case favoriteKey = "favorite_key"
-                case identityKey = "identity_key"
-                case imageUrl = "image_url"
-                case kind
-                case resultSignature = "result_signature"
-                case sources
-                case subtitle
-                case title
             }
         }
         public struct SetTrackNumberRequest: Codable, Hashable, Sendable {
@@ -2994,31 +2367,6 @@ extension Components {
                     try value.encode(to: encoder)
                 }
             }
-        }
-        public struct SourceRefDTO: Codable, Hashable, Sendable {
-            public var externalId: Swift.String
-            public var provider: Components.Schemas.Provider
-            public var url: Swift.String
-            public init(
-                externalId: Swift.String,
-                provider: Components.Schemas.Provider,
-                url: Swift.String
-            ) {
-                self.externalId = externalId
-                self.provider = provider
-                self.url = url
-            }
-            public enum CodingKeys: String, CodingKey {
-                case externalId = "external_id"
-                case provider
-                case url
-            }
-        }
-        @frozen public enum SpellingHintsKind: String, Codable, Hashable, Sendable, CaseIterable {
-            case artist = "artist"
-            case track = "track"
-            case album = "album"
-            case query = "query"
         }
         @frozen public enum StreamFrame: Codable, Hashable, Sendable {
             case playlistCreated(Components.Schemas.PlaylistCreatedFrame)
@@ -3122,34 +2470,6 @@ extension Components {
                 case let .tracksRemovedFromPlaylist(value):
                     try value.encode(to: encoder)
                 }
-            }
-        }
-        public struct SuggestResponse: Codable, Hashable, Sendable {
-            public var suggestions: [Components.Schemas.SuggestionDTO]
-            public init(suggestions: [Components.Schemas.SuggestionDTO]) {
-                self.suggestions = suggestions
-            }
-            public enum CodingKeys: String, CodingKey {
-                case suggestions
-            }
-        }
-        public struct SuggestionDTO: Codable, Hashable, Sendable {
-            public var kind: Components.Schemas.SpellingHintsKind
-            public var popularity: Swift.Int
-            public var text: Swift.String
-            public init(
-                kind: Components.Schemas.SpellingHintsKind,
-                popularity: Swift.Int,
-                text: Swift.String
-            ) {
-                self.kind = kind
-                self.popularity = popularity
-                self.text = text
-            }
-            public enum CodingKeys: String, CodingKey {
-                case kind
-                case popularity
-                case text
             }
         }
         public struct SyncedLineDTO: Codable, Hashable, Sendable {
@@ -3853,25 +3173,6 @@ extension Components {
             }
         }
         public typealias Uuid = Swift.String
-        public struct UnreleasedArtistDTO: Codable, Hashable, Sendable {
-            public var externalId: Swift.String
-            public var name: Swift.String
-            public var provider: Components.Schemas.Provider
-            public init(
-                externalId: Swift.String,
-                name: Swift.String,
-                provider: Components.Schemas.Provider
-            ) {
-                self.externalId = externalId
-                self.name = name
-                self.provider = provider
-            }
-            public enum CodingKeys: String, CodingKey {
-                case externalId = "external_id"
-                case name
-                case provider
-            }
-        }
         public struct UnreleasedHitsResponse: Codable, Hashable, Sendable {
             public var items: [Components.Schemas.UnreleasedSongDTO]
             public init(items: [Components.Schemas.UnreleasedSongDTO]) {
@@ -3879,81 +3180,6 @@ extension Components {
             }
             public enum CodingKeys: String, CodingKey {
                 case items
-            }
-        }
-        public struct UnreleasedItemDTO: Codable, Hashable, Sendable {
-            public var audioLinks: [Components.Schemas.AudioLinkDTO]
-            public var bestVersionTitle: Swift.String
-            public var coverUrl: Swift.String?
-            public var extras: Components.Schemas.ExtrasDTO
-            public var geniusId: Swift.Int?
-            public var geniusUrl: Swift.String?
-            public var hasMedia: Swift.Bool?
-            public var identityKey: Swift.String
-            public var offStreaming: Swift.Bool
-            public var openHost: Swift.String?
-            public var openUrl: Swift.String?
-            public var quality: Swift.String?
-            public var qualityRank: Swift.Int
-            public var releaseDate: Swift.String?
-            public var title: Swift.String
-            public var trackerKey: Swift.String?
-            public var versions: [Components.Schemas.UnreleasedVersionDTO]?
-            public init(
-                audioLinks: [Components.Schemas.AudioLinkDTO],
-                bestVersionTitle: Swift.String,
-                coverUrl: Swift.String? = nil,
-                extras: Components.Schemas.ExtrasDTO,
-                geniusId: Swift.Int? = nil,
-                geniusUrl: Swift.String? = nil,
-                hasMedia: Swift.Bool? = nil,
-                identityKey: Swift.String,
-                offStreaming: Swift.Bool,
-                openHost: Swift.String? = nil,
-                openUrl: Swift.String? = nil,
-                quality: Swift.String? = nil,
-                qualityRank: Swift.Int,
-                releaseDate: Swift.String? = nil,
-                title: Swift.String,
-                trackerKey: Swift.String? = nil,
-                versions: [Components.Schemas.UnreleasedVersionDTO]? = nil
-            ) {
-                self.audioLinks = audioLinks
-                self.bestVersionTitle = bestVersionTitle
-                self.coverUrl = coverUrl
-                self.extras = extras
-                self.geniusId = geniusId
-                self.geniusUrl = geniusUrl
-                self.hasMedia = hasMedia
-                self.identityKey = identityKey
-                self.offStreaming = offStreaming
-                self.openHost = openHost
-                self.openUrl = openUrl
-                self.quality = quality
-                self.qualityRank = qualityRank
-                self.releaseDate = releaseDate
-                self.title = title
-                self.trackerKey = trackerKey
-                self.versions = versions
-            }
-            public enum CodingKeys: String, CodingKey {
-                case audioLinks = "audio_links"
-                case bestVersionTitle = "best_version_title"
-                case coverUrl = "cover_url"
-                case extras
-                case geniusId = "genius_id"
-                case geniusUrl = "genius_url"
-                case hasMedia = "has_media"
-                case identityKey = "identity_key"
-                case offStreaming = "off_streaming"
-                case openHost = "open_host"
-                case openUrl = "open_url"
-                case quality
-                case qualityRank = "quality_rank"
-                case releaseDate = "release_date"
-                case title
-                case trackerKey = "tracker_key"
-                case versions
             }
         }
         public struct UnreleasedPageResponse: Codable, Hashable, Sendable {
@@ -3973,109 +3199,6 @@ extension Components {
                 case count
                 case items
                 case pending
-            }
-        }
-        public struct UnreleasedResponseDTO: Codable, Hashable, Sendable {
-            public var items: [Components.Schemas.UnreleasedItemDTO]
-            public var pending: Swift.Bool
-            public init(
-                items: [Components.Schemas.UnreleasedItemDTO],
-                pending: Swift.Bool
-            ) {
-                self.items = items
-                self.pending = pending
-            }
-            public enum CodingKeys: String, CodingKey {
-                case items
-                case pending
-            }
-        }
-        public struct UnreleasedSearchItemDTO: Codable, Hashable, Sendable {
-            public var artist: Components.Schemas.UnreleasedArtistDTO
-            public var audioLinks: [Components.Schemas.AudioLinkDTO]
-            public var bestVersionTitle: Swift.String
-            public var coverUrl: Swift.String?
-            public var extras: Components.Schemas.ExtrasDTO
-            public var geniusId: Swift.Int?
-            public var geniusUrl: Swift.String?
-            public var hasMedia: Swift.Bool?
-            public var identityKey: Swift.String
-            public var offStreaming: Swift.Bool
-            public var openHost: Swift.String?
-            public var openUrl: Swift.String?
-            public var quality: Swift.String?
-            public var qualityRank: Swift.Int
-            public var releaseDate: Swift.String?
-            public var title: Swift.String
-            public var trackerKey: Swift.String?
-            public var versions: [Components.Schemas.UnreleasedVersionDTO]?
-            public init(
-                artist: Components.Schemas.UnreleasedArtistDTO,
-                audioLinks: [Components.Schemas.AudioLinkDTO],
-                bestVersionTitle: Swift.String,
-                coverUrl: Swift.String? = nil,
-                extras: Components.Schemas.ExtrasDTO,
-                geniusId: Swift.Int? = nil,
-                geniusUrl: Swift.String? = nil,
-                hasMedia: Swift.Bool? = nil,
-                identityKey: Swift.String,
-                offStreaming: Swift.Bool,
-                openHost: Swift.String? = nil,
-                openUrl: Swift.String? = nil,
-                quality: Swift.String? = nil,
-                qualityRank: Swift.Int,
-                releaseDate: Swift.String? = nil,
-                title: Swift.String,
-                trackerKey: Swift.String? = nil,
-                versions: [Components.Schemas.UnreleasedVersionDTO]? = nil
-            ) {
-                self.artist = artist
-                self.audioLinks = audioLinks
-                self.bestVersionTitle = bestVersionTitle
-                self.coverUrl = coverUrl
-                self.extras = extras
-                self.geniusId = geniusId
-                self.geniusUrl = geniusUrl
-                self.hasMedia = hasMedia
-                self.identityKey = identityKey
-                self.offStreaming = offStreaming
-                self.openHost = openHost
-                self.openUrl = openUrl
-                self.quality = quality
-                self.qualityRank = qualityRank
-                self.releaseDate = releaseDate
-                self.title = title
-                self.trackerKey = trackerKey
-                self.versions = versions
-            }
-            public enum CodingKeys: String, CodingKey {
-                case artist
-                case audioLinks = "audio_links"
-                case bestVersionTitle = "best_version_title"
-                case coverUrl = "cover_url"
-                case extras
-                case geniusId = "genius_id"
-                case geniusUrl = "genius_url"
-                case hasMedia = "has_media"
-                case identityKey = "identity_key"
-                case offStreaming = "off_streaming"
-                case openHost = "open_host"
-                case openUrl = "open_url"
-                case quality
-                case qualityRank = "quality_rank"
-                case releaseDate = "release_date"
-                case title
-                case trackerKey = "tracker_key"
-                case versions
-            }
-        }
-        public struct UnreleasedSearchResponseDTO: Codable, Hashable, Sendable {
-            public var items: [Components.Schemas.UnreleasedSearchItemDTO]
-            public init(items: [Components.Schemas.UnreleasedSearchItemDTO]) {
-                self.items = items
-            }
-            public enum CodingKeys: String, CodingKey {
-                case items
             }
         }
         public struct UnreleasedSongDTO: Codable, Hashable, Sendable {
@@ -4169,41 +3292,6 @@ extension Components {
             }
             public enum CodingKeys: String, CodingKey {
                 case audioLinks = "audio_links"
-                case label
-                case openHost = "open_host"
-                case openUrl = "open_url"
-                case quality
-                case title
-            }
-        }
-        public struct UnreleasedVersionDTO: Codable, Hashable, Sendable {
-            public var audioLinks: [Components.Schemas.AudioLinkDTO]?
-            public var extras: Components.Schemas.ExtrasDTO
-            public var label: Swift.String?
-            public var openHost: Swift.String?
-            public var openUrl: Swift.String?
-            public var quality: Swift.String?
-            public var title: Swift.String
-            public init(
-                audioLinks: [Components.Schemas.AudioLinkDTO]? = nil,
-                extras: Components.Schemas.ExtrasDTO,
-                label: Swift.String? = nil,
-                openHost: Swift.String? = nil,
-                openUrl: Swift.String? = nil,
-                quality: Swift.String? = nil,
-                title: Swift.String
-            ) {
-                self.audioLinks = audioLinks
-                self.extras = extras
-                self.label = label
-                self.openHost = openHost
-                self.openUrl = openUrl
-                self.quality = quality
-                self.title = title
-            }
-            public enum CodingKeys: String, CodingKey {
-                case audioLinks = "audio_links"
-                case extras
                 case label
                 case openHost = "open_host"
                 case openUrl = "open_url"

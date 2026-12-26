@@ -352,12 +352,18 @@
   "search.fact.album.title": "Album",
   "search.fact.year.title": "Year",
   "search.fact.length.title": "Length",
-  "search.fact.genre.title": "Genre",
+  "search.fact.genre.title": {
+    "text": "Genre",
+    "platforms": ["web"],
+    "why": "The iOS song page shows only the facts a found song carries, which hold no genre"
+  },
   "search.track.featuring.label": {
     "text": "Songs featuring {name}",
     "args": {
       "name": "string"
-    }
+    },
+    "platforms": ["web"],
+    "why": "The iOS song page shows only the facts a found song carries, which hold no guests"
   },
   "search.wrongAlbum.action": "Wrong album?",
   "search.wrongAlbum.thanks.status": "Thanks, noted",

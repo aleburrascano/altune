@@ -67,6 +67,15 @@ struct UnreleasedWireTests {
         #expect(hit?.artistName == nil)
         #expect(hit?.releaseDate == nil)
         #expect(hit?.bestVersionTitle == nil)
+        #expect(hit?.coverURL == nil)
+        #expect(hit?.geniusURL == nil)
+        #expect(hit?.openURL == nil)
+        #expect(hit?.openHost == nil)
+        #expect(hit?.quality == nil)
+        #expect(hit?.versions.isEmpty == true)
+        #expect(hit?.audioLinks.isEmpty == true)
+        #expect(hit?.ownership == nil)
+        #expect(hit?.offStreaming == false)
     }
 
     @Test("an unreleased hit and its versions with an empty quality, label or best title have none")

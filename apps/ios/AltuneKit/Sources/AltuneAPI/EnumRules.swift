@@ -1,5 +1,3 @@
-import AltuneShared
-
 public enum EnumRules {
     public static let byOperation: [String: [EnumRule]] = [
         Operations.PostAuthV1Token.id: authFamily,
@@ -22,18 +20,6 @@ public enum EnumRules {
         Operations.GetV1SearchUnreleased.id: unreleasedFamily,
         Operations.GetV1SearchFavorites.id: favoriteFamily,
         Operations.PutV1SearchFavorites.id: favoriteFamily,
-        Operations.GetV1DiscoverySearch.id: resultFamily,
-        Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.id: resultFamily,
-        Operations.GetV1DiscoveryTracksProviderExternalIdRelated.id: resultFamily,
-        Operations.GetV1DiscoveryArtistsProviderExternalIdContent.id: resultFamily,
-        Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.id: resultFamily,
-        Operations.GetV1DiscoveryUnreleasedSearch.id: resultFamily,
-        Operations.GetV1DiscoveryEnrichmentDeezer.id: resultFamily,
-        Operations.GetV1DiscoveryFavorites.id: resultFamily,
-        Operations.PutV1DiscoveryFavorites.id: resultFamily,
-        Operations.GetV1DiscoverySuggest.id: [
-            rule("kind", ["album", "artist", "query", "track"], .use("query"))
-        ],
 
         Operations.GetV1Tracks.id: acquisitionFamily,
         Operations.PostV1Tracks.id: acquisitionFamily,
@@ -85,46 +71,6 @@ public enum EnumRules {
     private static let favoriteFamily: [EnumRule] = [
         rule("kind", ["album", "artist", "playlist", "track", "unknown"], .use("unknown")),
         rule("provider", providers, .use("unknown")),
-    ]
-
-    private static let resultFamily: [EnumRule] = [
-        rule("kind", ["album", "artist", "playlist", "track", "unknown"], .use("unknown")),
-        rule("provider", providers, .use("unknown")),
-        rule("provider_name", providers, .use("unknown")),
-        rule("artwork_source", providers, .use("unknown")),
-        rule("Provider", providers, .use("unknown")),
-        rule("confidence", ["high", "low", "medium"], .use("low")),
-        rule(
-            "artwork_path",
-            [
-                "cache", "degraded", "durable-identity", "identity", "name", "none", "pending",
-                "provider",
-            ], .use("none")),
-        rule("owned_acquisition_status", acquisitionStatuses, .drop),
-        rule("record_type", ["", "album", "compilation", "ep", "single"], .use("")),
-        rule("resolution_tier", ["bridge", "isrc", "mbid", "none", "upc"], .use("none")),
-        rule("source", ["library"], .drop),
-        rule("role", ["featured"], .use("featured")),
-        rule(
-            "relationship", ["album_tracks", "artist_albums", "library_matches"],
-            .use("library_matches")),
-        rule(
-            "status", ["circuit_open", "error", "ok", "pending", "rate_limited", "timeout"],
-            .use("error")),
-        rule(
-            "code",
-            [
-                ApiErrorCode.discoveryContentUnserved.rawValue,
-                ApiErrorCode.discoveryProviderCircuitOpen.rawValue,
-                ApiErrorCode.discoveryProviderError.rawValue,
-                ApiErrorCode.discoveryProviderRateLimited.rawValue,
-                ApiErrorCode.discoveryProviderTimeout.rawValue,
-                ApiErrorCode.searchContentUnserved.rawValue,
-                ApiErrorCode.searchProviderCircuitOpen.rawValue,
-                ApiErrorCode.searchProviderError.rawValue,
-                ApiErrorCode.searchProviderRateLimited.rawValue,
-                ApiErrorCode.searchProviderTimeout.rawValue,
-            ], .drop),
     ]
 
     private static func rule(

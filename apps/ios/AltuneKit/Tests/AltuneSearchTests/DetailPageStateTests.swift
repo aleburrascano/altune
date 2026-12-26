@@ -88,7 +88,7 @@ struct DetailPageStateTests: SearchModelSuite {
         #expect(model.unreleasedTotal == 21)
     }
 
-    @Test("an artist whose source does not serve unreleased songs shows the rail as unavailable")
+    @Test("an artist whose source does not serve unreleased songs shows no rail and no retry")
     func unreleasedUnserved() async throws {
         let artist = Fixture.artist("r1")
         await answer(with: [artist])
@@ -97,7 +97,7 @@ struct DetailPageStateTests: SearchModelSuite {
 
         await model.load()
 
-        #expect(model.unreleasedRailState == .unavailable)
+        #expect(model.unreleasedRailState == .hidden)
         #expect(model.unreleasedRail.isEmpty)
     }
 

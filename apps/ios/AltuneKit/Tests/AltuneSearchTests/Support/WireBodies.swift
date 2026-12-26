@@ -12,27 +12,6 @@ enum WireBody {
         return String(bytes: data, encoding: .utf8) ?? ""
     }
 
-    static func hit(
-        kind: Schema.ResultKindName = .track,
-        id: String = "9",
-        _ fill: (inout Schema.SearchResultDTO) -> Void = { _ in }
-    ) -> Schema.SearchResultDTO {
-        var hit = Schema.SearchResultDTO(
-            confidence: .high,
-            extras: .init(),
-            favoriteKey: "fav-\(id)",
-            identityKey: "identity-\(id)",
-            imageUrl: "https://img.altune.test/\(id).jpg",
-            kind: kind,
-            resultSignature: "sig",
-            sources: [.init(externalId: id, provider: .deezer, url: "https://x.test/\(id)")],
-            subtitle: "Daft Punk",
-            title: "One More Time"
-        )
-        fill(&hit)
-        return hit
-    }
-
     static func found(
         kind: Schema.ResultKindName = .track,
         id: String = "9",
@@ -66,35 +45,6 @@ enum WireBody {
         hasMore: Bool = false
     ) -> Schema.FindSectionDTO {
         Schema.FindSectionDTO(hasMore: hasMore, items: items, kind: kind)
-    }
-
-    static func page(
-        _ results: [Schema.SearchResultDTO],
-        _ fill: (inout Schema.DiscoverySearchResponse) -> Void = { _ in }
-    ) -> Schema.DiscoverySearchResponse {
-        var page = Schema.DiscoverySearchResponse(
-            cache: .init(hit: false),
-            hasMore: false,
-            offset: 0,
-            partial: false,
-            providers: [],
-            query: "daft",
-            queryNorm: "daft",
-            results: results,
-            searchId: "s1",
-            sections: [],
-            total: results.count
-        )
-        fill(&page)
-        return page
-    }
-
-    static func section(
-        kind: Schema.ResultKindName,
-        items: [Schema.SearchResultDTO],
-        hasMore: Bool = false
-    ) -> Schema.ResultSectionDTO {
-        Schema.ResultSectionDTO(hasMore: hasMore, items: items, kind: kind)
     }
 
     static func track(

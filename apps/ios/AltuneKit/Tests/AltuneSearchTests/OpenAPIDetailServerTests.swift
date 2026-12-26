@@ -270,4 +270,16 @@ extension OpenAPIDetailServerTests {
         #expect(!list.isServed)
         #expect(list.items.isEmpty)
     }
+
+    @Test("an artist channel whose unreleased songs the server refuses to read is unserved, once")
+    func artistUnreleasedRejected() async throws {
+        let transport = StubTransport(refusing: 400)
+
+        let list = try? await Rig.liveServers(transport).catalog.detail.artistUnreleased(
+            of: ArtistWire.source, limit: 20, matching: "")
+
+        #expect(list?.isServed == false)
+        #expect(list?.items.isEmpty == true)
+        #expect(transport.requests.count == 1)
+    }
 }

@@ -37,7 +37,7 @@ struct SearchAPITests {
 
     @Test("a refusal is never mistaken for a success, even when its body looks like one")
     func refusalWithResultsBody() async {
-        let transport = StubTransport(status: 500, wire: WireBody.page([WireBody.hit()]))
+        let transport = StubTransport(status: 500, wire: WireBody.find(top: WireBody.found()))
 
         let result = await #expect(throws: RequestFailure.self) {
             try await Rig.readFirstPage(transport)

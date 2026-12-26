@@ -83,19 +83,6 @@ struct ScreenRulesTests {
         #expect(!model.pick(other).wasTopResult)
     }
 
-    @Test("the featuring fact carries the guests as links, the other facts carry none")
-    func featuringLinks() {
-        let hit = Hit(kind: .track, title: "Song") {
-            $0.album = "Discovery"
-            $0.featuredArtists = ["Romanthony", "Todd Edwards"]
-        }
-
-        let facts = hit.facts
-
-        #expect(facts.first { !$0.links.isEmpty }?.links == ["Romanthony", "Todd Edwards"])
-        #expect(facts.filter { !$0.links.isEmpty }.count == 1)
-    }
-
     @Test("a row's save value names its state and what that state means")
     func saveState() async throws {
         let rows = rig.rowActions()

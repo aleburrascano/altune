@@ -18,7 +18,7 @@
   ],
   "actions": [
     {"id": "track-detail.result.open", "screen": "search", "event": "result_tapped"},
-    {"id": "track-detail.featuring.open", "screen": "track", "event": "action_performed"},
+    {"id": "track-detail.featuring.open", "screen": "track", "event": "action_performed", "absent": {"ios": "the iOS song page shows only the facts a found song carries, which name no guests to open (#4481)"}},
     {"id": "track-detail.load.retry", "screen": "track", "event": "action_performed"},
     {"id": "track-detail.list.retry", "screen": "track", "event": "action_performed", "absent": {"ios": "the iOS song page has no list to retry once Related is gone (#4481)"}},
     {"id": "track-detail.track.play", "screen": "track", "event": "action_performed", "absent": {"web": "the web track page draws the shared result controls, whose Play button records discover.result.play"}}
