@@ -247,10 +247,10 @@ func TestFlusher_TheCarriedRowsGaugeHoldsTheRowsTheLastFlushKeptForTheNext(t *te
 	recordSeen(rec, core.Seen{Method: "GET", Route: "/b", Status: 200})
 	held := []int64{flushAnswered(core.ErrOutcomeStoreUnavailable), flushAnswered(core.ErrOutcomeRefused)}
 	recordSeen(rec, core.Seen{Method: "GET", Route: "/c", Status: 200})
-	held = append(held, flushAnswered(core.ErrOutcomeStoreUnavailable), flushAnswered(nil))
+	held = append(held, flushAnswered(core.ErrOutcomeStoreUnavailable), flushAnswered(nil), flushAnswered(core.ErrOutcomeStoreUnavailable))
 
-	if want := []int64{2, 0, 1, 0}; !slices.Equal(held, want) {
-		t.Errorf("carried rows after an outage, a refusal, an outage and a write = %v, want %v", held, want)
+	if want := []int64{2, 0, 1, 0, 0}; !slices.Equal(held, want) {
+		t.Errorf("carried rows after an outage, a refusal, an outage, a write and an outage with nothing to write = %v, want %v", held, want)
 	}
 }
 
