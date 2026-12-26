@@ -24,6 +24,7 @@ package protocol DetailServer: Sendable {
         of source: HitSource,
         hint: AlbumHint
     ) async throws(RequestFailure) -> HitList
+    func albumPage(of source: HitSource) async throws(RequestFailure) -> AlbumPage?
     func artistContent(of source: HitSource) async throws(RequestFailure) -> ArtistContent
     func artistUnreleased(
         of source: HitSource,

@@ -52,6 +52,10 @@ public final class HitResolution {
         await reads.run(at: loads) { asked in await lookUp(asked) }
     }
 
+    package func waitForLoadsWaiting(_ count: Int) async {
+        await reads.waitUntil(count, waitAt: loads)
+    }
+
     @discardableResult
     private func lookUp(_ asked: ReadAsked) async -> RequestFailure? {
         guard let request = target.lookupRequest else {

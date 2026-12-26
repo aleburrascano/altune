@@ -181,6 +181,12 @@ struct CannedDetailServer: DetailServer {
         HitList(items: ScreenFixtures.tracks)
     }
 
+    func albumPage(of source: HitSource) async throws(RequestFailure) -> AlbumPage? {
+        ScreenFixtures.albums.first { $0.sources.contains(source) }.map {
+            AlbumPage(album: $0, tracks: ScreenFixtures.tracks)
+        }
+    }
+
     func artistContent(of source: HitSource) async throws(RequestFailure) -> ArtistContent {
         ArtistContent(
             topTracks: HitList(items: ScreenFixtures.tracks),

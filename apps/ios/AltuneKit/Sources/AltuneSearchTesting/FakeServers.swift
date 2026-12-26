@@ -111,6 +111,7 @@ package actor FakeSearchServer: SearchServer {
 package actor FakeDetailServer: DetailServer {
     package enum Call: Equatable, Sendable {
         case albumTracks(HitSource, AlbumHint)
+        case albumPage(HitSource)
         case artistContent(HitSource)
         case artistUnreleased(HitSource, String, matching: String)
         case unreleasedCancelled(matching: String)
@@ -121,6 +122,7 @@ package actor FakeDetailServer: DetailServer {
     package let log = CallLog<Call>()
 
     package var albumTracksReply: Result<HitList, RequestFailure> = .success(HitList(items: []))
+    package var albumPageReply: Result<AlbumPage?, RequestFailure> = .success(nil)
     package var contentReply: Result<ArtistContent, RequestFailure> = .success(
         ArtistContent(topTracks: HitList(items: []), albums: HitList(items: []))
     )
@@ -136,6 +138,7 @@ package actor FakeDetailServer: DetailServer {
     private var unreleasedWhenAsked: (@Sendable (String) -> Result<UnreleasedList, RequestFailure>)?
     private var wrongAlbumGate: Gate?
     private var albumTracksGate: Gate?
+    private var albumPageGate: Gate?
     private var libraryGate: Gate?
     private var unreleasedGate: (query: String, gate: Gate)?
     private var unreleasedHoldsCancelled = false
@@ -147,6 +150,7 @@ package actor FakeDetailServer: DetailServer {
     package func holdWrongAlbum(behind gate: Gate) { wrongAlbumGate = gate }
 
     package func holdAlbumTracks(behind gate: Gate) { albumTracksGate = gate }
+    package func holdAlbumPage(behind gate: Gate) { albumPageGate = gate }
     package func holdLibrary(behind gate: Gate) { libraryGate = gate }
 
     package func holdUnreleased(
@@ -172,6 +176,10 @@ package actor FakeDetailServer: DetailServer {
         albumTracksReply = reply
     }
 
+    package func set(albumPage reply: Result<AlbumPage?, RequestFailure>) {
+        albumPageReply = reply
+    }
+
     package func set(content reply: Result<ArtistContent, RequestFailure>) { contentReply = reply }
 
     package func set(unreleased reply: Result<UnreleasedList, RequestFailure>) {
@@ -189,6 +197,12 @@ package actor FakeDetailServer: DetailServer {
         await log.record(.albumTracks(source, hint))
         await albumTracksGate?.pass()
         return try albumTracksReply.get()
+    }
+
+    package func albumPage(of source: HitSource) async throws(RequestFailure) -> AlbumPage? {
+        await log.record(.albumPage(source))
+        await albumPageGate?.pass()
+        return try albumPageReply.get()
     }
 
     package func artistContent(of source: HitSource) async throws(RequestFailure) -> ArtistContent {

@@ -25,6 +25,10 @@ struct OpenAPIDetailServer: DetailServer {
             as: WireMapping.hitList, unserved: .unserved)
     }
 
+    func albumPage(of source: HitSource) async throws(RequestFailure) -> AlbumPage? {
+        nil
+    }
+
     func artistContent(of source: HitSource) async throws(RequestFailure) -> ArtistContent {
         let input = Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Input(
             path: .init(provider: source.provider.name, externalId: source.externalID.value),
