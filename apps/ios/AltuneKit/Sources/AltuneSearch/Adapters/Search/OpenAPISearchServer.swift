@@ -28,27 +28,27 @@ struct OpenAPISearchServer: SearchServer {
     }
 
     func history() async throws(RequestFailure) -> [HistoryEntry] {
-        let input = Operations.GetV1DiscoverySearchHistory.Input(
+        let input = Operations.GetV1SearchHistory.Input(
             query: .init(limit: Self.historyLimit)
         )
         let wire = try await api.call {
-            try await api.client.getV1DiscoverySearchHistory(input).ok.body.json
+            try await api.client.getV1SearchHistory(input).ok.body.json
         }
         return wire.items.map { HistoryEntry(query: $0.query) }
     }
 
     func record(query: Query, _ writing: Writing) async throws(RequestFailure) {
-        let input = Operations.PostV1DiscoverySearchHistory.Input(
+        let input = Operations.PostV1SearchHistory.Input(
             body: .json(.init(query: query.text))
         )
         _ = try await api.call {
-            try await api.client.postV1DiscoverySearchHistory(input).noContent
+            try await api.client.postV1SearchHistory(input).noContent
         }
     }
 
     func clearHistory(_ writing: Writing) async throws(RequestFailure) {
         _ = try await api.call {
-            try await api.client.deleteV1DiscoverySearchHistory(.init()).noContent
+            try await api.client.deleteV1SearchHistory(.init()).noContent
         }
     }
 

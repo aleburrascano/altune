@@ -76,7 +76,7 @@ struct OpenAPIEventSender: EventSender {
             searchId: event.searchID,
             _type: type
         )
-        _ = try await client.postV1DiscoveryEvents(.init(body: .json(body))).noContent
+        _ = try await client.postV1SearchEvents(.init(body: .json(body))).noContent
     }
 
     private static func container(_ payload: Payload?) throws -> OpenAPIObjectContainer? {

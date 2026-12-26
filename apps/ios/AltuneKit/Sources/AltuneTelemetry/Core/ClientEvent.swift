@@ -4,7 +4,7 @@ public typealias Payload = [String: JSONValue]
 
 extension EventType {
     public var path: String {
-        isOperational ? "/v1/telemetry/events" : "/v1/discovery/events"
+        isOperational ? "/v1/telemetry/events" : "/v1/search/events"
     }
 }
 

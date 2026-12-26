@@ -130,7 +130,7 @@ struct OpenAPIDetailServer: DetailServer {
             _type: .wrongAlbum
         )
         _ = try await api.call {
-            try await api.client.postV1DiscoveryEvents(.init(body: .json(body))).noContent
+            try await api.client.postV1SearchEvents(.init(body: .json(body))).noContent
         }
     }
 
