@@ -7,13 +7,13 @@ struct OpenAPILyricsServer: LyricsServer {
     let api: PlaybackAPI
 
     func lyrics(for request: LyricsRequest) async throws(RequestFailure) -> Lyrics {
-        let input = Operations.GetV1DiscoveryLyrics.Input(
+        let input = Operations.GetV1PlaybackLyrics.Input(
             query: .init(
                 kind: Self.trackKind,
                 subtitle: request.artist.isEmpty ? nil : request.artist,
                 title: request.title))
         let wire = try await api.call {
-            try await api.client.getV1DiscoveryLyrics(input).ok.body.json
+            try await api.client.getV1PlaybackLyrics(input).ok.body.json
         }
         return Lyrics(
             plain: wire.plain,
