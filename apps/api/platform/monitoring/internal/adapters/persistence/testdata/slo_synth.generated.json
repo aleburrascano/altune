@@ -4558,7 +4558,7 @@
           "offset_ms": 0,
           "payload": {
             "elapsed_ms": 250,
-            "kind": "track",
+            "kind": "album",
             "handoff_render_ms": 250
           }
         },
@@ -4582,7 +4582,7 @@
           "offset_ms": 0,
           "payload": {
             "elapsed_ms": 250,
-            "kind": "track",
+            "kind": "album",
             "handoff_render_ms": 250
           }
         },

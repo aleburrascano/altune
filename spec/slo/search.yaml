@@ -612,7 +612,7 @@ metadata:
     altune.app/says: the artist page shows everything they made
     altune.app/start: detail_shown
     altune.app/end: detail_settled
-    altune.app/valid: every page that was not left early
+    altune.app/valid: every page but a song page that was not left early; a song page has no list to settle
     altune.app/judge: 'the server and a reference: expected_count comes from the album or discography source (for example
       MusicBrainz release groups) and shown_count is what the page lists. A page below expected_count, or with a degraded
       status, is not complete'
@@ -636,6 +636,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: detail
+              notKind: track
               contentStatus: ok
               complete: true
         total:
@@ -643,6 +644,7 @@ spec:
             metricSourceRef: client-events
             spec:
               journey: detail
+              notKind: track
   objectives:
   - displayName: 98% of pages are complete
     target: 0.98
