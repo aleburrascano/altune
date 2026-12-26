@@ -90,7 +90,7 @@ export const searchKeys = {
 } as const;
 
 const ROW_LISTS = {
-  catalogue: ['results', 'resolve', 'album-tracks', 'related', 'artist-content'],
+  catalogue: ['results', 'resolve', 'album-page', 'related', 'artist-page'],
   unreleased: ['unreleased', 'artist-unreleased'],
 } as const;
 

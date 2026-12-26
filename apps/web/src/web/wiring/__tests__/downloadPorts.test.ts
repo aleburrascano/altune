@@ -22,7 +22,7 @@ const SAVED_SONG_LISTS = [
   ['library songs', libraryKeys.tracks({ by: 'all' }, '', 'recent')],
   ['a playlist', libraryKeys.playlist('playlist-1')],
   ['search results', ['search', 'results', 'light']],
-  ['an album in search', ['search', 'detail', 'album-tracks', 'deezer', '1']],
+  ['an album in search', ['search', 'detail', 'album-page', 'youtube', '1']],
   ['unreleased songs', ['search', 'unreleased', 'light']],
   ['saved songs in search', ['search', 'detail', 'library', '']],
 ] as const;

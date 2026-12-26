@@ -17,7 +17,7 @@ import type { QueryKey } from '@tanstack/react-query';
 import { InfiniteQueryObserver, QueryClient, QueryObserver } from '@tanstack/react-query';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
-import { albumPageOf, fakeSearchPorts, hitListOf, hitOf, pageOf } from '@testing/searchFakes';
+import { albumPageOf, fakeSearchPorts, hitOf, pageOf } from '@testing/searchFakes';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const SAME_QUERY = 'first light ada artist';
@@ -253,9 +253,9 @@ describe('the search history', () => {
 const CATALOGUE: readonly QueryKey[] = [
   searchKeys.results('results'),
   searchKeys.resolve('track', SOURCE, 'first light'),
-  searchKeys.albumTracks(SOURCE),
+  searchKeys.albumPage(SOURCE),
   searchKeys.related(SOURCE),
-  searchKeys.artistContent(SOURCE),
+  searchKeys.artistPage(SOURCE),
 ];
 const UNRELEASED: readonly QueryKey[] = [
   searchKeys.unreleased('results'),
