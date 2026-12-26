@@ -30,7 +30,7 @@ func nasLyrics() core.Lyrics {
 
 func newReader(t *testing.T, source *memory.LyricsSource, cache *memory.LyricsCache) *shell.LyricsReader {
 	t.Helper()
-	r, err := shell.NewLyricsReader(source, cache)
+	r, err := shell.NewLyricsReader(source, cache, &memory.LyricsCacheCounts{})
 	if err != nil {
 		t.Fatalf("NewLyricsReader: %v", err)
 	}
@@ -124,11 +124,47 @@ func TestLyricsReader_ABrokenCacheStillAnswersFromTheSource(t *testing.T) {
 	}
 }
 
+func TestLyricsReader_ACachedAnswerCountsAHitAndAFetchedOneAMiss(t *testing.T) {
+	source := &memory.LyricsSource{TrackID: "t-1", Lyrics: nasLyrics()}
+	counts := &memory.LyricsCacheCounts{}
+	r, err := shell.NewLyricsReader(source, memory.NewLyricsCache(), counts)
+	if err != nil {
+		t.Fatalf("NewLyricsReader: %v", err)
+	}
+
+	r.Read(t.Context(), nasQuery(t))
+	r.Read(t.Context(), nasQuery(t))
+	r.Read(t.Context(), nasQuery(t))
+
+	if counts.Misses() != 1 || counts.Hits() != 2 {
+		t.Errorf("cache misses %d and hits %d, want 1 miss for the first read and 2 hits after", counts.Misses(), counts.Hits())
+	}
+}
+
+func TestLyricsReader_ACachedNoneCountsAHit(t *testing.T) {
+	counts := &memory.LyricsCacheCounts{}
+	r, err := shell.NewLyricsReader(&memory.LyricsSource{}, memory.NewLyricsCache(), counts)
+	if err != nil {
+		t.Fatalf("NewLyricsReader: %v", err)
+	}
+
+	r.Read(t.Context(), nasQuery(t))
+	r.Read(t.Context(), nasQuery(t))
+
+	if counts.Misses() != 1 || counts.Hits() != 1 {
+		t.Errorf("cache misses %d and hits %d, want 1 miss, then 1 hit on the remembered none", counts.Misses(), counts.Hits())
+	}
+}
+
 func TestNewLyricsReader_RefusesAMissingSourceOrCache(t *testing.T) {
-	if _, err := shell.NewLyricsReader(nil, memory.NewLyricsCache()); !errors.Is(err, core.ErrCollaboratorRequired) {
+	counts := &memory.LyricsCacheCounts{}
+	if _, err := shell.NewLyricsReader(nil, memory.NewLyricsCache(), counts); !errors.Is(err, core.ErrCollaboratorRequired) {
 		t.Errorf("no source = %v, want ErrCollaboratorRequired", err)
 	}
-	if _, err := shell.NewLyricsReader(&memory.LyricsSource{}, nil); !errors.Is(err, core.ErrCollaboratorRequired) {
+	if _, err := shell.NewLyricsReader(&memory.LyricsSource{}, nil, counts); !errors.Is(err, core.ErrCollaboratorRequired) {
 		t.Errorf("no cache = %v, want ErrCollaboratorRequired", err)
+	}
+	if _, err := shell.NewLyricsReader(&memory.LyricsSource{}, memory.NewLyricsCache(), nil); !errors.Is(err, core.ErrCollaboratorRequired) {
+		t.Errorf("no cache metrics = %v, want ErrCollaboratorRequired", err)
 	}
 }

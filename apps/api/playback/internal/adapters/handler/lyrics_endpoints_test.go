@@ -47,7 +47,7 @@ func newLyricsHandler(t *testing.T, source ports.LyricsSource, cache ports.Lyric
 
 func newLyricsHandlerWith(t *testing.T, source ports.LyricsSource, cache ports.LyricsCache, metrics ports.LyricsMetrics) *handler.LyricsHandler {
 	t.Helper()
-	reader, err := shell.NewLyricsReader(source, cache)
+	reader, err := shell.NewLyricsReader(source, cache, &memory.LyricsCacheCounts{})
 	if err != nil {
 		t.Fatalf("NewLyricsReader: %v", err)
 	}
@@ -220,7 +220,7 @@ func requireRefusedPastTheBudget(t *testing.T, path string, code apierror.Code) 
 }
 
 func TestNewLyricsHandler_RefusesAMissingReaderClockOrMetrics(t *testing.T) {
-	reader, err := shell.NewLyricsReader(&memory.LyricsSource{}, memory.NewLyricsCache())
+	reader, err := shell.NewLyricsReader(&memory.LyricsSource{}, memory.NewLyricsCache(), &memory.LyricsCacheCounts{})
 	if err != nil {
 		t.Fatalf("NewLyricsReader: %v", err)
 	}
