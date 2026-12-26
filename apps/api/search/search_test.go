@@ -119,6 +119,24 @@ func TestNew_WithoutTheirKeysBuildsNoStoreFillOrUnreleasedBuild(t *testing.T) {
 	}
 }
 
+func TestNew_BuildsNoUnreleasedBuildWhenAnyOneOfItsThreeKeysIsMissing(t *testing.T) {
+	for name, drop := range map[string]func(*search.ProviderSettings){
+		"sheets key":   func(p *search.ProviderSettings) { p.GoogleSheetsAPIKey = "" },
+		"genius token": func(p *search.ProviderSettings) { p.GeniusAccessToken = "" },
+		"user agent":   func(p *search.ProviderSettings) { p.MusicBrainzUserAgent = "" },
+	} {
+		providers := everyProviderOn()
+		drop(&providers)
+		h := newHarness(t, providers)
+		h.deps.Pool = unreachablePool(t)
+		h.deps.Search.StoreRead, h.deps.Search.StoreWrite = 50*time.Millisecond, 250*time.Millisecond
+
+		if disc := h.start(); disc.HasUnreleasedBuild() {
+			t.Errorf("without the %s: unreleased build built, want none", name)
+		}
+	}
+}
+
 func TestNew_RefusesDepsWithoutTheHandlesItNeeds(t *testing.T) {
 	_, err := search.New(t.Context(), search.Deps{})
 	if err == nil {
@@ -137,6 +155,15 @@ func TestNew_NamesOnlyTheHandleThatIsMissing(t *testing.T) {
 	_, err := search.New(t.Context(), h.deps)
 	if err == nil || !strings.HasSuffix(err.Error(), "discovery: deps are missing CacheOps") {
 		t.Errorf("error = %v, want only CacheOps named", err)
+	}
+}
+
+func TestNew_RefusesAnIncompleteEventsLimit(t *testing.T) {
+	h := newHarness(t, everyProviderOff())
+	h.deps.RateLimits.Events.Max = 0
+
+	if _, err := search.New(t.Context(), h.deps); err == nil || !strings.Contains(err.Error(), "event handler") {
+		t.Errorf("New = %v, want a refusal naming the event handler's limit", err)
 	}
 }
 

@@ -93,7 +93,7 @@ func TestUnreleased_AnswersEachSongWithItsBestVersionLinksAndVersions(t *testing
 		s.OpenURL != "https://pillows.su/f/1" || s.OpenHost != "pillows.su" || s.CoverURL != "https://i.ytimg.com/vi/aBcDeFgHiJk/hqdefault.jpg" || s.Owned != nil || s.ArtistName != "" {
 		t.Errorf("song = %+v", s)
 	}
-	if len(s.AudioLinks) != 1 || s.AudioLinks[0].ExternalID != "aBcDeFgHiJk" || len(s.Versions) != 2 || s.Versions[1].Label != "V2" || len(s.Versions[1].AudioLinks) != 1 {
+	if len(s.AudioLinks) != 1 || s.AudioLinks[0].ExternalID != "aBcDeFgHiJk" || s.AudioLinks[0].URL != "https://www.youtube.com/watch?v=aBcDeFgHiJk" || len(s.Versions) != 2 || s.Versions[1].Label != "V2" || len(s.Versions[1].AudioLinks) != 1 {
 		t.Errorf("links = %+v versions = %+v", s.AudioLinks, s.Versions)
 	}
 	if len(viewer.artists) != 1 || viewer.artists[0].Channel.ID() != unreleasedChannel || viewer.artists[0].Q != "lift" || viewer.artists[0].Listener != discTestUserId {

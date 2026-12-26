@@ -570,7 +570,7 @@ describe('the events the results send', () => {
     });
   });
 
-  it('sends scrolled_to_end_of_page on Load more, and no next_page_shown when the page arrives', async () => {
+  it('sends scrolled_to_end_of_page with the search id on Load more, and no next_page_shown when the page arrives', async () => {
     const { telemetry, events } = recordingTelemetry();
     const script = scriptedSearch([
       firstPage(),
@@ -583,7 +583,9 @@ describe('the events the results send', () => {
 
     await screen.findByRole('link', { name: 'Second Wind' });
     await waitFor(() => {
-      expect(events.map((event) => event.type)).toContain('scrolled_to_end_of_page');
+      expect(events.find((event) => event.type === 'scrolled_to_end_of_page')).toMatchObject({
+        search_id: 'search-1',
+      });
     });
     expect(events.map((event) => event.type)).not.toContain('next_page_shown');
   });

@@ -163,6 +163,27 @@ func TestOwnedByTitleArtist_WrapsListerError(t *testing.T) {
 	}
 }
 
+func TestOwnedCounts_CountsACompilationTrackUnderItsAlbumArtistAndItsOwnArtist(t *testing.T) {
+	reader := shell.NewOwnershipReader(&fakeLister{tracks: []ports.OwnedTrack{
+		{TrackID: "t1", Title: "Bohemian Rhapsody", Artist: "Queen", Album: "Now 100", AlbumArtist: "Various Artists"},
+	}})
+
+	counts, err := reader.OwnedCounts(t.Context(), testUser())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if got := counts.ForAlbum("Now 100", "Various Artists"); got != 1 {
+		t.Errorf("ForAlbum(Now 100, Various Artists) = %d, want 1", got)
+	}
+	if got := counts.ForAlbum("Now 100", "Queen"); got != 0 {
+		t.Errorf("ForAlbum(Now 100, Queen) = %d, want 0: the album belongs to its album artist", got)
+	}
+	if got := counts.ForArtist("Queen"); got != 1 {
+		t.Errorf("ForArtist(Queen) = %d, want 1", got)
+	}
+}
+
 func TestOwnedByTitleArtist_SecondCallReturnsSecondMap(t *testing.T) {
 	lister := &fakeLister{tracks: []ports.OwnedTrack{{TrackID: "a", Title: "One", Artist: "X"}}}
 	reader := shell.NewOwnershipReader(lister)

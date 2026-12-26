@@ -136,6 +136,20 @@ func TestIndependentDegrade(t *testing.T) {
 	}
 }
 
+func TestAFailedAcquisitionReadNamesItsReasonWhileEvalIsHealthy(t *testing.T) {
+	b := domainQualityNewBucket(domainQualityFakeReader{
+		eval:   scoredEval(),
+		acqErr: &core.SourceDownError{Op: "GET /observe/acquisition", Err: errors.New("boom")},
+	})
+	if _, err := b.Collect(t.Context()); err != nil {
+		t.Fatalf("Collect errored though eval was live: %v", err)
+	}
+
+	if got := b.Snapshot().Reason; got != core.ReasonDown {
+		t.Errorf("reason = %q, want %q from the acquisition read", got, core.ReasonDown)
+	}
+}
+
 func TestNeverSucceededSourceIsLogged(t *testing.T) {
 	var logBuf bytes.Buffer
 	t.Cleanup(logging.Swap(slog.New(slog.NewJSONHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelDebug}))))
@@ -239,6 +253,32 @@ func TestAcquisitionRateReflectsRecentWindow(t *testing.T) {
 	}
 	if *d.AcqWindow != (shell.AcqWindow{Rate: 0, Completed: 100}) {
 		t.Fatalf("AcqWindow = %+v, want rate 0 over 100 recent completions", d.AcqWindow)
+	}
+}
+
+func TestAcquisitionGradeWarnsBelowNinetyAndIsCriticalBelowSeventyPercent(t *testing.T) {
+	for _, tt := range []struct {
+		succeeded uint64
+		want      core.Severity
+	}{
+		{succeeded: 90, want: core.SeverityOK},
+		{succeeded: 89, want: core.SeverityWarn},
+		{succeeded: 70, want: core.SeverityWarn},
+		{succeeded: 69, want: core.SeverityCritical},
+	} {
+		reader := &steppingAcqReader{
+			domainQualityFakeReader: domainQualityFakeReader{eval: scoredEval()},
+			acqs: []core.AcquisitionStatus{
+				{Succeeded: 1000, Failed: 0},
+				{Succeeded: 1000 + tt.succeeded, Failed: 100 - tt.succeeded},
+			},
+		}
+		b := domainQualityNewBucket(reader)
+		collectN(t, b, 2)
+
+		if got := b.Snapshot().Severity; got != tt.want {
+			t.Errorf("%d of 100 recent acquisitions succeeded: severity = %q, want %q", tt.succeeded, got, tt.want)
+		}
 	}
 }
 

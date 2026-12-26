@@ -104,7 +104,7 @@ func TestFind_EachFoundItemCarriesTheKeysTheLibraryAndFavouritesMatch(t *testing
 	catalog := &memory.LiveCatalog{Items: []find.Item{
 		{Kind: find.KindArtist, Title: "Sombr", Source: ytLink("UCyI0V6RmULLsRxegMTCmkWQ")},
 		{Kind: find.KindTrack, Title: "Back To Friends", Artists: []string{"sombr", "Ada"}, Length: music.KnownTrackLength(200), Source: ytLink("song")},
-		{Kind: find.KindAlbum, Title: "I Barely Know Her", Artists: []string{"sombr"}, Year: 2025, Release: core.RecordTypeAlbum, Source: ytLink("MPREb_Va0lfSWvZTo")},
+		{Kind: find.KindAlbum, Title: "I Barely Know Her (Deluxe)", Artists: []string{"sombr"}, Year: 2025, Release: core.RecordTypeAlbum, Source: ytLink("MPREb_Va0lfSWvZTo")},
 	}}
 
 	rec := discServe(t, findRouter(t, catalog, roomyLimit), http.MethodGet, findPath("sombr"), nil)
@@ -124,8 +124,8 @@ func TestFind_EachFoundItemCarriesTheKeysTheLibraryAndFavouritesMatch(t *testing
 	if artist.IdentityKey != music.ArtistIdentityKey("sombr") {
 		t.Errorf("artist identity_key = %q, want the library's key for sombr %q", artist.IdentityKey, music.ArtistIdentityKey("sombr"))
 	}
-	if !music.AlbumKeyMatches(album.IdentityKey, "I Barely Know Her", "", "sombr") {
-		t.Errorf("album identity_key = %q, want a key the library matches to I Barely Know Her by sombr", album.IdentityKey)
+	if album.IdentityKey != music.AlbumIdentityKey("I Barely Know Her (Deluxe)", "sombr") || !music.AlbumKeyMatches(album.IdentityKey, "I Barely Know Her (Deluxe)", "", "sombr") {
+		t.Errorf("album identity_key = %q, want the album key the library matches to I Barely Know Her (Deluxe) by sombr", album.IdentityKey)
 	}
 	if track.IdentityKey != music.TrackIdentityKey("Back To Friends", "sombr, Ada") {
 		t.Errorf("track identity_key = %q, want the library's key for Back To Friends by sombr, Ada", track.IdentityKey)
