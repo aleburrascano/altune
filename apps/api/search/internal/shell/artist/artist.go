@@ -13,6 +13,7 @@ import (
 var (
 	ErrCatalogRequired = errors.New("view an artist: an artist catalog is required")
 	ErrMemoryRequired  = errors.New("view an artist: a memory is required")
+	ErrOwnedRequired   = errors.New("view an artist: the owned songs are required")
 )
 
 type Memory interface {
@@ -22,24 +23,27 @@ type Memory interface {
 
 type Viewer struct {
 	steps pipeline.Chain[artistcore.Channel, artistcore.View]
+	owned ports.OwnedSongs
 }
 
-func New(catalog ports.ArtistCatalog, memory Memory) (*Viewer, error) {
-	if catalog == nil {
+func New(catalog ports.ArtistCatalog, memory Memory, owned ports.OwnedSongs) (*Viewer, error) {
+	switch {
+	case catalog == nil:
 		return nil, ErrCatalogRequired
-	}
-	if memory == nil {
+	case memory == nil:
 		return nil, ErrMemoryRequired
+	case owned == nil:
+		return nil, ErrOwnedRequired
 	}
 	ask := pipeline.Start("ask", catalog.ArtistPage)
 	recall := pipeline.Then(ask, "recall", memory.RecallArtist)
 	sections := pipeline.ThenPure(recall, "sections", artistcore.ViewOf)
 	remember := pipeline.Then(sections, "remember", memory.RememberArtist)
-	return &Viewer{steps: remember}, nil
+	return &Viewer{steps: remember, owned: owned}, nil
 }
 
-func (v *Viewer) View(ctx context.Context, channel artistcore.Channel) (artistcore.View, error) {
-	view, err := v.steps.Run(ctx, channel)
+func (v *Viewer) View(ctx context.Context, req artistcore.Request) (artistcore.View, error) {
+	view, err := v.steps.Run(ctx, req.Channel)
 	if err != nil {
 		return artistcore.View{}, fmt.Errorf("view an artist: %w", err)
 	}

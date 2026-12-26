@@ -33,7 +33,12 @@ func artistPath(channel string) string { return "/search/artists/" + channel }
 
 func artistRouter(t *testing.T, catalog *memory.ArtistCatalog, mem shellartist.Memory) chi.Router {
 	t.Helper()
-	viewer, err := shellartist.New(catalog, mem)
+	return artistRouterOwning(t, catalog, mem, memory.OwnedSongs{})
+}
+
+func artistRouterOwning(t *testing.T, catalog *memory.ArtistCatalog, mem shellartist.Memory, owned memory.OwnedSongs) chi.Router {
+	t.Helper()
+	viewer, err := shellartist.New(catalog, mem, owned)
 	if err != nil {
 		t.Fatalf("shellartist.New: %v", err)
 	}

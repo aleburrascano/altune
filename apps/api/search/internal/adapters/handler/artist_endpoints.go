@@ -6,6 +6,7 @@ import (
 	"altune/api/shared/apispec"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
+	"altune/api/shared/requestuser"
 	"context"
 	"errors"
 	"net/http"
@@ -21,7 +22,7 @@ var (
 )
 
 type ArtistViewer interface {
-	View(ctx context.Context, channel artist.Channel) (artist.View, error)
+	View(ctx context.Context, req artist.Request) (artist.View, error)
 }
 
 type ArtistHandler struct {
@@ -56,7 +57,7 @@ func (h *ArtistHandler) handleArtist(w http.ResponseWriter, r *http.Request) {
 		httpserver.HandleServiceError(w, r, artistProblem(err))
 		return
 	}
-	view, err := h.viewer.View(r.Context(), channel)
+	view, err := h.viewer.View(r.Context(), artist.Request{Channel: channel, Listener: requestuser.UserID(r)})
 	if err != nil {
 		httpserver.HandleServiceError(w, r, artistProblem(err))
 		return

@@ -16,11 +16,12 @@ import (
 )
 
 func TestNew_RefusesAMissingCatalogOrMemory(t *testing.T) {
-	_, noCatalog := shellartist.New(nil, shellstore.NoMemory{})
-	_, noMemory := shellartist.New(&memory.ArtistCatalog{}, nil)
+	_, noCatalog := shellartist.New(nil, shellstore.NoMemory{}, memory.OwnedSongs{})
+	_, noMemory := shellartist.New(&memory.ArtistCatalog{}, nil, memory.OwnedSongs{})
+	_, noOwned := shellartist.New(&memory.ArtistCatalog{}, shellstore.NoMemory{}, nil)
 
-	if !errors.Is(noCatalog, shellartist.ErrCatalogRequired) || !errors.Is(noMemory, shellartist.ErrMemoryRequired) {
-		t.Errorf("errors = %v, %v; want a catalog and a memory required", noCatalog, noMemory)
+	if !errors.Is(noCatalog, shellartist.ErrCatalogRequired) || !errors.Is(noMemory, shellartist.ErrMemoryRequired) || !errors.Is(noOwned, shellartist.ErrOwnedRequired) {
+		t.Errorf("errors = %v, %v, %v; want a catalog, a memory and the owned songs required", noCatalog, noMemory, noOwned)
 	}
 }
 
@@ -59,12 +60,12 @@ func TestView_TheStoreSortsThePagesReleasesBeforeTheViewIsRemembered(t *testing.
 	pier := find.Item{Kind: find.KindAlbum, Title: "Live at the Pier", Release: core.RecordTypeAlbum, Source: core.ProviderLink{Provider: core.ProviderYouTube, ExternalID: "MPREb_pier"}}
 	catalog := &memory.ArtistCatalog{Pages: map[artistcore.Channel]artistcore.Page{channel(t): {Channel: channel(t), Header: artistcore.Header{Name: "Maple Sails"}, Albums: artistcore.Releases{Items: []find.Item{pier}}}}}
 	mem := &liveMemory{}
-	viewer, err := shellartist.New(catalog, mem)
+	viewer, err := shellartist.New(catalog, mem, memory.OwnedSongs{})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	view, err := viewer.View(t.Context(), channel(t))
+	view, err := viewer.View(t.Context(), artistcore.Request{Channel: channel(t)})
 
 	if err != nil || len(view.Sections) != 1 || view.Sections[0].Kind != artistcore.SectionLive || view.Artist.Name != "Maple Sails" {
 		t.Fatalf("View = %+v, %v; want Maple Sails with Live at the Pier under live", view, err)
@@ -76,12 +77,12 @@ func TestView_TheStoreSortsThePagesReleasesBeforeTheViewIsRemembered(t *testing.
 
 func TestView_AnUnknownArtistIsTheUnknownArtistErrorAndNothingIsRemembered(t *testing.T) {
 	mem := &liveMemory{}
-	viewer, err := shellartist.New(&memory.ArtistCatalog{}, mem)
+	viewer, err := shellartist.New(&memory.ArtistCatalog{}, mem, memory.OwnedSongs{})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	_, err = viewer.View(t.Context(), channel(t))
+	_, err = viewer.View(t.Context(), artistcore.Request{Channel: channel(t)})
 
 	if !errors.Is(err, artistcore.ErrUnknownArtist) || len(mem.remembered) != 0 {
 		t.Errorf("View = %v, remembered %d; want the unknown artist error and nothing remembered", err, len(mem.remembered))

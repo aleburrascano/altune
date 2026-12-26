@@ -25,6 +25,7 @@ var (
 	ErrIDsRequired      = errors.New("find music: a search id source is required")
 	ErrClockRequired    = errors.New("find music: a clock is required")
 	ErrLoggerRequired   = errors.New("find music: a logger is required")
+	ErrOwnedRequired    = errors.New("find music: the owned songs are required")
 )
 
 type Memory interface {
@@ -40,6 +41,7 @@ type Deps struct {
 	Catalog  ports.LiveCatalog
 	Memory   Memory
 	Events   ports.EventStore
+	Owned    ports.OwnedSongs
 	Launcher Launcher
 	IDs      ids.Source
 	Now      clock.Func
@@ -61,6 +63,7 @@ func (d Deps) missing() error {
 		{d.Catalog == nil, ErrCatalogRequired},
 		{d.Memory == nil, ErrMemoryRequired},
 		{d.Events == nil, ErrEventsRequired},
+		{d.Owned == nil, ErrOwnedRequired},
 		{d.Launcher == nil, ErrLauncherRequired},
 		{d.IDs == nil, ErrIDsRequired},
 		{d.Now == nil, ErrClockRequired},

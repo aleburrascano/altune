@@ -2,6 +2,7 @@ package album
 
 import (
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
@@ -39,10 +40,7 @@ type Request struct {
 	Listener ids.UserId
 }
 
-type Owned struct {
-	Track  ids.TrackId
-	Status music.AcquisitionStatus
-}
+type Owned = find.Owned
 
 type Known struct {
 	Listener ids.UserId

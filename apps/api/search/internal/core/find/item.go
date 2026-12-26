@@ -2,6 +2,7 @@ package find
 
 import (
 	"altune/api/search/internal/core"
+	"altune/api/shared/ids"
 	"altune/api/shared/music"
 )
 
@@ -47,6 +48,14 @@ type Result struct {
 	ISRCs       []string
 	Credits     []Credit
 	Stored      bool
+
+	Owned Owned
+	Owns  bool
+}
+
+type Owned struct {
+	Track  ids.TrackId
+	Status music.AcquisitionStatus
 }
 
 type Credit struct {

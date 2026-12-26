@@ -3,6 +3,7 @@ package artist
 import (
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
+	"altune/api/shared/ids"
 	"time"
 )
 
@@ -10,6 +11,15 @@ const (
 	TopSongsShown = 5
 	FansShown     = 10
 )
+
+type Request struct {
+	Channel  Channel
+	Listener ids.UserId
+}
+
+func OwnView(v View, saved map[string]find.Owned) View {
+	return v
+}
 
 type Header struct {
 	Name        string

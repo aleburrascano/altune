@@ -32,8 +32,12 @@ func newLiveHandlers(d Deps, memory storeMemory, events ports.EventStore) (liveH
 	if err != nil {
 		return liveHandlers{}, fmt.Errorf("build the live catalog: %w", err)
 	}
+	library, err := album.NewLibrary(d.Logger)
+	if err != nil {
+		return liveHandlers{}, fmt.Errorf("build the album library: %w", err)
+	}
 	finder, err := find.New(find.Deps{
-		Catalog: catalog, Memory: memory, Events: events, Launcher: d.Background,
+		Catalog: catalog, Memory: memory, Events: events, Owned: library, Launcher: d.Background,
 		IDs: ids.Real, Now: clock.Now, Logger: d.Logger,
 	})
 	if err != nil {
@@ -47,17 +51,13 @@ func newLiveHandlers(d Deps, memory storeMemory, events ports.EventStore) (liveH
 	if err != nil {
 		return liveHandlers{}, fmt.Errorf("build the find music handler: %w", err)
 	}
-	viewer, err := artist.New(catalog, memory)
+	viewer, err := artist.New(catalog, memory, library)
 	if err != nil {
 		return liveHandlers{}, fmt.Errorf("build view an artist: %w", err)
 	}
 	artistHandler, err := handler.NewArtistHandler(viewer, d.RateLimits.Content, clock.Now)
 	if err != nil {
 		return liveHandlers{}, fmt.Errorf("build the artist page handler: %w", err)
-	}
-	library, err := album.NewLibrary(d.Logger)
-	if err != nil {
-		return liveHandlers{}, fmt.Errorf("build the album library: %w", err)
 	}
 	albums, err := album.New(catalog, memory, library)
 	if err != nil {
