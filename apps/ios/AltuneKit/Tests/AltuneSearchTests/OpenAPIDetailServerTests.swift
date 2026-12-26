@@ -118,7 +118,9 @@ struct OpenAPIDetailServerTests {
     )
     func albumPageUnknownValues() async throws {
         let body = AlbumWire.damn
-            .replacingOccurrences(of: "\"release_type\":\"album\"", with: "\"release_type\":\"mixtape\"")
+            .replacingOccurrences(
+                of: "\"release_type\":\"album\"", with: "\"release_type\":\"mixtape\""
+            )
             .replacingOccurrences(of: "\"status\":\"ready\"", with: "\"status\":\"archived\"")
             .replacingOccurrences(of: "\"provider\":\"deezer\"", with: "\"provider\":\"tidal\"")
         let transport = StubTransport(json: body)

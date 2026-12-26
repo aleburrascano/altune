@@ -109,17 +109,13 @@ final class WireServer: @unchecked Sendable {
         ]
     }
 
+    private static var emptyContent: Schema.ArtistContentResponseDTO {
+        WireBody.artistContent(
+            topTracks: WireBody.content(items: []), albums: WireBody.content(items: []))
+    }
+
     private static var emptyAnswersBySuffix: [(String, StubTransport.Reply)] {
-        [
-            (
-                "/content",
-                .wire(
-                    200,
-                    WireBody.artistContent(
-                        topTracks: WireBody.content(items: []), albums: WireBody.content(items: []))
-                )
-            ),
-        ]
+        [("/content", .wire(200, emptyContent))]
     }
 
     private static func emptyAnswer(_ path: String) -> StubTransport.Reply {
