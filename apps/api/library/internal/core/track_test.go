@@ -8,7 +8,6 @@ import (
 	"altune/api/shared/ids"
 	"altune/api/shared/ids/idstest"
 	"altune/api/shared/music"
-	"encoding/json"
 	"errors"
 	"math"
 	"reflect"
@@ -470,21 +469,19 @@ func TestTrack_SetAcquisitionConfidence(t *testing.T) {
 	tests := []struct {
 		name       string
 		confidence float64
-		evidence   string
 		wantErr    bool
 	}{
-		{"zero", 0, `{"verdict":"hard"}`, false},
-		{"one", 1, `{"verdict":"hard"}`, false},
-		{"middle without evidence", 0.5, "", false},
-		{"above one", 1.01, `{}`, true},
-		{"below zero", -0.01, `{}`, true},
-		{"NaN", math.NaN(), `{}`, true},
-		{"malformed evidence", 0.5, `{"verdict":`, true},
+		{"zero", 0, false},
+		{"one", 1, false},
+		{"middle", 0.5, false},
+		{"above one", 1.01, true},
+		{"below zero", -0.01, true},
+		{"NaN", math.NaN(), true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			track := librarytest.Track(t)
-			err := track.SetAcquisitionConfidence(tt.confidence, json.RawMessage(tt.evidence))
+			err := track.SetAcquisitionConfidence(tt.confidence)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("err = %v, wantErr %v", err, tt.wantErr)
 			}
@@ -495,17 +492,14 @@ func TestTrack_SetAcquisitionConfidence(t *testing.T) {
 			if got := track.AcquisitionConfidence(); got != tt.confidence {
 				t.Errorf("AcquisitionConfidence() = %v, want %v", got, tt.confidence)
 			}
-			if got := string(track.AcquisitionEvidence()); got != tt.evidence {
-				t.Errorf("AcquisitionEvidence() = %q, want %q", got, tt.evidence)
-			}
 		})
 	}
 }
 
 func requireTrackUntouched(t *testing.T, track *core.Track) {
 	t.Helper()
-	if track.ConfidenceScore() != nil || track.EvidenceJSON() != nil {
-		t.Errorf("rejected call mutated the track: %v %s", track.ConfidenceScore(), track.EvidenceJSON())
+	if track.ConfidenceScore() != nil {
+		t.Errorf("rejected call mutated the track: %v", *track.ConfidenceScore())
 	}
 }
 
@@ -1434,17 +1428,15 @@ func TestTrack_AccessorsHandOutCopiesSoACallerCannotChangeTheTrack(t *testing.T)
 		Year:            &year,
 		FeaturedArtists: []core.FeaturedArtist{{Name: "Guest"}},
 		CatalogSources:  []core.CatalogSource{{Provider: "itunes", ExternalID: "1"}},
-		EvidenceJSON:    []byte(`{"a":1}`),
 	})
 
 	*track.Year() = 1
 	track.FeaturedArtists()[0].Name = "Changed"
 	track.CatalogSources()[0].Provider = "changed"
-	track.EvidenceJSON()[0] = 'X'
 	year = 2
 
 	if *track.Year() != 1984 || track.FeaturedArtists()[0].Name != "Guest" ||
-		track.CatalogSources()[0].Provider != "itunes" || string(track.EvidenceJSON()) != `{"a":1}` {
+		track.CatalogSources()[0].Provider != "itunes" {
 		t.Errorf("track changed through an accessor or the restored snapshot: %+v", track.Snapshot())
 	}
 }
@@ -1461,7 +1453,6 @@ func TestTrack_SnapshotRoundTripsEveryPersistedField(t *testing.T) {
 		s.ConfidenceScore, s.CatalogExplicit, s.AcquisitionStartedAt = &confidence, &explicit, &started
 		s.DownloadStatus = core.AcquisitionFailed
 		s.AudioVersion = "v2"
-		s.EvidenceJSON = []byte(`{"grade":"A"}`)
 		s.FeaturedArtists = []core.FeaturedArtist{{Name: "Guest", MBID: "mbid", DeezerID: 9, Role: "feat"}}
 		s.CatalogSources = []core.CatalogSource{{Provider: "itunes", ExternalID: "1", URL: "https://itunes/1"}}
 		s.AudioLengthMismatch = true

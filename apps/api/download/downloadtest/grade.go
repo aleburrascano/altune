@@ -2,7 +2,11 @@ package downloadtest
 
 import "altune/api/download/internal/core"
 
-type Grade = core.Grade
+type (
+	Grade               = core.Grade
+	AcquisitionEvidence = core.AcquisitionEvidence
+	InPlaceRecord       = core.InPlaceRecord
+)
 
 const (
 	Ungraded      = core.Ungraded

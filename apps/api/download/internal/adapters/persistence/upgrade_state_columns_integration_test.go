@@ -4,8 +4,6 @@ import (
 	"altune/api/download/internal/adapters/persistence"
 	"altune/api/download/internal/core"
 	"altune/api/shared/dbtest"
-	"altune/api/shared/errtest"
-	"context"
 	"encoding/json"
 	"testing"
 	"time"
@@ -19,6 +17,8 @@ const (
 	lastMigrationBeforeTheUpgradeColumns = "095_download_rejections_drop_track_uuid_index.sql"
 	rowsPastOneBackfillBatch             = 1500
 	floatNeedingEveryDigit               = 0.30000000000000004
+	lastMigrationBeforeTheEvidenceDrops  = "105_download_acquisition_evidence_backfill.sql"
+	upgradeStateEvidenceDrop             = "106_download_upgrade_state_drop_evidence.sql"
 )
 
 var upgradeColumnsMigrations = []string{
@@ -197,134 +197,6 @@ func seedTriedStates(t *testing.T, pool *pgxpool.Pool, rows int) {
 	}
 }
 
-type progressWrite struct {
-	name  string
-	write func(context.Context, *persistence.PostgresUpgradeStore, sharedids.TrackId) error
-}
-
-func progressWrites() []progressWrite {
-	settle := func(evidence core.EvidenceFate, keys ...core.SourceKey) func(context.Context, *persistence.PostgresUpgradeStore, sharedids.TrackId) error {
-		return func(ctx context.Context, store *persistence.PostgresUpgradeStore, id sharedids.TrackId) error {
-			return store.SettleAcquisition(ctx, id, core.NoClaim, core.UpgradeSettlement{RejectedSourceKeys: keys, Evidence: evidence})
-		}
-	}
-	inPlace := func(record core.InPlaceRecord) func(context.Context, *persistence.PostgresUpgradeStore, sharedids.TrackId) error {
-		return func(ctx context.Context, store *persistence.PostgresUpgradeStore, id sharedids.TrackId) error {
-			return store.RecordInPlaceState(ctx, id, record)
-		}
-	}
-	attempt := func(noted core.UpgradeAttempt) func(context.Context, *persistence.PostgresUpgradeStore, sharedids.TrackId) error {
-		return func(ctx context.Context, store *persistence.PostgresUpgradeStore, id sharedids.TrackId) error {
-			_, err := store.NoteAttempt(ctx, id, noted)
-			return errtest.Surface(err)
-		}
-	}
-	return []progressWrite{
-		{"note a counted attempt", attempt(core.UpgradeAttempt{RejectedSourceKey: "yt:a", CountsAsTry: true, Outcome: "no_better_source"})},
-		{"note an attempt that does not count", attempt(core.UpgradeAttempt{Outcome: "failed"})},
-		{"give up", func(ctx context.Context, store *persistence.PostgresUpgradeStore, id sharedids.TrackId) error {
-			return store.GiveUp(ctx, id, 3, "nothing better")
-		}},
-		{"note an in-place failure", func(ctx context.Context, store *persistence.PostgresUpgradeStore, id sharedids.TrackId) error {
-			_, err := store.NoteInPlaceError(ctx, id)
-			return errtest.Surface(err)
-		}},
-		{"record the in-place state with a basis and a rate", inPlace(core.InPlaceRecord{Generation: 2, Basis: "acoustid", BitErrorRate: floatNeedingEveryDigit})},
-		{"record the in-place state with no basis and no rate", inPlace(core.InPlaceRecord{Generation: 3})},
-		{"settle and keep the progress", settle(core.KeepEvidence, "yt:b")},
-		{"settle and reset the progress", settle(core.ResetEvidence)},
-	}
-}
-
-const (
-	oldColourReadUpgradeStateSQL = `
-SELECT rejected_source_keys, upgrade_tried_at, COALESCE(upgrade_tries, 0), COALESCE(upgrade_last_outcome, ''),
-	COALESCE(best_available_generation, 0), COALESCE(best_available_reason, ''), best_available_at,
-	COALESCE(in_place_generation, 0), in_place_at, COALESCE(in_place_basis, ''),
-	COALESCE(in_place_bit_error_rate, 0), COALESCE(in_place_failures, 0)
-FROM download_upgrade_state WHERE track_id = $1`
-
-	oldColourWriteProgressJSONSQL = `
-UPDATE download_upgrade_state SET evidence = jsonb_strip_nulls(jsonb_build_object(
-	'upgrade_tried_at', upgrade_tried_at,
-	'upgrade_tries', upgrade_tries,
-	'upgrade_last_outcome', upgrade_last_outcome,
-	'best_available_generation', best_available_generation,
-	'best_available_reason', best_available_reason,
-	'best_available_at', best_available_at,
-	'in_place_generation', in_place_generation,
-	'in_place_at', in_place_at,
-	'in_place_basis', in_place_basis,
-	'in_place_bit_error_rate', in_place_bit_error_rate,
-	'in_place_failures', in_place_failures))
-WHERE track_id = $1`
-
-	staleOldReleaseJSON = `{"upgrade_tries": 7, "in_place_generation": 9}`
-)
-
-func oldColourReads(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId) core.UpgradeProgress {
-	t.Helper()
-	var keys []core.SourceKey
-	var p core.UpgradeProgress
-	var triedAt, bestAvailableAt, inPlaceAt *time.Time
-	if err := pool.QueryRow(t.Context(), oldColourReadUpgradeStateSQL, id.UUID()).Scan(&keys,
-		&triedAt, &p.Tries, &p.LastOutcome, &p.BestAvailableGeneration, &p.BestAvailableReason, &bestAvailableAt,
-		&p.InPlaceGeneration, &inPlaceAt, &p.InPlaceBasis, &p.InPlaceBitErrorRate, &p.InPlaceFailures); err != nil {
-		t.Fatalf("bffb8913e's read of the upgrade state: %v", err)
-	}
-	p.TriedAt, p.BestAvailableAt, p.InPlaceAt = timeOrZero(triedAt), timeOrZero(bestAvailableAt), timeOrZero(inPlaceAt)
-	return p
-}
-
-func storedJSON(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId) string {
-	t.Helper()
-	var stored string
-	if err := pool.QueryRow(t.Context(), `SELECT evidence::text FROM download_upgrade_state WHERE track_id = $1`, id.UUID()).Scan(&stored); err != nil {
-		t.Fatalf("read the stored JSON: %v", err)
-	}
-	return stored
-}
-
-func writeAndCompare(t *testing.T, pool *pgxpool.Pool, write progressWrite, id sharedids.TrackId) {
-	t.Helper()
-	store := persistence.NewPostgresUpgradeStore(pool)
-	jsonBefore := ""
-	if rowExists(t, pool, id) {
-		jsonBefore = storedJSON(t, pool, id)
-	}
-	if err := write.write(t.Context(), store, id); err != nil {
-		t.Fatalf("%s = %v", write.name, err)
-	}
-	if jsonBefore == "" {
-		jsonBefore = "{}"
-	}
-	if got := storedJSON(t, pool, id); got != jsonBefore {
-		t.Errorf("%s left the JSON %s, want it untouched as %s: the new code writes only the columns", write.name, got, jsonBefore)
-	}
-	state, err := store.State(t.Context(), id)
-	if err != nil {
-		t.Fatalf("State = %v", err)
-	}
-	if old := oldColourReads(t, pool, id); !sameUpgradeProgress(old, state.Progress) {
-		t.Errorf("after %s bffb8913e reads %+v, the new code %+v", write.name, old, state.Progress)
-	}
-	if _, err := pool.Exec(t.Context(), oldColourWriteProgressJSONSQL, id.UUID()); err != nil {
-		t.Fatalf("bffb8913e's JSON write after %s = %v, want nil", write.name, err)
-	}
-	if again, err := store.State(t.Context(), id); err != nil || !sameUpgradeProgress(again.Progress, state.Progress) {
-		t.Errorf("after bffb8913e's JSON write State = %+v, %v, want the columns unchanged at %+v", again.Progress, err, state.Progress)
-	}
-}
-
-func rowExists(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId) bool {
-	t.Helper()
-	var rows int
-	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM download_upgrade_state WHERE track_id = $1`, id.UUID()).Scan(&rows); err != nil {
-		t.Fatalf("count the upgrade state rows: %v", err)
-	}
-	return rows == 1
-}
-
 func TestUpgradeStateColumnsTrigger_IsGone(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
@@ -335,34 +207,29 @@ func TestUpgradeStateColumnsTrigger_IsGone(t *testing.T) {
 	if functionExists(t, pool, "download_upgrade_state_columns_from_evidence") {
 		t.Error("download_upgrade_state_columns_from_evidence() is still there")
 	}
-	if !columnExists(t, pool, "download_upgrade_state", "evidence") {
-		t.Error("download_upgrade_state.evidence is gone, but bffb8913e still writes it while it drains")
-	}
 }
 
-func TestPostgresUpgradeStore_WritesOnlyTheColumnsWithNoTriggerAndTheOldColourReadsThemTheSame(t *testing.T) {
+func TestUpgradeStateEvidenceDrop_RunsTwiceOnAStateTheOldReleaseLeftAndKeepsItsProgress(t *testing.T) {
 	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	dbtest.ExclusiveAcquisitionQueue(t, pool)
-	sequence := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeC), sourceURL: sourceURL("sequence")})
-	for _, write := range progressWrites() {
-		t.Run(write.name+" on a track with no state", func(t *testing.T) {
-			id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{sourceURL: sourceURL("first")})
-			if rowExists(t, pool, id) {
-				t.Fatal("the track has an upgrade state row, want none so the write takes its insert path")
-			}
-			writeAndCompare(t, pool, write, id)
-			writeAndCompare(t, pool, write, id)
-		})
-		t.Run(write.name+" after every earlier write", func(t *testing.T) {
-			writeAndCompare(t, pool, write, sequence)
-		})
-		t.Run(write.name+" on a row the old release left with JSON", func(t *testing.T) {
-			id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{sourceURL: sourceURL("stale")})
-			if _, err := pool.Exec(t.Context(), `INSERT INTO download_upgrade_state (track_id, evidence) VALUES ($1, $2::jsonb)`, id.UUID(), staleOldReleaseJSON); err != nil {
-				t.Fatalf("store the old release's JSON: %v", err)
-			}
-			writeAndCompare(t, pool, write, id)
-		})
+	pool := dbtest.PoolMigratedThrough(t, lastMigrationBeforeTheEvidenceDrops)
+	id := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{sourceURL: sourceURL("dropped")})
+	tried := time.Date(2026, 12, 2, 8, 15, 30, 0, time.UTC)
+	if _, err := pool.Exec(t.Context(), `INSERT INTO download_upgrade_state (track_id, evidence, upgrade_tries, upgrade_tried_at, rejected_source_keys)
+		VALUES ($1, '{"upgrade_tries": 7}'::jsonb, 2, $2, '{yt:a}')`, id.UUID(), tried); err != nil {
+		t.Fatalf("store a state with the JSON the old release left: %v", err)
+	}
+
+	dbtest.RunMigration(t, pool, upgradeStateEvidenceDrop)
+	dbtest.RunMigration(t, pool, upgradeStateEvidenceDrop)
+
+	if columnExists(t, pool, "download_upgrade_state", "evidence") {
+		t.Error("download_upgrade_state.evidence is still there")
+	}
+	state, err := persistence.NewPostgresUpgradeStore(pool).State(t.Context(), id)
+	if err != nil {
+		t.Fatalf("State = %v", err)
+	}
+	if state.Progress.Tries != 2 || !state.Progress.TriedAt.Equal(tried) || len(state.RejectedSourceKeys) != 1 {
+		t.Errorf("state after the drop = %+v, want 2 tries at %v and the rejected key kept", state, tried)
 	}
 }

@@ -12,7 +12,6 @@ import (
 	"altune/api/shared/music"
 	"altune/api/shared/timingtest"
 	"context"
-	"encoding/json"
 	"errors"
 	"maps"
 	"strings"
@@ -735,7 +734,7 @@ func TestPostgresTrackRepo_AddSameKeyAfterCommit(t *testing.T) {
 	}
 }
 
-func TestPostgresTrackRepo_Update_RoundTripsAcquisitionConfidenceAndEvidence(t *testing.T) {
+func TestPostgresTrackRepo_Update_RoundTripsAcquisitionConfidence(t *testing.T) {
 	pool := dbtest.Pool(t)
 	repo := persistence.NewPostgresTrackRepository(pool, librarytest.DiscardDBCallMetrics())
 	ctx := t.Context()
@@ -750,12 +749,11 @@ func TestPostgresTrackRepo_Update_RoundTripsAcquisitionConfidenceAndEvidence(t *
 	if err != nil || before == nil {
 		t.Fatalf("GetByID before: %v %v", before, err)
 	}
-	if before.ConfidenceScore() != nil || before.EvidenceJSON() != nil {
-		t.Fatalf("fresh track carries confidence %v evidence %s", before.ConfidenceScore(), before.EvidenceJSON())
+	if before.ConfidenceScore() != nil {
+		t.Fatalf("fresh track carries confidence %v", *before.ConfidenceScore())
 	}
 
-	evidence := `{"verdict": "hard", "acoustid_score": 0.9, "source_title": "Song"}`
-	if err := track.SetAcquisitionConfidence(0.5, json.RawMessage(evidence)); err != nil {
+	if err := track.SetAcquisitionConfidence(0.5); err != nil {
 		t.Fatalf("SetAcquisitionConfidence: %v", err)
 	}
 	if err := repo.Update(ctx, track, track.Version()); err != nil {
@@ -768,13 +766,6 @@ func TestPostgresTrackRepo_Update_RoundTripsAcquisitionConfidenceAndEvidence(t *
 	}
 	if got.AcquisitionConfidence() != 0.5 {
 		t.Errorf("confidence = %v, want 0.5", got.AcquisitionConfidence())
-	}
-	var stored map[string]any
-	if err := json.Unmarshal(got.AcquisitionEvidence(), &stored); err != nil {
-		t.Fatalf("evidence not JSON: %v (%q)", err, got.AcquisitionEvidence())
-	}
-	if stored["verdict"] != "hard" || stored["source_title"] != "Song" {
-		t.Errorf("evidence = %v", stored)
 	}
 }
 

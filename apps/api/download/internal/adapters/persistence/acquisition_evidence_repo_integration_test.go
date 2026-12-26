@@ -32,9 +32,9 @@ func (e committingEvidence) NewTrack(t *testing.T) sharedids.TrackId {
 	return insertTrackWithEvidence(t, e.pool, nil)
 }
 
-func TestPostgresAcquisitionEvidence_KeepsTheAcquisitionEvidenceContractWithNoTriggerToHelp(t *testing.T) {
+func TestPostgresAcquisitionEvidence_KeepsTheAcquisitionEvidenceContract(t *testing.T) {
 	dbtest.RequireIntegration(t)
-	pool := dbtest.PoolMigratedThrough(t, evidenceTableMigration)
+	pool := dbtest.Pool(t)
 	contracttest.AcquisitionEvidenceContract(t, func(*testing.T) contracttest.AcquisitionEvidenceUnderTest {
 		return committingEvidence{persistence.NewPostgresAcquisitionEvidence(pool), pool}
 	})
@@ -42,7 +42,7 @@ func TestPostgresAcquisitionEvidence_KeepsTheAcquisitionEvidenceContractWithNoTr
 
 func TestPostgresAcquisitionEvidence_StagingForADeletedTrackFailsAsAMissingTrack(t *testing.T) {
 	dbtest.RequireIntegration(t)
-	pool := dbtest.PoolMigratedThrough(t, evidenceTableMigration)
+	pool := dbtest.Pool(t)
 	evidence := committingEvidence{persistence.NewPostgresAcquisitionEvidence(pool), pool}
 
 	err := evidence.Commit(t, evidence.Stage(sharedids.TrackIdFromUUID(sharedids.Real()), storedEvidenceShapes()[0].want))
@@ -54,7 +54,7 @@ func TestPostgresAcquisitionEvidence_StagingForADeletedTrackFailsAsAMissingTrack
 
 func TestPostgresAcquisitionEvidence_AMismatchedUserUploadStaysFlaggedWhenALaterVerdictFindsNone(t *testing.T) {
 	dbtest.RequireIntegration(t)
-	pool := dbtest.PoolMigratedThrough(t, evidenceTableMigration)
+	pool := dbtest.Pool(t)
 	evidence := persistence.NewPostgresAcquisitionEvidence(pool)
 	id := insertTrackWithEvidence(t, pool, nil)
 	verdict := func(mismatch bool) {
@@ -70,6 +70,6 @@ func TestPostgresAcquisitionEvidence_AMismatchedUserUploadStaysFlaggedWhenALater
 	verdict(false)
 
 	if !uploadMismatchOf(t, pool, id) {
-		t.Error("user_upload_mismatch after a mismatch and a later verdict without one = false, want it kept, as library's JSON keeps it")
+		t.Error("user_upload_mismatch after a mismatch and a later verdict without one = false, want it kept: it is a fact about the file")
 	}
 }

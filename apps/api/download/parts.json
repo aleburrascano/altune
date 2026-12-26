@@ -26,8 +26,7 @@
   ],
   "storage": [
     "internal/adapters/memory",
-    "internal/adapters/persistence",
-    "internal/adapters/evidence"
+    "internal/adapters/persistence"
   ],
   "pipeline": [
     "internal/shell/pipeline"

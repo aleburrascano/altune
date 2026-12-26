@@ -509,12 +509,16 @@ func (w *jobWorld) audioFiles(t *testing.T) string {
 	return fmt.Sprint(files)
 }
 
-func (w *jobWorld) seedTrack(t *testing.T, id ids.TrackId, owner ids.UserId, status, audioRef, sourceURL, evidence string) {
+func (w *jobWorld) seedTrack(t *testing.T, id ids.TrackId, owner ids.UserId, status, audioRef, sourceURL, grade string) {
 	t.Helper()
 	mustExec(t, w.pool, `INSERT INTO tracks
-		(id, user_id, title, artist, dedup_key, acquisition_status, audio_ref, audio_source_url, acquisition_evidence, acquisition_started_at)
-		VALUES ($1, $2, $3, 'Seed Artist', $3, $4, NULLIF($5, ''), NULLIF($6, ''), NULLIF($7, '')::jsonb, now() - interval '1 hour')`,
-		id.UUID(), owner.UUID(), "track-"+id.String(), status, audioRef, sourceURL, evidence)
+		(id, user_id, title, artist, dedup_key, acquisition_status, audio_ref, audio_source_url, acquisition_started_at)
+		VALUES ($1, $2, $3, 'Seed Artist', $3, $4, NULLIF($5, ''), NULLIF($6, ''), now() - interval '1 hour')`,
+		id.UUID(), owner.UUID(), "track-"+id.String(), status, audioRef, sourceURL)
+	if grade != "" {
+		mustExec(t, w.pool, `INSERT INTO download_acquisition_evidence (track_id, grade) VALUES ($1, $2)
+			ON CONFLICT (track_id) DO UPDATE SET grade = EXCLUDED.grade`, id.UUID(), grade)
+	}
 }
 
 func (w *jobWorld) seedSearchEvent(t *testing.T, owner ids.UserId, eventType, ago, payload string) {
@@ -568,7 +572,7 @@ func (w *jobWorld) seedOrphanedAudio(t *testing.T) {
 	w.writeAudio(t, "orphan-unused.mp3")
 	w.writeAudio(t, "orphan-kept.mp3")
 	keptBy := ids.NewTrackId()
-	w.seedTrack(t, keptBy, w.orphanOwner, "ready", "orphan-kept.mp3", "", `{"grade":"A_user"}`)
+	w.seedTrack(t, keptBy, w.orphanOwner, "ready", "orphan-kept.mp3", "", "A_user")
 	for _, ref := range []string{"orphan-unused.mp3", "orphan-kept.mp3"} {
 		mustExec(t, w.pool, `INSERT INTO orphaned_audio (audio_ref, user_id, track_id) VALUES ($1, $2, $3)`, ref, w.orphanOwner.UUID(), ids.NewTrackId().UUID())
 	}
@@ -700,7 +704,7 @@ func (w *jobWorld) unqueuedTrackState(t *testing.T) string {
 func (w *jobWorld) seedUpgradableTrack(t *testing.T) {
 	t.Helper()
 	w.writeAudio(t, "upgrade.mp3")
-	w.seedTrack(t, w.upgradeTrack, w.upgradeOwner, "ready", "upgrade.mp3", "https://source.test/upgrade", `{"grade":"D"}`)
+	w.seedTrack(t, w.upgradeTrack, w.upgradeOwner, "ready", "upgrade.mp3", "https://source.test/upgrade", "D")
 }
 
 func (w *jobWorld) upgradableTrackState(t *testing.T) string {
@@ -710,7 +714,7 @@ func (w *jobWorld) upgradableTrackState(t *testing.T) string {
 
 func (w *jobWorld) seedMissingAudioTrack(t *testing.T) {
 	t.Helper()
-	w.seedTrack(t, w.recoverTrack, w.recoverOwner, "ready", "recover-missing.mp3", "", `{"grade":"A_user"}`)
+	w.seedTrack(t, w.recoverTrack, w.recoverOwner, "ready", "recover-missing.mp3", "", "A_user")
 }
 
 func (w *jobWorld) recoverMissingAudio(rig *jobRig) func(t *testing.T) {

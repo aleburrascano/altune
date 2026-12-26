@@ -12,9 +12,8 @@ import (
 
 type InPlaceVerdicts struct {
 	FileChanged bool
-	MirrorFails error
+	LockFails   error
 	Locked      []core.AudioRef
-	Mirrored    []core.Grade
 }
 
 var _ ports.InPlaceVerdicts = (*InPlaceVerdicts)(nil)
@@ -25,13 +24,6 @@ func (v *InPlaceVerdicts) LockCheckedFile(_ ids.TrackId, audioRef core.AudioRef)
 		if v.FileChanged {
 			return database.ErrRowChanged
 		}
-		return nil
-	})
-}
-
-func (v *InPlaceVerdicts) MirrorInPlaceVerdict(_ ids.TrackId, _ core.InPlaceRecord, grade core.Grade) database.Step {
-	return database.StepOf(func(context.Context, pgx.Tx) error {
-		v.Mirrored = append(v.Mirrored, grade)
-		return v.MirrorFails
+		return v.LockFails
 	})
 }

@@ -6,12 +6,12 @@ import (
 	"altune/api/download/internal/contracttest"
 	"altune/api/download/internal/core"
 	"altune/api/shared/clock"
+	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/errtest"
 	"altune/api/shared/timingtest"
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -20,35 +20,38 @@ import (
 
 	sharedids "altune/api/shared/ids"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type readyTrackSpec struct {
-	evidence  string
-	state     *core.UpgradeProgress
-	sourceURL *string
+	evidence         *core.AcquisitionEvidence
+	staleLibraryJSON string
+	state            *core.UpgradeProgress
+	sourceURL        *string
 }
 
 func insertUpgradableTrack(ctx context.Context, t *testing.T, pool *pgxpool.Pool, spec readyTrackSpec) sharedids.TrackId {
 	t.Helper()
 	id := sharedids.TrackIdFromUUID(sharedids.Real())
-	var evidence any
 	state := spec.state
-	if spec.evidence != "" {
-		evidence = spec.evidence
+	if spec.evidence != nil {
 		state = cmp.Or(state, &core.UpgradeProgress{})
 	}
 	_, err := pool.Exec(ctx,
 		`INSERT INTO tracks (id, user_id, title, artist, album, dedup_key, acquisition_status, audio_ref, audio_source_url, acquisition_evidence)
-		 VALUES ($1, $2, 'Blinding Lights', 'The Weeknd', 'After Hours', $3, 'ready', $4, $5, $6::jsonb)`,
-		id.UUID(), sharedids.Real(), sharedids.Real().String(), "u/"+id.String()+".mp3", spec.sourceURL, evidence)
+		 VALUES ($1, $2, 'Blinding Lights', 'The Weeknd', 'After Hours', $3, 'ready', $4, $5, NULLIF($6, '')::jsonb)`,
+		id.UUID(), sharedids.Real(), sharedids.Real().String(), "u/"+id.String()+".mp3", spec.sourceURL, spec.staleLibraryJSON)
 	if err != nil {
 		t.Fatalf("insert ready track: %v", err)
 	}
 	t.Cleanup(func() {
 		_, _ = pool.Exec(timingtest.CleanupContextOf(ctx, t), `DELETE FROM tracks WHERE id = $1`, id.UUID())
 	})
+	if spec.evidence != nil {
+		storeEvidenceRow(ctx, t, pool, id, *spec.evidence)
+	}
 	if state != nil {
 		insertUpgradeProgress(ctx, t, pool, id, *state)
 	}
@@ -92,12 +95,20 @@ func sourceURL(id string) *string {
 	return &url
 }
 
-func evidenceOf(g core.Grade) string {
-	return string(downloadtest.StoredEvidence(core.AcquisitionEvidence{Grade: g}))
+func storeEvidenceRow(ctx context.Context, t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId, evidence core.AcquisitionEvidence) {
+	t.Helper()
+	stage := persistence.NewPostgresAcquisitionEvidence(pool).Stage(id, evidence)
+	if err := database.InTx(ctx, pool, func(tx pgx.Tx) error { return stage.Run(ctx, tx) }); err != nil {
+		t.Fatalf("store download's evidence row: %v", err)
+	}
 }
 
-func lowBitrateEvidence(format core.SourceFormat) string {
-	return string(downloadtest.StoredEvidence(core.AcquisitionEvidence{Grade: core.GradeA, SourceFormatID: format.ID, SourceKbps: format.Kbps}))
+func evidenceOf(g core.Grade) *core.AcquisitionEvidence {
+	return &core.AcquisitionEvidence{Grade: g}
+}
+
+func lowBitrateEvidence(format core.SourceFormat) *core.AcquisitionEvidence {
+	return &core.AcquisitionEvidence{Grade: core.GradeA, SourceFormatID: format.ID, SourceKbps: format.Kbps}
 }
 
 func selectionOf(limit int) core.UpgradeSelection {
@@ -366,7 +377,7 @@ func TestPostgresUpgradeStore_NoteAttemptCountsTriesAndRemembersTheRejectedSourc
 	}
 	var keys []string
 	var grade string
-	if err := pool.QueryRow(ctx, `SELECT s.rejected_source_keys, t.acquisition_evidence->>'grade' FROM tracks t JOIN download_upgrade_state s ON s.track_id = t.id WHERE t.id = $1`, id.UUID()).Scan(&keys, &grade); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT s.rejected_source_keys, e.grade FROM download_acquisition_evidence e JOIN download_upgrade_state s ON s.track_id = e.track_id WHERE e.track_id = $1`, id.UUID()).Scan(&keys, &grade); err != nil {
 		t.Fatalf("read track: %v", err)
 	}
 	if !slices.Equal(keys, []string{"youtube:aaa", "youtube:bbb"}) {
@@ -730,17 +741,14 @@ func insertRow(t *testing.T, pool *pgxpool.Pool, row core.UpgradeRow) sharedids.
 	if row.SourceURL != "" {
 		url = row.SourceURL
 	}
-	trackJSON, err := json.Marshal(trackEvidenceOf(row))
-	if err != nil {
-		t.Fatalf("encode track evidence: %v", err)
-	}
 	if _, err := pool.Exec(ctx,
-		`INSERT INTO tracks (id, user_id, title, artist, album, dedup_key, acquisition_status, audio_ref, audio_source_url, acquisition_evidence)
-		 VALUES ($1, $2, 'Blinding Lights', 'The Weeknd', 'After Hours', $3, $4, $5, $6, $7::jsonb)`,
-		id.UUID(), sharedids.Real(), sharedids.Real().String(), status, audioRef, url, string(trackJSON)); err != nil {
+		`INSERT INTO tracks (id, user_id, title, artist, album, dedup_key, acquisition_status, audio_ref, audio_source_url)
+		 VALUES ($1, $2, 'Blinding Lights', 'The Weeknd', 'After Hours', $3, $4, $5, $6)`,
+		id.UUID(), sharedids.Real(), sharedids.Real().String(), status, audioRef, url); err != nil {
 		t.Fatalf("insert track: %v", err)
 	}
 	t.Cleanup(func() { _, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM tracks WHERE id = $1`, id.UUID()) })
+	storeEvidenceRow(ctx, t, pool, id, core.AcquisitionEvidence{Grade: row.Grade, SourceFormatID: row.SourceFormatID, SourceKbps: row.SourceKbps})
 	insertUpgradeProgress(ctx, t, pool, id, upgradeProgressOf(row))
 	if !row.JobQueued {
 		return id
@@ -751,20 +759,6 @@ func insertRow(t *testing.T, pool *pgxpool.Pool, row core.UpgradeRow) sharedids.
 		t.Fatalf("insert queued job: %v", err)
 	}
 	return id
-}
-
-func trackEvidenceOf(row core.UpgradeRow) map[string]any {
-	evidence := map[string]any{}
-	if row.Grade != "" {
-		evidence["grade"] = string(row.Grade)
-	}
-	if row.SourceFormatID != "" {
-		evidence["source_format_id"] = row.SourceFormatID
-	}
-	if row.SourceKbps != 0 {
-		evidence["source_kbps"] = row.SourceKbps
-	}
-	return evidence
 }
 
 func upgradeProgressOf(row core.UpgradeRow) core.UpgradeProgress {
@@ -885,28 +879,23 @@ func TestPostgresUpgradeStore_CandidatesFollowTheGradeOrderOfTheGradeList(t *tes
 	}
 }
 
-func overwriteEvidenceRow(t *testing.T, pool *pgxpool.Pool, id sharedids.TrackId, grade, formatID string, kbps int) {
-	t.Helper()
-	if _, err := pool.Exec(t.Context(),
-		`UPDATE download_acquisition_evidence SET grade = NULLIF($2, ''), source_format_id = $3, source_kbps = $4 WHERE track_id = $1`,
-		id.UUID(), grade, formatID, kbps); err != nil {
-		t.Fatalf("write download's own evidence row: %v", err)
-	}
-}
-
 func TestPostgresUpgradeStore_CandidatesReadTheGradeAndFormatFromDownloadsOwnEvidence(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	dbtest.ExclusiveAcquisitionQueue(t, pool)
 	store := persistence.NewPostgresUpgradeStore(pool)
-	weakInTable := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeAUser), sourceURL: sourceURL("table-f")})
-	overwriteEvidenceRow(t, pool, weakInTable, string(core.GradeF), "", 0)
-	settledInTable := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeF), sourceURL: sourceURL("table-a-user")})
-	overwriteEvidenceRow(t, pool, settledInTable, string(core.GradeAUser), "", 0)
-	muxedInTable := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeA), sourceURL: sourceURL("table-muxed")})
-	overwriteEvidenceRow(t, pool, muxedInTable, string(core.GradeA), core.LowBitrateSourceFormatID, 0)
-	thinInTable := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{evidence: evidenceOf(core.GradeA), sourceURL: sourceURL("table-thin")})
-	overwriteEvidenceRow(t, pool, thinInTable, string(core.GradeA), "140", 64)
+	weakInTable := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{
+		staleLibraryJSON: `{"grade": "A_user"}`, evidence: evidenceOf(core.GradeF), sourceURL: sourceURL("table-f"),
+	})
+	settledInTable := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{
+		staleLibraryJSON: `{"grade": "F"}`, evidence: evidenceOf(core.GradeAUser), sourceURL: sourceURL("table-a-user"),
+	})
+	muxedInTable := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{
+		staleLibraryJSON: `{"grade": "A"}`, evidence: lowBitrateEvidence(core.SourceFormat{ID: core.LowBitrateSourceFormatID}), sourceURL: sourceURL("table-muxed"),
+	})
+	thinInTable := insertUpgradableTrack(t.Context(), t, pool, readyTrackSpec{
+		staleLibraryJSON: `{"grade": "A"}`, evidence: lowBitrateEvidence(core.SourceFormat{ID: "140", Kbps: 64}), sourceURL: sourceURL("table-thin"),
+	})
 	selection := selectionOf(10)
 	selection.LowBitrateFloorKbps = 128
 

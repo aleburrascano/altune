@@ -3,8 +3,8 @@ package librarytest
 import (
 	"altune/api/library/internal/adapters/memory"
 	"altune/api/library/internal/core"
-	"altune/api/shared/clock"
 	"altune/api/shared/ids"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -41,10 +41,20 @@ func SeedReadyTrack(t memory.TB, repo *memory.TrackRepo, userId ids.UserId, titl
 
 func SeedPlaylist(t memory.TB, repo *memory.PlaylistRepo, userId ids.UserId, name string) *core.Playlist {
 	t.Helper()
-	playlist, err := core.NewPlaylist(userId, name, clock.Now(), randomIDs)
+	playlist, err := core.NewPlaylist(userId, name, nextSeedStamp(repo), randomIDs)
 	if err != nil {
 		t.Fatalf("seedPlaylist: %v", err)
 	}
 	repo.Seed(playlist)
 	return playlist
+}
+
+func nextSeedStamp(repo *memory.PlaylistRepo) time.Time {
+	stamp := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+	for _, held := range repo.Playlists {
+		if after := held.CreatedAt.Add(time.Second); after.After(stamp) {
+			stamp = after
+		}
+	}
+	return stamp
 }

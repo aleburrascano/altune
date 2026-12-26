@@ -29,12 +29,6 @@ func (f *fakeVerdicts) LockCheckedFile(ids.TrackId, core.AudioRef) database.Step
 		case !f.recorded:
 			return database.ErrRowChanged
 		}
-		return nil
-	})
-}
-
-func (f *fakeVerdicts) MirrorInPlaceVerdict(ids.TrackId, core.InPlaceRecord, core.Grade) database.Step {
-	return database.StepOf(func(context.Context, pgx.Tx) error {
 		f.calls++
 		return nil
 	})

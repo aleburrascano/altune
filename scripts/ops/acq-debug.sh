@@ -147,7 +147,7 @@ SQL
   for id in $ids; do
     db -x -v id="$id" <<'SQL'
 SELECT t.id, t.title, t.artist, t.album, t.duration_seconds, t.acquisition_status, t.failure_reason,
-       t.acquisition_provenance, t.acquisition_confidence, t.acquisition_evidence,
+       t.acquisition_provenance, t.acquisition_confidence, to_jsonb(e) - 'track_id' AS acquisition_evidence,
        s.upgrade_tried_at, s.upgrade_tries, s.upgrade_last_outcome,
        s.best_available_generation, s.best_available_reason, s.best_available_at,
        s.in_place_generation, s.in_place_at, s.in_place_basis, s.in_place_bit_error_rate, s.in_place_failures,
@@ -155,6 +155,7 @@ SELECT t.id, t.title, t.artist, t.album, t.duration_seconds, t.acquisition_statu
        j.job_kind, j.available_at, j.lease_until, j.attempts, j.run_attempts, j.fault_streak,
        t.added_at, t.acquisition_started_at, t.audio_ref IS NOT NULL AS has_audio
   FROM tracks t
+  LEFT JOIN download_acquisition_evidence e ON e.track_id = t.id
   LEFT JOIN download_upgrade_state s ON s.track_id = t.id
   LEFT JOIN download_jobs j ON j.track_id = t.id
  WHERE t.id = :'id';

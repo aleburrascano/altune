@@ -4,6 +4,7 @@ import (
 	"altune/api/download/internal/core"
 	"context"
 	"errors"
+	"math"
 	"testing"
 )
 
@@ -68,6 +69,29 @@ func TestJob_OnlyASchedulerOwnedJobTreatsItsContextEndingAsTheSchedulersDoing(t 
 			}
 			if got := tc.job.HandedOverByScheduler(ctx); got != tc.wantHandedOff {
 				t.Errorf("HandedOverByScheduler = %v, want %v", got, tc.wantHandedOff)
+			}
+		})
+	}
+}
+
+func TestAcquisitionEvidence_IsStorableOnlyWithAFiniteScoreAndLengthGap(t *testing.T) {
+	gap := func(seconds float64) *float64 { return &seconds }
+	cases := []struct {
+		name     string
+		evidence core.AcquisitionEvidence
+		want     bool
+	}{
+		{"a score and a gap", core.AcquisitionEvidence{FingerprintScore: 0.9, DurationDeltaSeconds: gap(-1.5)}, true},
+		{"no gap measured", core.AcquisitionEvidence{FingerprintScore: 0.9}, true},
+		{"a score that is not a number", core.AcquisitionEvidence{FingerprintScore: math.NaN()}, false},
+		{"an infinite score", core.AcquisitionEvidence{FingerprintScore: math.Inf(1)}, false},
+		{"a gap that is not a number", core.AcquisitionEvidence{DurationDeltaSeconds: gap(math.NaN())}, false},
+		{"an infinite gap", core.AcquisitionEvidence{DurationDeltaSeconds: gap(math.Inf(-1))}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.evidence.Storable(); got != tc.want {
+				t.Errorf("Storable() = %v, want %v", got, tc.want)
 			}
 		})
 	}

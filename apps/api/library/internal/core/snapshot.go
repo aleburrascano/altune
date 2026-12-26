@@ -3,7 +3,6 @@ package core
 import (
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
-	"encoding/json"
 	"slices"
 	"time"
 )
@@ -32,7 +31,6 @@ type TrackSnapshot struct {
 	DownloadProvenance   *string
 	AudioSourceURL       *string
 	ConfidenceScore      *float64
-	EvidenceJSON         json.RawMessage
 	CatalogDuration      music.TrackLength
 	CatalogMBID          *MBID
 	CatalogExplicit      *bool
@@ -61,7 +59,6 @@ func RestoreTrack(s TrackSnapshot) *Track {
 			downloadProvenance:   clonePtr(s.DownloadProvenance),
 			audioSourceURL:       clonePtr(s.AudioSourceURL),
 			confidenceScore:      clonePtr(s.ConfidenceScore),
-			evidenceJSON:         slices.Clone(s.EvidenceJSON),
 			acquisitionStartedAt: clonePtr(s.AcquisitionStartedAt),
 			acquisitionFence:     s.AcquisitionFence,
 		},
