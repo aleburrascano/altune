@@ -399,6 +399,7 @@ func (s *fakeSession) Release() {
 func (s *fakeSession) Discard(context.Context) error {
 	s.mu.Lock()
 	s.calls.discards++
+	s.letGo()
 	s.mu.Unlock()
 	s.releasedAt.fire()
 	return nil
