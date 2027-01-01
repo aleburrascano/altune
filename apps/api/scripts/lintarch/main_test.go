@@ -4,6 +4,7 @@ import (
 	"altune/api/shared/background"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -421,6 +422,62 @@ func TestMigrationsLeaveTheTablesPostgresWouldHave(t *testing.T) {
 				t.Fatalf("exit = %d, tables %q, want %q", code, out, tc.want)
 			}
 		})
+	}
+}
+
+type replay struct {
+	statements []string
+	tables     map[string]bool
+}
+
+func (r replay) then(statement, add, remove string) replay {
+	tables := map[string]bool{}
+	for name := range r.tables {
+		tables[name] = true
+	}
+	delete(tables, remove)
+	if add != "" {
+		tables[add] = true
+	}
+	return replay{statements: append(slices.Clone(r.statements), statement), tables: tables}
+}
+
+func replays(r replay, depth int) []replay {
+	all := []replay{r}
+	if depth == 0 {
+		return all
+	}
+	names := []string{"ka", "kb", "kc"}
+	for _, a := range names {
+		if !r.tables[a] {
+			all = append(all, replays(r.then("CREATE TABLE "+a+" (id int);", a, ""), depth-1)...)
+			continue
+		}
+		all = append(all, replays(r.then("DROP TABLE "+a+";", "", a), depth-1)...)
+		for _, b := range names {
+			if !r.tables[b] {
+				all = append(all, replays(r.then("ALTER TABLE "+a+" RENAME TO "+b+";", b, a), depth-1)...)
+			}
+		}
+	}
+	return all
+}
+
+func TestTheTablesAreWhatEveryCreateDropAndRenameLeaveInOrder(t *testing.T) {
+	for _, r := range replays(replay{tables: map[string]bool{}}, 4) {
+		dir := newTree(t)
+		writeFile(t, dir+"/migrations/004.sql", strings.Join(r.statements, "\n")+"\n")
+
+		code, out, _ := lint(t, "--tables", dir)
+
+		lines := []string{"plays feat\n", "tracks feat\n"}
+		for name := range r.tables {
+			lines = append(lines, name+" \n")
+		}
+		slices.Sort(lines)
+		if want := strings.Join(lines, ""); code != 0 || out != want {
+			t.Errorf("after %q: exit = %d, tables %q, want %q", r.statements, code, out, want)
+		}
 	}
 }
 
