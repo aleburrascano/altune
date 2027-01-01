@@ -163,7 +163,7 @@ func (e *Election) acquire(base context.Context) {
 	ctx, cancel := e.operationContext(base)
 	defer cancel()
 	e.counters.attempts.Add(1)
-	conn, won := e.lockedConn(ctx)
+	conn, won := e.lockedConn(base, ctx)
 	if !won {
 		return
 	}
@@ -172,15 +172,15 @@ func (e *Election) acquire(base context.Context) {
 	slog.InfoContext(ctx, "leader.lock_won", "key", e.key, "settle", e.settleWindow().String())
 }
 
-func (e *Election) lockedConn(ctx context.Context) (ports.LockSession, bool) {
+func (e *Election) lockedConn(base, ctx context.Context) (ports.LockSession, bool) {
 	conn, err := e.locks.Acquire(ctx)
 	if err != nil {
-		e.acquireFailed(ctx, "pool_acquire", err)
+		e.acquireFailed(base, "pool_acquire", err)
 		return nil, false
 	}
 	switch won, err := conn.TryAdvisoryLock(ctx, e.key); {
 	case err != nil:
-		e.acquireFailed(ctx, "advisory_lock", err)
+		e.acquireFailed(base, "advisory_lock", err)
 	case !won:
 		e.counters.contended.Add(1)
 		slog.DebugContext(ctx, "leader.lock_contended", "key", e.key)
@@ -191,9 +191,12 @@ func (e *Election) lockedConn(ctx context.Context) (ports.LockSession, bool) {
 	return nil, false
 }
 
-func (e *Election) acquireFailed(ctx context.Context, stage string, err error) {
+func (e *Election) acquireFailed(base context.Context, stage string, err error) {
+	if base.Err() != nil {
+		return
+	}
 	e.counters.failures.Add(1)
-	slog.WarnContext(ctx, "leader.acquire_failed", "key", e.key, "stage", stage, logging.KeyError, err)
+	slog.WarnContext(base, "leader.acquire_failed", "key", e.key, "stage", stage, logging.KeyError, err)
 }
 
 func (e *Election) hold(conn ports.LockSession) {
