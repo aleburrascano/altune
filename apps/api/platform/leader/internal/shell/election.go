@@ -45,11 +45,12 @@ type Election struct {
 }
 
 var (
-	errClockRequired  = errors.New("leader: an election needs a clock")
-	errTimerRequired  = errors.New("leader: an election needs a timer")
-	errTickerRequired = errors.New("leader: an election needs a ticker")
-	errLocksRequired  = errors.New("leader: an election needs a lock store")
-	errIntervalTooLow = errors.New("leader: an election needs an interval above zero")
+	errClockRequired   = errors.New("leader: an election needs a clock")
+	errTimerRequired   = errors.New("leader: an election needs a timer")
+	errTickerRequired  = errors.New("leader: an election needs a ticker")
+	errLocksRequired   = errors.New("leader: an election needs a lock store")
+	errIntervalTooLow  = errors.New("leader: an election needs an interval above zero")
+	errIntervalTooHigh = fmt.Errorf("leader: an election needs an interval of at most %v", core.MaxInterval)
 )
 
 type Deps struct {
@@ -65,9 +66,12 @@ func NewElection(d Deps) (*Election, error) {
 	if d.Locks == nil {
 		return nil, fmt.Errorf("NewElection: %w", errLocksRequired)
 	}
+	if d.Interval <= 0 {
+		return nil, fmt.Errorf("NewElection: %w (got %v)", errIntervalTooLow, d.Interval)
+	}
 	interval, ok := core.NewInterval(d.Interval)
 	if !ok {
-		return nil, fmt.Errorf("NewElection: %w (got %v)", errIntervalTooLow, d.Interval)
+		return nil, fmt.Errorf("NewElection: %w (got %v)", errIntervalTooHigh, d.Interval)
 	}
 	if d.Now == nil {
 		return nil, fmt.Errorf("NewElection: %w", errClockRequired)
