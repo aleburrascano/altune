@@ -170,7 +170,7 @@ func TestFind_ASavedSongCarriesItsOwnedTrack(t *testing.T) {
 	for _, item := range items {
 		switch item.Title {
 		case "Back To Friends":
-			if item.Owned == nil || item.Owned.TrackID != core.OwnedTrackID(saved.Track.String()) || item.Owned.Status != music.AcquisitionStatusPending {
+			if item.Owned == nil || item.Owned.TrackID != handler.OwnedTrackID(saved.Track.String()) || item.Owned.Status != music.AcquisitionStatusPending {
 				t.Errorf("Back To Friends owned = %+v, want the saved track, pending", item.Owned)
 			}
 		default:

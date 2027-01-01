@@ -252,7 +252,7 @@ type AlbumTrackDTO struct {
 }
 
 type OwnedTrackDTO struct {
-	TrackID core.OwnedTrackID           `json:"track_id"`
+	TrackID OwnedTrackID                `json:"track_id"`
 	Status  music.AcquisitionStatusName `json:"status"`
 }
 
@@ -302,3 +302,5 @@ type UnreleasedSongVersion struct {
 	OpenHost   string         `json:"open_host,omitempty"`
 	AudioLinks []AudioLinkDTO `json:"audio_links"`
 }
+
+type OwnedTrackID string

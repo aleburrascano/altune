@@ -115,7 +115,7 @@ func foundItemOf(result find.Result) FoundItemDTO {
 }
 
 func ownedTrackOf(o find.Owned) *OwnedTrackDTO {
-	return &OwnedTrackDTO{TrackID: core.OwnedTrackID(o.Track.String()), Status: o.Status.Wire()}
+	return &OwnedTrackDTO{TrackID: OwnedTrackID(o.Track.String()), Status: o.Status.Wire()}
 }
 
 type foundName struct {

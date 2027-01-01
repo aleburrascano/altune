@@ -141,7 +141,7 @@ func TestArtist_ASavedTopSongCarriesItsOwnedTrack(t *testing.T) {
 	if top.Kind != handler.ArtistSectionKindTopSongs || len(top.Items) != 5 {
 		t.Fatalf("first section = %+v, want the five top songs", top)
 	}
-	want := handler.OwnedTrackDTO{TrackID: core.OwnedTrackID(saved.Track.String()), Status: music.AcquisitionStatusReady}
+	want := handler.OwnedTrackDTO{TrackID: handler.OwnedTrackID(saved.Track.String()), Status: music.AcquisitionStatusReady}
 	if got := top.Items[1].Owned; got == nil || *got != want {
 		t.Errorf("Harbour Song 2 owned = %+v, want the saved track, ready", got)
 	}

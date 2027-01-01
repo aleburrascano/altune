@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/unreleased"
 	"altune/api/shared/apispec"
@@ -132,7 +131,7 @@ func unreleasedSongOf(item unreleased.Item) UnreleasedSongDTO {
 		dto.Versions[i] = UnreleasedSongVersion{Title: v.Title, Label: v.Label, Quality: v.Quality, OpenURL: v.OpenURL, OpenHost: v.OpenHost, AudioLinks: audioLinkDTOs(v.AudioLinks)}
 	}
 	if item.Owns {
-		dto.Owned = &OwnedTrackDTO{TrackID: core.OwnedTrackID(item.Owned.Track.String()), Status: item.Owned.Status.Wire()}
+		dto.Owned = &OwnedTrackDTO{TrackID: OwnedTrackID(item.Owned.Track.String()), Status: item.Owned.Status.Wire()}
 	}
 	return dto
 }

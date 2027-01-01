@@ -2,7 +2,6 @@ package handler_test
 
 import (
 	"altune/api/search/internal/adapters/handler"
-	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/album"
 	"altune/api/search/internal/core/unreleased"
 	"altune/api/shared/ids"
@@ -123,7 +122,7 @@ func TestUnreleased_ASongTheListenerSavedAnswersItsLibraryIDAndStatus(t *testing
 	if len(body.Items) != 1 {
 		t.Fatalf("items = %+v, want the saved song", body.Items)
 	}
-	if o := body.Items[0].Owned; o == nil || o.TrackID != core.OwnedTrackID(item.Owned.Track.String()) || o.Status != music.AcquisitionStatusReady {
+	if o := body.Items[0].Owned; o == nil || o.TrackID != handler.OwnedTrackID(item.Owned.Track.String()) || o.Status != music.AcquisitionStatusReady {
 		t.Errorf("owned = %+v, want the saved track, ready", o)
 	}
 }

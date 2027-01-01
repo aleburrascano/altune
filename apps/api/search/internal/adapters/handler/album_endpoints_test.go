@@ -232,7 +232,7 @@ func TestAlbum_ATrackTheListenerOwnsAnswersItsLibraryIDAndStatus(t *testing.T) {
 	if len(body.Tracks) != 2 || body.Tracks[0].Owned != nil {
 		t.Fatalf("tracks = %+v, want the first not owned", body.Tracks)
 	}
-	if o := body.Tracks[1].Owned; o == nil || *o != (handler.OwnedTrackDTO{TrackID: core.OwnedTrackID(song.String()), Status: music.AcquisitionStatusPending}) {
+	if o := body.Tracks[1].Owned; o == nil || *o != (handler.OwnedTrackDTO{TrackID: handler.OwnedTrackID(song.String()), Status: music.AcquisitionStatusPending}) {
 		t.Errorf("owned = %+v, want %s pending", o, song)
 	}
 }
