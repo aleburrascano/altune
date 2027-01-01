@@ -66,7 +66,7 @@ flowchart LR
   contracttest -->|29| core
   test_door["test door"] -->|1| shell
   test_door -->|1| ports
-  test_door -->|3| core
+  test_door -->|4| core
   test_door -->|3| adapters
 ```
 
