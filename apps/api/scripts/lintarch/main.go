@@ -18,7 +18,7 @@ import (
 	"strings"
 )
 
-const usage = "usage: go run ./scripts/lintarch [--summary] [--tables] [--owned <module>] [<go-api dir>]\n  --tables prints every table the migrations leave, one per line as the table, a space and its owner (empty when it has none or several), and exits 0\n  checks that only the module that owns a table writes it, that every written table and every table a migration creates has exactly one owner, and that a repo function with two or more write statements runs them in one database.InTx, and that each table scripts/lintarch/retiring.txt keeps for a switch back still exists and has no writer, and exits 1 on any violation; the owner is the module whose adapters/persistence/*_repo.go files write the table, read from the folders with no config file; --summary prints the count per module; --owned <module> prints the tables that module owns, one per line"
+const usage = "usage: go run ./scripts/lintarch [--summary | --tables | --owned <module>] [<go-api dir>]\n  checks Rule 6 of apps/api/README.md (see scripts/lintarch/README.md) and exits 0 when clean, 1 on a violation, 2 on a bad argument or a folder it cannot read\n  --summary  prints the count of violations per module\n  --tables   prints each table the migrations leave, a space and its one owner (empty when none or several)\n  --owned    prints the tables that module owns, one per line"
 
 const repoDir = "internal/adapters/persistence"
 
