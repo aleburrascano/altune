@@ -126,6 +126,8 @@ func TestWritesThatShareATransactionAreNotFlagged(t *testing.T) {
 		"one write per function":     twoWrites + "func Add(pool pool) {\n\tpool.Exec(first)\n}\n\nfunc Change(pool pool) {\n\tpool.Exec(second)\n}\n",
 		"a field named like a const": twoWrites + "func Save(pool pool, cfg config) {\n\tpool.Exec(first)\n\tcfg.second = 1\n\t_ = config{second: 2}\n}\n",
 		"a local shadowing a const":  twoWrites + "func Save(pool pool) {\n\tpool.Exec(first)\n\tsecond := 3\n\tuse(second)\n}\n",
+		"a parameter named second":   twoWrites + "func Save(pool pool, second int) {\n\tpool.Exec(first)\n\tuse(second)\n}\n",
+		"a closure parameter named":  twoWrites + "func Save(pool pool) {\n\tpool.Exec(first)\n\teach(func(second int) { use(second) })\n}\n",
 		"a var shadowing a const":    twoWrites + "func Save(pool pool) {\n\tpool.Exec(first)\n\tvar second = 3\n\tuse(second)\n}\n",
 		"a range variable shadowing": twoWrites + "func Save(pool pool, xs []int) {\n\tpool.Exec(first)\n\tfor _, second := range xs {\n\t\tuse(second)\n\t}\n}\n",
 		"one const in two branches":  twoWrites + "func Save(pool pool, again bool) {\n\tif again {\n\t\tpool.Exec(first)\n\t} else {\n\t\tpool.Exec(first)\n\t}\n}\n",

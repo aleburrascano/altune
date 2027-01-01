@@ -542,8 +542,8 @@ type writeCounter struct {
 	locals map[string]bool
 }
 
-func (l *linter) countWrites(dir string, root ast.Node) int {
-	return (&writeCounter{l: l, dir: dir, seen: map[string]bool{}, locals: localNames(root)}).count(root)
+func (l *linter) countWrites(dir string, fn *ast.FuncDecl) int {
+	return (&writeCounter{l: l, dir: dir, seen: map[string]bool{}, locals: localNames(fn)}).count(fn.Body)
 }
 
 func localNames(root ast.Node) map[string]bool {
@@ -564,6 +564,8 @@ func declaredIdents(node ast.Node) []*ast.Ident {
 			return identsOf(v.Lhs)
 		}
 	case *ast.ValueSpec:
+		return v.Names
+	case *ast.Field:
 		return v.Names
 	case *ast.RangeStmt:
 		if v.Tok == token.DEFINE {
@@ -653,7 +655,7 @@ func (l *linter) checkTransactions() {
 			if !ok || fn.Body == nil || takesTx(fn.Type) {
 				continue
 			}
-			if n := l.countWrites(r.dir, fn.Body); n >= 2 {
+			if n := l.countWrites(r.dir, fn); n >= 2 {
 				l.add(r.file, r.fset.Position(fn.Pos()).Line, "transaction", r.label, fmt.Sprintf("%s runs %d write statements outside one transaction; run them in database.InTx so they commit or roll back together, or take the pgx.Tx of the caller that does", fn.Name.Name, n))
 			}
 		}
