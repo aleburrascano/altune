@@ -65,11 +65,6 @@ type linter struct {
 	found    []violation
 }
 
-type retiringLine struct {
-	line  int
-	table string
-}
-
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
@@ -112,8 +107,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		say(stderr, "%s\n", usage)
 		return 2
 	}
-	summary, tables, owned, root := o.summary, o.tables, o.owned, o.root
-	l, err := newLinter(root)
+	l, err := newLinter(o.root)
 	if err != nil {
 		say(stderr, "lintarch: %v\n", err)
 		return 2
@@ -123,14 +117,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	l.collectOwners()
-	if tables {
+	if o.tables {
 		for _, table := range sortedKeys(l.tables) {
 			say(stdout, "%s %s\n", table, l.ownerOf(table))
 		}
 		return 0
 	}
-	if owned != "" {
-		for _, table := range l.ownedBy(owned) {
+	if o.owned != "" {
+		for _, table := range l.ownedBy(o.owned) {
 			say(stdout, "%s\n", table)
 		}
 		return 0
@@ -144,7 +138,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return shown[i].line < shown[j].line
 	})
 	switch {
-	case summary:
+	case o.summary:
 		printSummary(stdout, shown)
 	default:
 		for _, v := range shown {
@@ -187,6 +181,11 @@ func newLinter(root string) (*linter, error) {
 		return nil, err
 	}
 	return l, nil
+}
+
+type retiringLine struct {
+	line  int
+	table string
 }
 
 var retiringTicket = regexp.MustCompile(`^#\d+$`)
@@ -449,10 +448,6 @@ func (l *linter) ownerOf(table string) string {
 	return owners[0]
 }
 
-func (l *linter) add(file string, line int, rule, module, msg string) {
-	l.found = append(l.found, violation{file: file, line: line, rule: rule, module: module, msg: msg})
-}
-
 func (l *linter) collectConsts(dir string, f *ast.File) {
 	if l.consts[dir] == nil {
 		l.consts[dir] = map[string]string{}
@@ -645,6 +640,10 @@ func (c *writeCounter) outsideClosures(args []ast.Expr) int {
 		}
 	}
 	return n
+}
+
+func (l *linter) add(file string, line int, rule, module, msg string) {
+	l.found = append(l.found, violation{file: file, line: line, rule: rule, module: module, msg: msg})
 }
 
 func (l *linter) checkTransactions() {
