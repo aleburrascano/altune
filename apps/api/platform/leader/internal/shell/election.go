@@ -31,22 +31,13 @@ type Election struct {
 	timeout   clock.TimeoutFunc
 	logger    *slog.Logger
 
-	mu       sync.RWMutex
-	standing standing
+	mu         sync.RWMutex
+	standing   standing
+	termBegins chan struct{}
 
 	counters electionCounters
 
-	lifecycle sync.Mutex
-	stopped   bool
-	loopDone  chan struct{}
-	runner    background.Background
-}
-
-type standing struct {
-	leadership core.Leadership
-	session    ports.LockSession
-	term       *term
-	termRuns   chan struct{}
+	runner background.Background
 }
 
 type Deps struct {
@@ -84,15 +75,16 @@ func NewElection(d Deps) (*Election, error) {
 		return nil, core.ErrMetricsRequired
 	}
 	return &Election{
-		locks:     measuredLocks{store: d.Locks, metrics: newLockMetrics(d.Metrics, d.Now)},
-		key:       d.Key,
-		interval:  interval,
-		now:       d.Now,
-		newTicker: d.NewTicker,
-		timeout:   d.Timeout,
-		logger:    d.Logger,
-		counters:  newElectionCounters(d.Metrics),
-		standing:  standing{termRuns: make(chan struct{})},
+		locks:      measuredLocks{store: d.Locks, metrics: newLockMetrics(d.Metrics, d.Now)},
+		key:        d.Key,
+		interval:   interval,
+		now:        d.Now,
+		newTicker:  d.NewTicker,
+		timeout:    d.Timeout,
+		logger:     d.Logger,
+		counters:   newElectionCounters(d.Metrics),
+		standing:   standby{},
+		termBegins: make(chan struct{}),
 	}, nil
 }
 
@@ -103,18 +95,22 @@ func (e *Election) Counters() core.Counters {
 func (e *Election) LeaderContext(parent context.Context) (ctx context.Context, release context.CancelFunc, ok bool) {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
-	if e.standing.term == nil {
-		return refused(parent)
+	if l, leads := e.standing.(leading); leads {
+		return l.term.issue(parent)
 	}
-	return e.standing.term.issue(parent)
+	return refused(parent)
 }
 
 func (e *Election) Await(ctx context.Context) bool {
 	e.mu.RLock()
-	termRuns := e.standing.termRuns
+	_, leads := e.standing.(leading)
+	termBegins := e.termBegins
 	e.mu.RUnlock()
+	if leads {
+		return true
+	}
 	select {
-	case <-termRuns:
+	case <-termBegins:
 		return true
 	case <-ctx.Done():
 		return false
@@ -122,17 +118,7 @@ func (e *Election) Await(ctx context.Context) bool {
 }
 
 func (e *Election) Start(ctx context.Context) {
-	e.lifecycle.Lock()
-	defer e.lifecycle.Unlock()
-	if e.stopped || e.loopDone != nil {
-		return
-	}
-	done := make(chan struct{})
-	e.loopDone = done
-	e.runner.Spawn(ctx, func(loopCtx context.Context) {
-		defer close(done)
-		e.loop(loopCtx)
-	})
+	e.runner.Spawn(ctx, e.loop)
 }
 
 func (e *Election) loop(ctx context.Context) {
@@ -167,7 +153,7 @@ func (e *Election) inStage(ctx context.Context, name string, step func(context.C
 func (e *Election) holding() bool {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
-	return e.standing.leadership.Holding()
+	return e.standing.leadership().Holding()
 }
 
 func (e *Election) operationContext(base context.Context) (context.Context, context.CancelFunc) {
@@ -214,36 +200,17 @@ func (e *Election) reportAcquireError(base context.Context, stage string, err er
 	e.logger.WarnContext(base, "leader.acquire_failed", "lock_key", e.key, "stage", stage, logging.KeyError, err)
 }
 
-type moved struct {
-	began    bool
-	detached ports.LockSession
-}
-
 func (e *Election) move(ev core.Event, won ports.LockSession) moved {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	from := e.standing.leadership
-	to := from.Next(ev, e.now(), e.interval)
-	next := e.standing
-	next.leadership = to
-	var m moved
-	if !from.Holding() && to.Holding() {
-		next.session = won
+	to := e.standing.leadership().Next(ev, e.now(), e.interval)
+	next, m := e.standing.next(to, won)
+	if m.began {
+		close(e.termBegins)
+		e.termBegins = make(chan struct{})
 	}
-	if from.Phase() != core.Leading && to.Phase() == core.Leading {
-		next.term = newTerm()
-		close(next.termRuns)
-		m.began = true
-	}
-	if from.Phase() == core.Leading && to.Phase() != core.Leading {
-		next.term.end()
-		next.term = nil
-		next.termRuns = make(chan struct{})
+	if m.ended {
 		e.counters.termEnds.Add(1)
-	}
-	if from.Holding() && !to.Holding() {
-		m.detached = next.session
-		next.session = nil
 	}
 	e.standing = next
 	return m
@@ -258,7 +225,7 @@ func (e *Election) settle(ctx context.Context) {
 
 func (e *Election) verify(base context.Context) {
 	e.mu.RLock()
-	session := e.standing.session
+	session := sessionOf(e.standing)
 	e.mu.RUnlock()
 	ctx, cancel := e.operationContext(base)
 	defer cancel()
@@ -291,12 +258,7 @@ func (e *Election) release(base context.Context) {
 }
 
 func (e *Election) Shutdown(ctx context.Context) {
-	e.lifecycle.Lock()
-	e.stopped = true
-	loopDone := e.loopDone
-	e.lifecycle.Unlock()
-	e.cancelLoop(ctx)
-	if !e.loopExited(ctx, loopDone) {
+	if !e.stopLoop(ctx) {
 		e.logger.WarnContext(ctx, "leader.release_skipped", "lock_key", e.key, logging.KeyDurationMS, shutdownLoopBudget.Milliseconds())
 		return
 	}
@@ -305,17 +267,8 @@ func (e *Election) Shutdown(ctx context.Context) {
 	e.inStage(releaseCtx, "leader.release", e.release)
 }
 
-func (e *Election) cancelLoop(ctx context.Context) {
-	noWait, cancel := context.WithCancel(ctx)
-	cancel()
-	e.runner.Shutdown(noWait)
-}
-
-func (e *Election) loopExited(ctx context.Context, loopDone <-chan struct{}) bool {
-	if loopDone == nil {
-		return true
-	}
+func (e *Election) stopLoop(ctx context.Context) (exited bool) {
 	waitCtx, cancel := background.DetachWith(ctx, e.timeout, shutdownLoopBudget)
 	defer cancel()
-	return background.WaitWithin(waitCtx, func() { <-loopDone })
+	return e.runner.ShutdownWithin(waitCtx)
 }
