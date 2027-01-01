@@ -1,16 +1,22 @@
 package core
 
-import "time"
+import (
+	"fmt"
+	"time"
+)
 
 const MaxInterval = time.Hour
 
 type Interval struct{ length time.Duration }
 
-func NewInterval(length time.Duration) (Interval, bool) {
-	if length <= 0 || length > MaxInterval {
-		return Interval{}, false
+func NewInterval(length time.Duration) (Interval, error) {
+	if length <= 0 {
+		return Interval{}, fmt.Errorf("%w (got %v)", ErrIntervalTooLow, length)
 	}
-	return Interval{length: length}, true
+	if length > MaxInterval {
+		return Interval{}, fmt.Errorf("%w (got %v)", ErrIntervalTooHigh, length)
+	}
+	return Interval{length: length}, nil
 }
 
 func (i Interval) Duration() time.Duration { return i.length }

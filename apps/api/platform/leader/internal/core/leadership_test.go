@@ -12,9 +12,9 @@ var (
 )
 
 func mustInterval(length time.Duration) core.Interval {
-	i, ok := core.NewInterval(length)
-	if !ok {
-		panic("a test interval was refused")
+	i, err := core.NewInterval(length)
+	if err != nil {
+		panic(err)
 	}
 	return i
 }

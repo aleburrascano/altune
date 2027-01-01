@@ -9,7 +9,6 @@ import (
 	"altune/api/shared/telemetry"
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"sync"
 	"time"
@@ -63,12 +62,9 @@ func NewElection(d Deps) (*Election, error) {
 	if d.Locks == nil {
 		return nil, core.ErrLocksRequired
 	}
-	if d.Interval <= 0 {
-		return nil, fmt.Errorf("%w (got %v)", core.ErrIntervalTooLow, d.Interval)
-	}
-	interval, ok := core.NewInterval(d.Interval)
-	if !ok {
-		return nil, fmt.Errorf("%w (got %v)", core.ErrIntervalTooHigh, d.Interval)
+	interval, err := core.NewInterval(d.Interval)
+	if err != nil {
+		return nil, err
 	}
 	if d.Now == nil {
 		return nil, core.ErrClockRequired

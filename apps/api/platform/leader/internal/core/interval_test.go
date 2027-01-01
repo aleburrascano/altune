@@ -2,6 +2,7 @@ package core_test
 
 import (
 	"altune/api/platform/leader/internal/core"
+	"errors"
 	"math"
 	"testing"
 	"testing/quick"
@@ -9,24 +10,31 @@ import (
 )
 
 func TestNewInterval_RefusesZeroAndLessAndMoreThanAnHour(t *testing.T) {
-	for _, length := range []time.Duration{0, -time.Nanosecond, -time.Hour, core.MaxInterval + time.Nanosecond, math.MaxInt64} {
-		if _, ok := core.NewInterval(length); ok {
-			t.Errorf("NewInterval(%v) was accepted, want it refused", length)
+	cases := map[time.Duration]error{
+		0:                                  core.ErrIntervalTooLow,
+		-time.Nanosecond:                   core.ErrIntervalTooLow,
+		-time.Hour:                         core.ErrIntervalTooLow,
+		core.MaxInterval + time.Nanosecond: core.ErrIntervalTooHigh,
+		math.MaxInt64:                      core.ErrIntervalTooHigh,
+	}
+	for length, bound := range cases {
+		if _, err := core.NewInterval(length); !errors.Is(err, bound) {
+			t.Errorf("NewInterval(%v) = %v, want it refused with %q", length, err, bound)
 		}
 	}
 }
 
 func TestNewInterval_KeepsTheLengthItAccepts(t *testing.T) {
-	i, ok := core.NewInterval(10 * time.Second)
+	i, err := core.NewInterval(10 * time.Second)
 
-	if !ok || i.Duration() != 10*time.Second {
-		t.Fatalf("NewInterval(10s) = %v, %v, want 10s accepted", i.Duration(), ok)
+	if err != nil || i.Duration() != 10*time.Second {
+		t.Fatalf("NewInterval(10s) = %v, %v, want 10s accepted", i.Duration(), err)
 	}
 }
 
 func settleOutlastsTwoIntervals(length time.Duration) bool {
-	i, ok := core.NewInterval(length)
-	if !ok {
+	i, err := core.NewInterval(length)
+	if err != nil {
 		return true
 	}
 	return i.Settle() > 2*i.Duration() && i.Settle() > 0
@@ -58,9 +66,9 @@ func TestInterval_SettlesForTwoAndAHalfIntervalsRoundedUp(t *testing.T) {
 		100 * time.Millisecond: 250 * time.Millisecond,
 	}
 	for length, want := range cases {
-		i, ok := core.NewInterval(length)
-		if !ok || i.Settle() != want {
-			t.Errorf("interval %v settles for %v (accepted %v), want %v", length, i.Settle(), ok, want)
+		i, err := core.NewInterval(length)
+		if err != nil || i.Settle() != want {
+			t.Errorf("interval %v settles for %v (refused with %v), want %v", length, i.Settle(), err, want)
 		}
 	}
 }
