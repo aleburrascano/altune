@@ -22,7 +22,11 @@ func writeFile(t *testing.T, dir, name, body string) {
 
 func newTree(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	return treeIn(t, t.TempDir())
+}
+
+func treeIn(t *testing.T, dir string) string {
+	t.Helper()
 	writeFile(t, dir, "go.mod", "module example/api\n\ngo 1.26\n")
 	writeFile(t, dir, "migrations/001.sql", "CREATE TABLE IF NOT EXISTS tracks (id int);\nCREATE TABLE plays (id int);\nCREATE TABLE old_stuff (id int);\n")
 	writeFile(t, dir, "migrations/002.sql", "DROP TABLE IF EXISTS old_stuff;\n")
@@ -419,6 +423,28 @@ func TestAMissingFolderExitsTwo(t *testing.T) {
 
 	if code != 2 || !strings.Contains(stderr, "lintarch:") {
 		t.Fatalf("no such folder: exit = %d, stderr %q", code, stderr)
+	}
+}
+
+func TestAFolderWithNoMigrationsExitsTwo(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "feat/feat.go", "package feat\n")
+
+	code, out, stderr := lint(t, dir)
+
+	if code != 2 || !strings.Contains(stderr, "lintarch: no migration in "+filepath.Join(dir, "migrations")) {
+		t.Fatalf("exit = %d, stderr %q:\n%s", code, stderr, out)
+	}
+}
+
+func TestARootFolderNamedLikeASkippedFolderIsStillRead(t *testing.T) {
+	dir := treeIn(t, filepath.Join(t.TempDir(), "testdata"))
+	writeFile(t, dir, "other/s.go", "package other\n\nconst q = `UPDATE tracks SET x = 1`\n")
+
+	code, out, _ := lint(t, dir)
+
+	if code != 1 || !strings.Contains(out, "other writes table tracks, which module feat owns") {
+		t.Fatalf("exit = %d, want 1 naming the write:\n%s", code, out)
 	}
 }
 
