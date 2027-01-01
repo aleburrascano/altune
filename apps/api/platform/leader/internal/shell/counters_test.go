@@ -10,18 +10,19 @@ import (
 )
 
 func TestElection_WinningTheLockIsCountedAndHeldUntilShutdown(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		conn := newSession()
+	conn := newSession()
+	e := newElection(t, storeOf(conn).locks(), singleTick)
+	e.Start(t.Context())
+	conn.locked.wait(t, 2*time.Second, "winning the lock")
 
-		e := runOneTick(t, storeOf(conn))
+	e.Shutdown(t.Context())
 
-		if c := e.Counters(); c.Attempts != 1 || c.Wins != 1 || c.Contended != 0 || c.Failures != 0 {
-			t.Errorf("counters = %+v, want one attempt counted as a win", c)
-		}
-		if _, unlocked, released, _ := conn.state(); !unlocked || !released {
-			t.Error("shutdown did not unlock and return the connection it won")
-		}
-	})
+	if c := e.Counters(); c.Attempts != 1 || c.Wins != 1 || c.Contended != 0 || c.Failures != 0 {
+		t.Errorf("counters = %+v, want one attempt counted as a win", c)
+	}
+	if _, unlocked, released, _ := conn.state(); !unlocked || !released {
+		t.Error("shutdown did not unlock and return the connection it won")
+	}
 }
 
 func TestElection_CountsWinsAndTermEnds(t *testing.T) {

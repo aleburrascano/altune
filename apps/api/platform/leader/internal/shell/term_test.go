@@ -169,7 +169,8 @@ func TestElection_LeaderContextsIssuedWhileTheTermEndsAreAllEnded(t *testing.T) 
 	conn := newSession()
 	e, hand := startOnAManualClock(t, storeOf(conn).locks())
 	hand.tickAfter(3 * manualInterval)
-	if !e.Await(t.Context()) {
+	hand.tickAfter(0)
+	if !isLeader(t, e) {
 		t.Fatal("election never settled into leadership")
 	}
 	stop := make(chan struct{})
@@ -180,8 +181,11 @@ func TestElection_LeaderContextsIssuedWhileTheTermEndsAreAllEnded(t *testing.T) 
 
 	conn.fail(errors.New("session terminated"))
 	hand.tickAfter(manualInterval)
-	<-conn.releasedAt.ch
+	hand.tickAfter(0)
 	close(stop)
+	if _, _, released, _ := conn.state(); !released && !conn.wasDiscarded() {
+		t.Fatal("the dead session was not handed back after the verify that found it")
+	}
 
 	var all []issuedContext
 	for range callers {
