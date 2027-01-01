@@ -40,5 +40,9 @@ func NewSearchQuery(raw string, kinds ResultKindSet, limit int) (*SearchQuery, e
 type ResultKindSet map[core.ResultKind]bool
 
 func AllKinds() ResultKindSet {
-	return ResultKindSet{core.ResultKindTrack: true, core.ResultKindAlbum: true, core.ResultKindArtist: true}
+	return ResultKindSet{
+		core.ResultKindTrack:  true,
+		core.ResultKindAlbum:  true,
+		core.ResultKindArtist: true,
+	}
 }

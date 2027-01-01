@@ -107,8 +107,8 @@ func (r *PostgresEventStore) Append(ctx context.Context, event eventcore.Interac
 	}
 
 	err = execUnderSearchTextLock(ctx, r.pool, event.UserId.UUID(), appendEventSQL,
-		event.UserId.UUID(), event.Type.String(), queryNorm, searchID, eventID, clientOccurredAt, string(payloadJSON), occurredAt, eventcore.InteractionTypeSearchPerformed.
-			String(), correlationID, event.Platform, event.AppVersion,
+		event.UserId.UUID(), event.Type.String(), queryNorm, searchID, eventID, clientOccurredAt, string(payloadJSON), occurredAt,
+		eventcore.InteractionTypeSearchPerformed.String(), correlationID, event.Platform, event.AppVersion,
 	)
 	if err != nil {
 		return fmt.Errorf("append telemetry event: %w", err)
@@ -128,8 +128,8 @@ var zeroResultQueriesSQL = fmt.Sprintf(`SELECT query_norm, COUNT(*) AS cnt
 	LIMIT $3`, eventcore.PayloadKeyZeroResult)
 
 func (r *PostgresEventStore) NoResultSearches(ctx context.Context, since time.Time, limit int) ([]ports.QueryCount, error) {
-	rows, err := r.pool.Query(ctx, zeroResultQueriesSQL, eventcore.InteractionTypeSearchPerformed.
-		String(), since, limit,
+	rows, err := r.pool.Query(ctx, zeroResultQueriesSQL,
+		eventcore.InteractionTypeSearchPerformed.String(), since, limit,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("query zero-result events: %w", err)
@@ -147,8 +147,8 @@ var zeroResultTotalSQL = fmt.Sprintf(`SELECT COUNT(*)
 
 func (r *PostgresEventStore) ZeroResultTotal(ctx context.Context, since time.Time) (int, error) {
 	var total int
-	err := r.pool.QueryRow(ctx, zeroResultTotalSQL, eventcore.InteractionTypeSearchPerformed.
-		String(), since,
+	err := r.pool.QueryRow(ctx, zeroResultTotalSQL,
+		eventcore.InteractionTypeSearchPerformed.String(), since,
 	).Scan(&total)
 	if err != nil {
 		return 0, fmt.Errorf("count zero-result events: %w", err)

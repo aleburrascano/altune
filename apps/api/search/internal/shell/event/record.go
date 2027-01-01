@@ -69,7 +69,10 @@ func (s *Recorder) Record(ctx context.Context, userId ids.UserId, input Input) e
 }
 
 func (s *Recorder) RecordAnonymousAuthFailure(ctx context.Context, reason, appVersion string) error {
-	payload, err := event.NewEventPayload(event.Field("reason", reason), event.Field("app_version", appVersion))
+	payload, err := event.NewEventPayload(
+		event.Field("reason", reason),
+		event.Field("app_version", appVersion),
+	)
 	if err != nil {
 		return fmt.Errorf("record anonymous auth failure: %w", err)
 	}

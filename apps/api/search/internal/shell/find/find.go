@@ -115,7 +115,10 @@ func (f *Finder) record(ctx context.Context, user ids.UserId, slate findcore.Sla
 		return
 	}
 	shown := slate.Count()
-	payload, err := eventcore.NewEventPayload(eventcore.Field("result_count", shown), eventcore.Field(eventcore.PayloadKeyZeroResult, shown == 0))
+	payload, err := eventcore.NewEventPayload(
+		eventcore.Field("result_count", shown),
+		eventcore.Field(eventcore.PayloadKeyZeroResult, shown == 0),
+	)
 	if err != nil {
 		f.d.Logger.WarnContext(ctx, "search.find.record_payload_failed", slog.String(logging.KeyError, err.Error()))
 		return

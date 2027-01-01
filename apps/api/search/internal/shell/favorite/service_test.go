@@ -166,7 +166,8 @@ func TestService_RemoveOfAnOversizeTitleStillDeletes(t *testing.T) {
 
 func TestService_AddOverThePerUserCapIsATypedConflict(t *testing.T) {
 	repo := &memory.FakeFavoritesRepo{Err: fmt.Errorf("insert favorite: %w", favorite.ErrFavoritesFull)}
-	_, err := newService(t, repo).Add(t.Context(), ids.UserId{}, favorite.Favorite{Kind: core.ResultKindAlbum, Title: "DAMN.", Subtitle: "Kendrick Lamar"})
+	_, err := newService(t, repo).Add(t.Context(), ids.UserId{},
+		favorite.Favorite{Kind: core.ResultKindAlbum, Title: "DAMN.", Subtitle: "Kendrick Lamar"})
 
 	var full *favorite.FavoritesFullError
 	if !errors.As(err, &full) || full.Limit != favorite.Cap {

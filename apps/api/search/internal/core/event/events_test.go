@@ -205,7 +205,17 @@ func TestParseInteractionType(t *testing.T) {
 }
 
 func TestParseInteractionType_RoundTrip(t *testing.T) {
-	types := []eventcore.InteractionType{eventcore.InteractionTypeSearchPerformed, eventcore.InteractionTypeResultsShown, eventcore.InteractionTypeResultClicked, eventcore.InteractionTypePlay, eventcore.InteractionTypeSkip, eventcore.InteractionTypeCompleted, eventcore.InteractionTypeLibraryAdd, eventcore.InteractionTypeWrongAlbum, eventcore.InteractionTypeSearchFailed, eventcore.InteractionTypeSearchDegraded, eventcore.InteractionTypePlaybackHealth, eventcore.InteractionTypeDetailHealth, eventcore.InteractionTypeAcquisitionUi, eventcore.InteractionTypeClientError, eventcore.InteractionTypeUserAction, eventcore.InteractionTypeFailureShown, eventcore.InteractionTypeSseReconnect, eventcore.InteractionTypeOutboxFlushFailed, eventcore.InteractionTypeDownloadFailed, eventcore.InteractionTypeDiscographyObserved, eventcore.InteractionTypeScreenView, eventcore.InteractionTypePlayStart, eventcore.InteractionTypeActionPerformed}
+	types := []eventcore.InteractionType{
+		eventcore.InteractionTypeSearchPerformed, eventcore.InteractionTypeResultsShown, eventcore.InteractionTypeResultClicked,
+		eventcore.InteractionTypePlay, eventcore.InteractionTypeSkip, eventcore.InteractionTypeCompleted,
+		eventcore.InteractionTypeLibraryAdd, eventcore.InteractionTypeWrongAlbum, eventcore.InteractionTypeSearchFailed,
+		eventcore.InteractionTypeSearchDegraded, eventcore.InteractionTypePlaybackHealth, eventcore.InteractionTypeDetailHealth,
+		eventcore.InteractionTypeAcquisitionUi, eventcore.InteractionTypeClientError,
+		eventcore.InteractionTypeUserAction, eventcore.InteractionTypeFailureShown,
+		eventcore.InteractionTypeSseReconnect, eventcore.InteractionTypeOutboxFlushFailed, eventcore.InteractionTypeDownloadFailed,
+		eventcore.InteractionTypeDiscographyObserved, eventcore.InteractionTypeScreenView, eventcore.InteractionTypePlayStart,
+		eventcore.InteractionTypeActionPerformed,
+	}
 	for _, et := range types {
 		t.Run(et.String(), func(t *testing.T) {
 			parsed := eventcore.ParseInteractionType(et.String())

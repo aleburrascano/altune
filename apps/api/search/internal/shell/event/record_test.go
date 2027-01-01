@@ -225,7 +225,10 @@ func resultSignature(kind core.ResultKind, title, subtitle string) string {
 
 func TestRecorder_Record_AcceptsAResultSignature(t *testing.T) {
 	signature := resultSignature(core.ResultKindTrack, "Owned Song (Remix) – Ünïcode / Live!", "Ada Artist & Friends")
-	for _, eventType := range []event.InteractionType{event.InteractionTypeResultClicked, event.InteractionTypePlay, event.InteractionTypeSkip, event.InteractionTypeCompleted, event.InteractionTypeLibraryAdd} {
+	for _, eventType := range []event.InteractionType{
+		event.InteractionTypeResultClicked, event.InteractionTypePlay,
+		event.InteractionTypeSkip, event.InteractionTypeCompleted, event.InteractionTypeLibraryAdd,
+	} {
 		t.Run(eventType.String(), func(t *testing.T) {
 			store := &memory.FakeEventStore{}
 			svc := newRecorder(t, store)

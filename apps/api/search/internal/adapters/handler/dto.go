@@ -80,7 +80,13 @@ func (EventPayloadDTO) JSONSchemaBytes() ([]byte, error) {
 	raw, err := json.Marshal(payloadSchema{
 		Type:                 []string{"object", "null"},
 		AdditionalProperties: true,
-		Properties:           map[string]payloadKind{event.PayloadKeySessionId: {Type: "string"}, event.PayloadKeyResultSignature: {Type: "string"}, event.PayloadKeyDwellMs: {Type: "number"}, event.PayloadKeyTailNoiseTop5: {Type: "number"}, event.PayloadKeyZeroResult: {Type: "boolean"}},
+		Properties: map[string]payloadKind{
+			event.PayloadKeySessionId:       {Type: "string"},
+			event.PayloadKeyResultSignature: {Type: "string"},
+			event.PayloadKeyDwellMs:         {Type: "number"},
+			event.PayloadKeyTailNoiseTop5:   {Type: "number"},
+			event.PayloadKeyZeroResult:      {Type: "boolean"},
+		},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("encode the event payload schema: %w", err)

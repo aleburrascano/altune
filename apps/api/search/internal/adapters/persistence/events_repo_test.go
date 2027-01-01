@@ -377,7 +377,10 @@ func TestPostgresEventStore_PruneEvents_PerTypeWindow(t *testing.T) {
 	}
 }
 
-var userTelemetryTypes = []eventcore.InteractionType{eventcore.InteractionTypePlaybackHealth, eventcore.InteractionTypeUserAction, eventcore.InteractionTypeFailureShown, eventcore.InteractionTypeSseReconnect, eventcore.InteractionTypeOutboxFlushFailed, eventcore.InteractionTypeDownloadFailed}
+var userTelemetryTypes = []eventcore.InteractionType{
+	eventcore.InteractionTypePlaybackHealth, eventcore.InteractionTypeUserAction, eventcore.InteractionTypeFailureShown,
+	eventcore.InteractionTypeSseReconnect, eventcore.InteractionTypeOutboxFlushFailed, eventcore.InteractionTypeDownloadFailed,
+}
 
 func TestPostgresEventStore_PruneEvents_UserTelemetryFollowsHealthRetention(t *testing.T) {
 	pool := dbtest.Pool(t)
