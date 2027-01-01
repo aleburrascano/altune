@@ -27,5 +27,5 @@ func NewInterval(length time.Duration) (Interval, error) {
 func (i Interval) Duration() time.Duration { return i.length }
 
 func (i Interval) Settle() time.Duration {
-	return 2*i.length + (i.length+1)/2
+	return halfIntervalsPerSettle/2*i.length + halfIntervalsPerSettle%2*((i.length+1)/2)
 }

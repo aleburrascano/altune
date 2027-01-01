@@ -92,7 +92,7 @@ func NewElection(d Deps) (*Election, error) {
 		timeout:   d.Timeout,
 		logger:    d.Logger,
 		counters:  newElectionCounters(d.Metrics),
-		standing:  standing{leadership: core.NewLeadership(interval), termRuns: make(chan struct{})},
+		standing:  standing{termRuns: make(chan struct{})},
 	}, nil
 }
 
@@ -222,7 +222,7 @@ func (e *Election) move(ev core.Event, won ports.LockSession) moved {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	from := e.standing.leadership
-	to := from.Next(ev, e.now())
+	to := from.Next(ev, e.now(), e.interval)
 	next := e.standing
 	next.leadership = to
 	var m moved
