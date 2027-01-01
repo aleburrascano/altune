@@ -3,7 +3,6 @@ package shell_test
 import (
 	"altune/api/platform/leader"
 	"altune/api/platform/leader/leadertest"
-	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/timingtest"
 	"context"
@@ -192,7 +191,7 @@ func TestElection_SessionKilledMidJob_StaleWriteNotApplied(t *testing.T) {
 		_, _ = admin.Exec(timingtest.CleanupContextOf(ctx, t), "drop table if exists leader_fencing_1016")
 	})
 
-	a := startLeader(t, leader.AdaptLocks(firstAcquireOnly(database.NewAdvisoryLocks(dbtest.Pool(t)).Acquire)), databaseInterval)
+	a := startLeader(t, firstAcquireOnly(databaseLocks(dbtest.Pool(t))), databaseInterval)
 	staleCtx, releaseStale, ok := a.LeaderContext(ctx)
 	if !ok {
 		t.Fatal("leader A was refused a LeaderContext")
@@ -262,17 +261,16 @@ func terminateLockHolder(t *testing.T, admin *pgxpool.Pool) {
 	})
 }
 
-func firstAcquireOnly[S any](acquire func(context.Context) (S, error)) func(context.Context) (S, error) {
+func firstAcquireOnly(acquire acquireFunc) acquireFunc {
 	var mu sync.Mutex
 	used := false
-	return func(ctx context.Context) (S, error) {
+	return func(ctx context.Context) (leader.LockSession, error) {
 		mu.Lock()
 		again := used
 		used = true
 		mu.Unlock()
 		if again {
-			var none S
-			return none, errors.New("this instance may win the lock only once")
+			return nil, errors.New("this instance may win the lock only once")
 		}
 		return acquire(ctx)
 	}

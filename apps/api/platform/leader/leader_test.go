@@ -9,17 +9,12 @@ import (
 	"time"
 )
 
-type noSession struct{}
+type noLocks struct{}
 
-func (noSession) TryAdvisoryLock(context.Context, int64) (bool, error) { return false, nil }
-func (noSession) Ping(context.Context) error                           { return nil }
-func (noSession) AdvisoryUnlock(context.Context, int64) error          { return nil }
-func (noSession) Release()                                             {}
-func (noSession) Discard(context.Context) error                        { return nil }
+func (noLocks) Acquire(context.Context) (leader.LockSession, error) { return nil, errors.New("unused") }
 
 func completeDeps() leader.Deps {
-	locks := leader.AdaptLocks(func(context.Context) (noSession, error) { return noSession{}, errors.New("unused") })
-	return leader.Deps{Locks: locks, Key: 1, Interval: time.Second, Now: clock.Now, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker}
+	return leader.Deps{Locks: noLocks{}, Key: 1, Interval: time.Second, Now: clock.Now, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker}
 }
 
 func TestNew_RefusesEachMissingPartWithOneMessageThatNamesTheModuleOnce(t *testing.T) {

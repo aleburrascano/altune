@@ -1,6 +1,7 @@
 package jobs_test
 
 import (
+	"altune/api/app/internal/adapters/leaderfromdatabase"
 	"altune/api/app/internal/jobs"
 	"altune/api/library/librarytest"
 	"altune/api/platform/leader"
@@ -702,7 +703,7 @@ func TestNewElection_WinsTheBackgroundLockAndAnnouncesATwentyFiveSecondSettle(t 
 	logging.UseHandler(t, won)
 
 	r := jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker}
-	election, err := jobs.NewElection(leader.AdaptLocks(database.NewAdvisoryLocks(pool).Acquire))
+	election, err := jobs.NewElection(leaderfromdatabase.NewLockStore(database.NewAdvisoryLocks(pool)))
 	if err != nil {
 		t.Fatal(err)
 	}

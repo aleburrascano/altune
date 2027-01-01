@@ -9,6 +9,7 @@ import (
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"regexp"
 	"strings"
@@ -79,7 +80,22 @@ func startLeader(t *testing.T, locks leader.LockStore, interval time.Duration) *
 
 func fastElection(t *testing.T, pool *pgxpool.Pool, interval time.Duration) *leader.Election {
 	t.Helper()
-	return startElection(t, leader.AdaptLocks(database.NewAdvisoryLocks(pool).Acquire), interval)
+	return startElection(t, databaseLocks(pool), interval)
+}
+
+type acquireFunc func(context.Context) (leader.LockSession, error)
+
+func (f acquireFunc) Acquire(ctx context.Context) (leader.LockSession, error) { return f(ctx) }
+
+func databaseLocks(pool *pgxpool.Pool) acquireFunc {
+	locks := database.NewAdvisoryLocks(pool)
+	return func(ctx context.Context) (leader.LockSession, error) {
+		session, err := locks.Acquire(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("database locks: %w", err)
+		}
+		return session, nil
+	}
 }
 
 type signal struct {
@@ -100,25 +116,17 @@ func (s *signal) wait(t *testing.T, within time.Duration, what string) {
 	}
 }
 
-type lockConn interface {
-	TryAdvisoryLock(ctx context.Context, key int64) (bool, error)
-	Ping(ctx context.Context) error
-	AdvisoryUnlock(ctx context.Context, key int64) error
-	Release()
-	Discard(ctx context.Context) error
-}
-
 type store struct {
-	session  lockConn
+	session  leader.LockSession
 	err      error
 	acquired *signal
 }
 
-func storeOf(session lockConn) *store {
+func storeOf(session leader.LockSession) *store {
 	return &store{session: session, acquired: newSignal()}
 }
 
-func (s *store) acquire(context.Context) (lockConn, error) {
+func (s *store) acquire(context.Context) (leader.LockSession, error) {
 	defer s.acquired.fire()
 	if s.err != nil {
 		return nil, s.err
@@ -126,7 +134,7 @@ func (s *store) acquire(context.Context) (lockConn, error) {
 	return s.session, nil
 }
 
-func (s *store) locks() leader.LockStore { return leader.AdaptLocks(s.acquire) }
+func (s *store) locks() leader.LockStore { return acquireFunc(s.acquire) }
 
 type session struct {
 	mu                     sync.Mutex
@@ -291,7 +299,7 @@ func TestElection_SuccessorTakesOverAfterShutdown(t *testing.T) {
 	pool := dbtest.Pool(t)
 	ctx := t.Context()
 
-	outgoing := newElection(t, leader.AdaptLocks(database.NewAdvisoryLocks(pool).Acquire), databaseInterval)
+	outgoing := newElection(t, databaseLocks(pool), databaseInterval)
 	outgoing.Start(ctx)
 	t.Cleanup(func() { outgoing.Shutdown(timingtest.CleanupContext(t)) })
 	if !awaitLeader(t, outgoing, 5*time.Second) {
@@ -310,15 +318,15 @@ func TestElection_SuccessorTakesOverAfterShutdown(t *testing.T) {
 	}
 }
 
-type failingLockQuery struct{ lockConn }
+type failingLockQuery struct{ leader.LockSession }
 
 func (failingLockQuery) TryAdvisoryLock(context.Context, int64) (bool, error) {
 	return false, errors.New("lock query failed")
 }
 
-func failFirstLockQueries[S lockConn](n int, acquire func(context.Context) (S, error)) func(context.Context) (lockConn, error) {
+func failFirstLockQueries(n int, acquire acquireFunc) acquireFunc {
 	var failed atomic.Int64
-	return func(ctx context.Context) (lockConn, error) {
+	return func(ctx context.Context) (leader.LockSession, error) {
 		session, err := acquire(ctx)
 		if err != nil {
 			return nil, err
@@ -355,7 +363,7 @@ func TestElection_LosingAndFailingMoreTimesThanThePoolHoldsLeaksNoConnection(t *
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { closeWithin(t, small, 5*time.Second) })
-	contender := startElection(t, leader.AdaptLocks(failFirstLockQueries(poolSize+1, database.NewAdvisoryLocks(small).Acquire)), databaseInterval)
+	contender := startElection(t, failFirstLockQueries(poolSize+1, databaseLocks(small)), databaseInterval)
 
 	timingtest.Until(t, 10*time.Second, "more failed and lost lock attempts than the pool holds", func() bool {
 		c := contender.Counters()
@@ -435,13 +443,13 @@ func TestElection_LockQueryFailureIsLoggedAndCounted(t *testing.T) {
 
 type hungStore struct{ acquiring *signal }
 
-func (s *hungStore) acquire(ctx context.Context) (lockConn, error) {
+func (s *hungStore) acquire(ctx context.Context) (leader.LockSession, error) {
 	s.acquiring.fire()
 	<-ctx.Done()
 	return nil, ctx.Err()
 }
 
-func (s *hungStore) locks() leader.LockStore { return leader.AdaptLocks(s.acquire) }
+func (s *hungStore) locks() leader.LockStore { return acquireFunc(s.acquire) }
 
 type hungAcquire struct {
 	stage   string
@@ -707,18 +715,18 @@ func TestElection_ShutdownReleasesOnlyAfterInFlightVerifyFinishes(t *testing.T) 
 }
 
 type lateStore struct {
-	conn      lockConn
+	conn      leader.LockSession
 	acquiring *signal
 	unblock   chan struct{}
 }
 
-func (s *lateStore) acquire(context.Context) (lockConn, error) {
+func (s *lateStore) acquire(context.Context) (leader.LockSession, error) {
 	s.acquiring.fire()
 	<-s.unblock
 	return s.conn, nil
 }
 
-func (s *lateStore) locks() leader.LockStore { return leader.AdaptLocks(s.acquire) }
+func (s *lateStore) locks() leader.LockStore { return acquireFunc(s.acquire) }
 
 func TestElection_ShutdownReleasesALockWonWhileItWasRunning(t *testing.T) {
 	conn := newSession()
@@ -1023,5 +1031,44 @@ func TestElection_StartAfterShutdownStartsNoLoop(t *testing.T) {
 	}
 	if strings.Contains(logged.String(), "leader.release_skipped") {
 		t.Errorf("Start after Shutdown made the next shutdown warn, got: %q", logged.String())
+	}
+}
+
+type hangingStore struct{}
+
+func (hangingStore) acquire(ctx context.Context) (leader.LockSession, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func TestElection_PoolFailureIsLoggedAndCounted(t *testing.T) {
+	logged := captureWarnings(t)
+
+	e := runOneTick(t, &store{err: errors.New("pool exhausted"), acquired: newSignal()})
+
+	if !strings.Contains(logged.String(), "leader.acquire_failed") {
+		t.Errorf("a failed pool acquire emitted no warning, got: %q", logged.String())
+	}
+	if !strings.Contains(logged.String(), "pool exhausted") {
+		t.Errorf("the acquire warning did not carry the cause, got: %q", logged.String())
+	}
+	if !strings.Contains(logged.String(), "stage=pool_acquire") || !strings.Contains(logged.String(), "key=8246113907441099") {
+		t.Errorf("the acquire warning did not name the pool_acquire stage and the key, got: %q", logged.String())
+	}
+	if c := e.Counters(); c.Attempts != 1 || c.Failures != 1 || c.Contended != 0 || c.Wins != 0 {
+		t.Errorf("counters = %+v, want one attempt counted as a failure, not as contention", c)
+	}
+}
+
+func TestElection_StuckAcquireIsCutAtTheIntervalAndCounted(t *testing.T) {
+	logged := captureWarnings(t)
+	e := startElection(t, acquireFunc(hangingStore{}.acquire), fastInterval)
+
+	timingtest.Until(t, 2*time.Second, "a hung pool acquire to be cut at its deadline and warned", func() bool {
+		return e.Counters().Failures >= 1 && strings.Contains(logged.String(), "leader.acquire_failed")
+	})
+
+	if !strings.Contains(logged.String(), "stage=pool_acquire") || !strings.Contains(logged.String(), "deadline exceeded") {
+		t.Errorf("the cut acquire was not warned as a pool_acquire deadline, got: %q", logged.String())
 	}
 }

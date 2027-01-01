@@ -584,6 +584,10 @@ func (s *slowLockSession) Release() {}
 
 func (s *slowLockSession) Discard(context.Context) error { return nil }
 
+type slowLockStore struct{ conn *slowLockSession }
+
+func (s slowLockStore) Acquire(context.Context) (leader.LockSession, error) { return s.conn, nil }
+
 func TestPlan_TheLeaderStepOutlastsTheElectionsSlowestShutdown(t *testing.T) {
 	const wedged = 24 * time.Hour
 	for _, pingTakes := range []time.Duration{0, time.Second, 1900 * time.Millisecond, 1999 * time.Millisecond, wedged} {
@@ -592,7 +596,7 @@ func TestPlan_TheLeaderStepOutlastsTheElectionsSlowestShutdown(t *testing.T) {
 				conn := &slowLockSession{pingTakes: pingTakes, pinging: make(chan struct{}), testEnded: make(chan struct{})}
 				defer close(conn.testEnded)
 				e, err := leader.New(leader.Deps{
-					Locks:     leader.AdaptLocks(func(context.Context) (*slowLockSession, error) { return conn, nil }),
+					Locks:     slowLockStore{conn},
 					Key:       1,
 					Interval:  10 * time.Second,
 					Now:       clock.Now,

@@ -10,11 +10,11 @@ import (
 
 var errLockNotHeld = errors.New("the session did not hold the lock")
 
-type advisoryLocks struct{ pool *pgxpool.Pool }
+type AdvisoryLocks struct{ pool *pgxpool.Pool }
 
-func NewAdvisoryLocks(pool *pgxpool.Pool) *advisoryLocks { return &advisoryLocks{pool: pool} }
+func NewAdvisoryLocks(pool *pgxpool.Pool) *AdvisoryLocks { return &AdvisoryLocks{pool: pool} }
 
-func (l *advisoryLocks) Acquire(ctx context.Context) (*advisorySession, error) {
+func (l *AdvisoryLocks) Acquire(ctx context.Context) (*advisorySession, error) {
 	conn, err := l.pool.Acquire(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("acquire a connection for the advisory lock: %w", err)
