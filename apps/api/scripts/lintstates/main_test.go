@@ -221,6 +221,37 @@ func TestAFieldTwoFunctionsSetToAStateConstantIsListedAsNotSure(t *testing.T) {
 	}
 }
 
+func TestAFieldOneFunctionBuildsAndAnotherSetsIsListedButOneOnlyEverBuiltIsNot(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "orders/internal/core/machine.go", enums)
+	writeFile(t, dir, "orders/internal/shell/log.go", "package shell\n\nimport \"altune/api/orders/internal/core\"\n\ntype job struct {\n\tState core.Phase\n\tKind  core.Phase\n}\n\nfunc register() *job { return &job{State: core.Idle, Kind: core.Idle} }\n\nfunc start(j *job) { j.State = core.Busy }\n\nfunc other() job { return job{Kind: core.Busy} }\n")
+
+	code, out := lint(t, "--list", dir)
+
+	if code != 0 || !strings.Contains(out, "scattered field State (orders/internal/core.Phase): not sure, set to a state constant in register, start") {
+		t.Fatalf("exit = %d, want the built-then-set field listed; output:\n%s", code, out)
+	}
+	if strings.Contains(out, "field Kind ") || !strings.Contains(out, "state-moving places: 1,") {
+		t.Fatalf("a field only literals set was listed:\n%s", out)
+	}
+}
+
+func TestALoopOverTheTableThatDecidesNothingIsBroken(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "orders/internal/core/machine.go", enums)
+	body := strings.Replace(tableNext, "func (m Machine) Next(ev Event) Machine {\n\tfor _, mv := range moves {\n\t\tif mv.from == m.phase && mv.event == ev && mv.guard.holds(m) {\n\t\t\treturn Machine{phase: mv.to}\n\t\t}\n\t}\n\treturn m\n}", "func (m Machine) Next(ev Event) Machine {\n\tfor range moves {\n\t}\n\tif ev == Start {\n\t\treturn Machine{phase: Busy}\n\t}\n\treturn m\n}", 1)
+	if body == tableNext {
+		t.Fatal("the fixture did not change")
+	}
+	writeFile(t, dir, "orders/internal/core/next.go", body)
+
+	code, out := lint(t, dir)
+
+	if code != 1 || !strings.Contains(out, "transition Machine.Next: broken") {
+		t.Fatalf("exit = %d, want 1; output:\n%s", code, out)
+	}
+}
+
 func TestTheSameTreeGivesTheSameListTwice(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, "orders/internal/core/machine.go", enums)

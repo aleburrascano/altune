@@ -17,7 +17,8 @@ const usage = `usage: go run ./scripts/lintstates [--list] <dir>
   finds every place under dir that moves a state. A transition is a function that takes a value of an enum type named ...Event and returns a value of the type of another of its inputs, the state it moves.
   A transition is fine when it ranges over a package-level table whose rows have from, event, guard and to fields and no row's guard is a func literal, else broken.
   It exits 1 when a transition in a module is broken. One in a folder that holds no module (shared, cmd, checks, deploy, migrations, scripts, _rules) is not sure and never fails.
-  --list also prints each scattered field, an enum field that two or more functions set to one of its constants, as not sure: only a reader can tell a moved state from a worked-out value. It exits 0.`
+  --list also prints each scattered field, an enum field that two or more functions set to one of its constants, by assignment or by a keyed field of a literal, where at least one sets it by assignment, as not sure: only a reader can tell a moved state from a worked-out value. It exits 0.
+  It cannot see a state passed through a call argument, such as publish(StatusUp), a state set from a variable, or whether the transition sets the data of the row's to case and keeps the state when no row matches: those are for review.`
 
 var skippedDirs = map[string]bool{"vendor": true, "testdata": true, "node_modules": true}
 
@@ -58,9 +59,10 @@ type pkg struct {
 }
 
 type setter struct {
-	pos   token.Pos
-	path  string
-	funcs map[string]bool
+	pos      token.Pos
+	path     string
+	funcs    map[string]bool
+	assigned bool
 }
 
 func main() {
@@ -402,6 +404,9 @@ func (p *pkg) places(pkgs map[string]*pkg) []place {
 func (p *pkg) scattered(setters map[string]*setter) []place {
 	var out []place
 	for key, s := range setters {
+		if !s.assigned {
+			continue
+		}
 		if len(s.funcs) < 2 {
 			continue
 		}
@@ -473,14 +478,27 @@ func (p *pkg) rangedTable(fn *ast.FuncDecl) string {
 	found := ""
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
 		if r, ok := n.(*ast.RangeStmt); ok && found == "" {
-			found = p.tableName(r.X)
+			found = p.tableName(r.X, r.Body)
 		}
 		return found == ""
 	})
 	return found
 }
 
-func (p *pkg) tableName(e ast.Expr) string {
+func returns(body *ast.BlockStmt) bool {
+	found := false
+	ast.Inspect(body, func(n ast.Node) bool {
+		_, isReturn := n.(*ast.ReturnStmt)
+		found = found || isReturn
+		return !found
+	})
+	return found
+}
+
+func (p *pkg) tableName(e ast.Expr, body *ast.BlockStmt) string {
+	if !returns(body) {
+		return ""
+	}
 	if id, ok := e.(*ast.Ident); ok && p.tables[id.Name] {
 		return id.Name
 	}
@@ -489,6 +507,9 @@ func (p *pkg) tableName(e ast.Expr) string {
 
 func (p *pkg) recordSetters(fn *ast.FuncDecl, file *ast.File, path string, pkgs map[string]*pkg, setters map[string]*setter) {
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
+		if lit, isLit := n.(*ast.CompositeLit); isLit {
+			p.recordLiteral(lit, funcName(fn), file, path, pkgs, setters)
+		}
 		as, ok := n.(*ast.AssignStmt)
 		if as == nil {
 			return true
@@ -501,6 +522,18 @@ func (p *pkg) recordSetters(fn *ast.FuncDecl, file *ast.File, path string, pkgs 
 		}
 		return true
 	})
+}
+
+func (p *pkg) recordLiteral(lit *ast.CompositeLit, fn string, file *ast.File, path string, pkgs map[string]*pkg, setters map[string]*setter) {
+	for _, elt := range lit.Elts {
+		kv, ok := elt.(*ast.KeyValueExpr)
+		if !ok {
+			continue
+		}
+		if field, isIdent := kv.Key.(*ast.Ident); isIdent {
+			p.recordSetter(literalField(field), kv.Value, kv.Pos(), fn, file, path, pkgs, setters)
+		}
+	}
 }
 
 func (p *pkg) recordSetter(lhs, rhs ast.Expr, pos token.Pos, fn string, file *ast.File, path string, pkgs map[string]*pkg, setters map[string]*setter) {
@@ -519,6 +552,11 @@ func (p *pkg) recordSetter(lhs, rhs ast.Expr, pos token.Pos, fn string, file *as
 		setters[key] = s
 	}
 	s.funcs[fn] = true
+	s.assigned = s.assigned || sel.X != nil
+}
+
+func literalField(field *ast.Ident) *ast.SelectorExpr {
+	return &ast.SelectorExpr{Sel: field}
 }
 
 func mergeFuncs(s *setter) map[string]bool {
