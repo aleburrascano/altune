@@ -57,13 +57,13 @@ flowchart LR
   wiring -->|1| core
   wiring -->|22| adapters
   shell -->|19| ports
-  shell -->|37| core
-  ports -->|8| core
+  shell -->|32| core
+  ports -->|10| core
   adapters -->|6| shell
   adapters -->|27| ports
-  adapters -->|119| core
+  adapters -->|126| core
   contracttest["contracttest"] -->|14| ports
-  contracttest -->|30| core
+  contracttest -->|29| core
   test_door["test door"] -->|1| shell
   test_door -->|1| ports
   test_door -->|3| core
