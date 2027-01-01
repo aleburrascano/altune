@@ -89,17 +89,111 @@ func startLeader(t *testing.T, d leader.Deps) *leader.Election {
 	return e
 }
 
-func startOnDatabase(t *testing.T, pool *pgxpool.Pool) *leader.Election {
-	t.Helper()
-	return startElection(t, leadertest.Deps(databaseLocks(pool), every(databaseInterval), ownKey(t)))
-}
-
 func databaseKey(t *testing.T) leader.LockKey {
 	return leader.LockKey(dbtest.LockKey(t))
 }
 
 func ownKey(t *testing.T) func(*leader.Deps) {
 	return func(d *leader.Deps) { d.Key = databaseKey(t) }
+}
+
+const manualInterval = time.Hour
+
+type liveDeadlines struct {
+	mu   sync.Mutex
+	live int
+	idle chan struct{}
+}
+
+func newLiveDeadlines() *liveDeadlines { return &liveDeadlines{idle: make(chan struct{})} }
+
+func (l *liveDeadlines) nextIdle() <-chan struct{} {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.idle
+}
+
+func (l *liveDeadlines) counted(inner clock.TimeoutFunc) clock.TimeoutFunc {
+	return func(ctx context.Context, d time.Duration, cause error) (context.Context, context.CancelFunc) {
+		l.mu.Lock()
+		l.live++
+		l.mu.Unlock()
+		ctx, cancel := inner(ctx, d, cause)
+		var once sync.Once
+		return ctx, func() { cancel(); once.Do(l.released) }
+	}
+}
+
+func (l *liveDeadlines) released() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.live--
+	if l.live == 0 {
+		close(l.idle)
+		l.idle = make(chan struct{})
+	}
+}
+
+type handTicked struct {
+	manual    *clocktest.Manual
+	ticks     chan time.Time
+	deadlines *liveDeadlines
+}
+
+func (h handTicked) tickAfter(t *testing.T, d time.Duration) {
+	t.Helper()
+	h.manual.Advance(d)
+	done := h.deadlines.nextIdle()
+	expired, stop := clock.NewTimer(waitLimit)
+	defer stop()
+	select {
+	case h.ticks <- h.manual.Now():
+	case <-expired:
+		t.Fatalf("the loop took no tick within %v", waitLimit)
+	}
+	select {
+	case <-done:
+	case <-expired:
+		t.Fatalf("the operation of a tick kept its deadline for %v", waitLimit)
+	}
+}
+
+func (h handTicked) settle(t *testing.T) {
+	t.Helper()
+	h.tickAfter(t, 3*manualInterval)
+}
+
+func (h handTicked) shutdown(t *testing.T, e *leader.Election, ctx context.Context) {
+	t.Helper()
+	returned := make(chan struct{})
+	go func() {
+		defer close(returned)
+		e.Shutdown(ctx)
+	}()
+	expired, stop := clock.NewTimer(waitLimit)
+	defer stop()
+	select {
+	case <-returned:
+	case <-expired:
+		h.manual.Advance(shutdownLoopBudget)
+		<-returned
+		t.Errorf("Shutdown was still waiting for the loop after %v, so the loop kept running after it was told to stop", waitLimit)
+	}
+}
+
+func startOnAManualClock(t *testing.T, locks leader.LockStore, changes ...func(*leader.Deps)) (*leader.Election, handTicked) {
+	t.Helper()
+	hand := handTicked{manual: clocktest.NewManual(manualStart), ticks: make(chan time.Time), deadlines: newLiveDeadlines()}
+	onHand := func(d *leader.Deps) {
+		d.NewTicker = func(time.Duration) (<-chan time.Time, func()) { return hand.ticks, func() {} }
+		d.Timeout = hand.deadlines.counted(hand.manual.Timeout())
+	}
+	e := newElection(t, leadertest.Deps(locks, append([]func(*leader.Deps){every(manualInterval), onClock(hand.manual), onHand}, changes...)...))
+	firstTick := hand.deadlines.nextIdle()
+	e.Start(t.Context())
+	t.Cleanup(func() { hand.shutdown(t, e, timingtest.CleanupContext(t)) })
+	waitFor(t, firstTick, "the first lock attempt")
+	return e, hand
 }
 
 type acquireFunc func(ctx context.Context, key leader.LockKey) (leader.LockSession, error)
@@ -385,92 +479,42 @@ func acquireErrors() []acquireCase {
 
 func TestElection_OnlyOneInstanceWins(t *testing.T) {
 	pool := dbtest.Pool(t)
-
-	first := startOnDatabase(t, pool)
-	if !awaitLeader(t, first, 5*time.Second) {
+	first, firstHand := startOnAManualClock(t, databaseLocks(pool), ownKey(t))
+	firstHand.settle(t)
+	if !isLeader(t, first) {
 		t.Fatal("first election never acquired the lock")
 	}
 
-	lost := newTally(func(lost, _ int) bool { return lost >= settleSpanningAttempts })
-	second := startElection(t, leadertest.Deps(watchTries(databaseLocks(pool), lost.add), every(databaseInterval), ownKey(t)))
-	lost.enough.wait(t, fmt.Sprintf("%d lost lock attempts by the second election", settleSpanningAttempts))
+	second, secondHand := startOnAManualClock(t, databaseLocks(pool), ownKey(t))
+	secondHand.tickAfter(t, manualInterval)
+	secondHand.settle(t)
 
 	if isLeader(t, second) {
 		t.Fatal("second election acquired a lock the first already holds")
 	}
-	if c := second.Counters(); c.Wins != 0 {
-		t.Fatalf("second election counters = %+v, want no win", c)
-	}
-}
-
-const settleSpanningAttempts = 4
-
-type watchedSession struct {
-	leader.LockSession
-	watch func(won bool, err error)
-}
-
-func (s watchedSession) TryLock(ctx context.Context) (bool, error) {
-	won, err := s.LockSession.TryLock(ctx)
-	s.watch(won, err)
-	return won, err
-}
-
-func watchTries(acquire acquireFunc, watch func(won bool, err error)) acquireFunc {
-	return func(ctx context.Context, key leader.LockKey) (leader.LockSession, error) {
-		session, err := acquire(ctx, key)
-		if err != nil {
-			return nil, err
-		}
-		return watchedSession{LockSession: session, watch: watch}, nil
-	}
-}
-
-type tally struct {
-	mu           sync.Mutex
-	lost, failed int
-	reached      func(lost, failed int) bool
-	enough       *signal
-}
-
-func newTally(reached func(lost, failed int) bool) *tally {
-	return &tally{reached: reached, enough: newSignal()}
-}
-
-func (c *tally) add(won bool, err error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	switch {
-	case err != nil:
-		c.failed++
-	case !won:
-		c.lost++
-	}
-	if c.reached(c.lost, c.failed) {
-		c.enough.fire()
+	if got, want := second.Counters(), (leader.Counters{Attempts: 3, Contended: 3}); got != want {
+		t.Fatalf("second election counters = %+v over attempts that span the settle window, want %+v: every attempt lost to the holder", got, want)
 	}
 }
 
 func TestElection_SuccessorTakesOverAfterShutdown(t *testing.T) {
 	pool := dbtest.Pool(t)
-	ctx := t.Context()
-
-	outgoing := newElection(t, leadertest.Deps(databaseLocks(pool), every(databaseInterval), ownKey(t)))
-	outgoing.Start(ctx)
-	t.Cleanup(func() { outgoing.Shutdown(timingtest.CleanupContext(t)) })
-	if !awaitLeader(t, outgoing, 5*time.Second) {
+	outgoing, outgoingHand := startOnAManualClock(t, databaseLocks(pool), ownKey(t))
+	outgoingHand.settle(t)
+	if !isLeader(t, outgoing) {
 		t.Fatal("outgoing election never acquired the lock")
 	}
-
-	incoming := startOnDatabase(t, pool)
+	incoming, incomingHand := startOnAManualClock(t, databaseLocks(pool), ownKey(t))
 	if isLeader(t, incoming) {
 		t.Fatal("incoming election is leader while the outgoing one still holds the lock")
 	}
 
-	outgoing.Shutdown(ctx)
+	outgoingHand.shutdown(t, outgoing, t.Context())
+	incomingHand.tickAfter(t, manualInterval)
+	incomingHand.settle(t)
 
-	if !awaitLeader(t, incoming, 5*time.Second) {
-		t.Fatal("incoming election never took over after the outgoing one released")
+	if !isLeader(t, incoming) {
+		t.Fatalf("incoming election never took over after the outgoing one released: counters %+v", incoming.Counters())
 	}
 }
 
@@ -512,8 +556,9 @@ func closeWithin(t *testing.T, pool *pgxpool.Pool, within time.Duration) {
 
 func TestElection_LosingAndFailingMoreTimesThanThePoolHoldsLeaksNoConnection(t *testing.T) {
 	const poolSize = 2
-	holder := startOnDatabase(t, dbtest.Pool(t))
-	if !awaitLeader(t, holder, 5*time.Second) {
+	holder, holderHand := startOnAManualClock(t, databaseLocks(dbtest.Pool(t)), ownKey(t))
+	holderHand.settle(t)
+	if !isLeader(t, holder) {
 		t.Fatal("the holder never acquired the lock")
 	}
 	small, err := database.NewPool(t.Context(), dbtest.DatabaseURL(t), poolSize)
@@ -521,13 +566,19 @@ func TestElection_LosingAndFailingMoreTimesThanThePoolHoldsLeaksNoConnection(t *
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { closeWithin(t, small, 5*time.Second) })
-	tries := newTally(func(lost, failed int) bool { return lost > poolSize && failed > poolSize })
-	contender := startElection(t, leadertest.Deps(watchTries(failFirstLockQueries(poolSize+1, databaseLocks(small)), tries.add), every(databaseInterval), ownKey(t)))
+	contender, contenderHand := startOnAManualClock(t, failFirstLockQueries(poolSize+1, databaseLocks(small)), ownKey(t))
+	for range 2*(poolSize+1) - 1 {
+		contenderHand.tickAfter(t, manualInterval)
+	}
+	if got, want := contender.Counters(), (leader.Counters{Attempts: 2 * (poolSize + 1), Contended: poolSize + 1, Failures: poolSize + 1}); got != want {
+		t.Fatalf("contender counters = %+v, want %+v: more failed and lost attempts than its pool of %d holds", got, want, poolSize)
+	}
 
-	tries.enough.wait(t, "more failed and lost lock attempts than the pool holds")
-	holder.Shutdown(t.Context())
+	holderHand.shutdown(t, holder, t.Context())
+	contenderHand.tickAfter(t, manualInterval)
+	contenderHand.settle(t)
 
-	if !awaitLeader(t, contender, 5*time.Second) {
+	if !isLeader(t, contender) {
 		t.Fatalf("after %+v the contender never won the freed lock: its pool of %d ran out of connections", contender.Counters(), poolSize)
 	}
 }
@@ -738,13 +789,11 @@ type budgetKey struct{}
 
 func TestElection_ShutdownReleaseKeepsTheCallersValuesOnALiveContext(t *testing.T) {
 	session := newSession()
-	e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(singleTick)))
-	e.Start(t.Context())
-	session.locked.wait(t, "winning the lock")
+	e, hand := startOnAManualClock(t, storeOf(session).locks())
 	parent, cancel := context.WithCancel(context.WithValue(t.Context(), budgetKey{}, "caller"))
 	cancel()
 
-	e.Shutdown(parent)
+	hand.shutdown(t, e, parent)
 
 	session.mu.Lock()
 	value, unlockErr := session.unlockValue, session.unlockCtxErr

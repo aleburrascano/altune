@@ -3,13 +3,11 @@ package shell_test
 import (
 	"altune/api/platform/leader"
 	"altune/api/platform/leader/leadertest"
-	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
 	"runtime"
-	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -176,35 +174,11 @@ func issueUntil(e *leader.Election, parent context.Context, stop <-chan struct{}
 	}
 }
 
-const manualInterval = time.Hour
-
-type handTicked struct {
-	manual *clocktest.Manual
-	ticks  chan time.Time
-}
-
-func (h handTicked) tickAfter(d time.Duration) {
-	h.manual.Advance(d)
-	h.ticks <- h.manual.Now()
-}
-
-func startOnAManualClock(t *testing.T, locks leader.LockStore) (*leader.Election, handTicked) {
-	t.Helper()
-	hand := handTicked{manual: clocktest.NewManual(manualStart), ticks: make(chan time.Time)}
-	handTicker := func(time.Duration) (<-chan time.Time, func()) { return hand.ticks, func() {} }
-	e := newElection(t, leadertest.Deps(locks, every(manualInterval), onClock(hand.manual), func(d *leader.Deps) { d.NewTicker = handTicker }))
-	e.Start(t.Context())
-	t.Cleanup(func() { e.Shutdown(timingtest.CleanupContext(t)) })
-	hand.tickAfter(0)
-	return e, hand
-}
-
 func TestElection_LeaderContextsIssuedWhileTheTermEndsAreAllEnded(t *testing.T) {
 	const callers = 8
 	session := newSession()
 	e, hand := startOnAManualClock(t, storeOf(session).locks())
-	hand.tickAfter(3 * manualInterval)
-	hand.tickAfter(0)
+	hand.settle(t)
 	if !isLeader(t, e) {
 		t.Fatal("election never settled into leadership")
 	}
@@ -215,8 +189,7 @@ func TestElection_LeaderContextsIssuedWhileTheTermEndsAreAllEnded(t *testing.T) 
 	}
 
 	session.fail(errors.New("session terminated"))
-	hand.tickAfter(manualInterval)
-	hand.tickAfter(0)
+	hand.tickAfter(t, manualInterval)
 	close(stop)
 	if _, _, released, _ := session.state(); !released && !session.wasDiscarded() {
 		t.Fatal("the dead session was not handed back after the verify that found it")
@@ -266,7 +239,8 @@ func TestElection_SessionKilledMidJob_StaleWriteNotApplied(t *testing.T) {
 		_, _ = admin.Exec(timingtest.CleanupContextOf(ctx, t), "drop table if exists leader_fencing_1016")
 	})
 
-	a := startLeader(t, leadertest.Deps(winOnlyOnce(databaseLocks(dbtest.Pool(t))), every(databaseInterval), ownKey(t)))
+	a, aHand := startOnAManualClock(t, databaseLocks(dbtest.Pool(t)), ownKey(t))
+	aHand.settle(t)
 	staleCtx, releaseStale, ok := a.LeaderContext(ctx)
 	if !ok {
 		t.Fatal("leader A was refused a LeaderContext")
@@ -274,10 +248,12 @@ func TestElection_SessionKilledMidJob_StaleWriteNotApplied(t *testing.T) {
 	defer releaseStale()
 
 	terminateLockHolder(t, admin)
+	b, bHand := startOnAManualClock(t, databaseLocks(dbtest.Pool(t)), ownKey(t))
+	aHand.tickAfter(t, manualInterval)
+	bHand.settle(t)
 
-	b := startOnDatabase(t, dbtest.Pool(t))
-	if !awaitLeader(t, b, 5*time.Second) {
-		t.Fatal("instance B never took over after A's session died")
+	if !isLeader(t, b) {
+		t.Fatalf("instance B never took over after A's session died: B's counters %+v", b.Counters())
 	}
 	if staleCtx.Err() == nil {
 		t.Fatal("B became leader while A's in-flight job context was still live")
@@ -320,25 +296,10 @@ func terminateLockHolder(t *testing.T, admin *pgxpool.Pool) {
 	t.Helper()
 	var killed bool
 	err := admin.QueryRow(t.Context(), `
-		select coalesce(bool_or(pg_terminate_backend(pid)), false) from pg_locks
+		select coalesce(bool_or(pg_terminate_backend(pid, 5000)), false) from pg_locks
 		where locktype = 'advisory' and granted and objsubid = 1
 		  and ((classid::bigint << 32) | objid::bigint) = $1`, int64(databaseKey(t))).Scan(&killed)
 	if err != nil || !killed {
 		t.Fatalf("could not terminate the session that holds this run's lock (killed=%v): %v", killed, err)
 	}
-}
-
-func winOnlyOnce(acquire acquireFunc) acquireFunc {
-	var won atomic.Bool
-	refuseOnceWon := func(ctx context.Context, key leader.LockKey) (leader.LockSession, error) {
-		if won.Load() {
-			return nil, errors.New("this instance may win the lock only once")
-		}
-		return acquire(ctx, key)
-	}
-	return watchTries(refuseOnceWon, func(ok bool, err error) {
-		if ok && err == nil {
-			won.Store(true)
-		}
-	})
 }

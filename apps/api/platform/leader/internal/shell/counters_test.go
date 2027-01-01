@@ -11,11 +11,9 @@ import (
 
 func TestElection_WinningTheLockIsCountedAndHeldUntilShutdown(t *testing.T) {
 	session := newSession()
-	e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(singleTick)))
-	e.Start(t.Context())
-	session.locked.wait(t, "winning the lock")
+	e, hand := startOnAManualClock(t, storeOf(session).locks())
 
-	e.Shutdown(t.Context())
+	hand.shutdown(t, e, t.Context())
 
 	if c := e.Counters(); c.Attempts != 1 || c.Wins != 1 || c.Contended != 0 || c.Failures != 0 {
 		t.Errorf("counters = %+v, want one attempt counted as a win", c)
