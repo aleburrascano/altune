@@ -700,13 +700,13 @@ func (c lockWonRecords) WithAttrs([]slog.Attr) slog.Handler { return c }
 
 func (c lockWonRecords) WithGroup(string) slog.Handler { return c }
 
-func TestNewElection_WinsTheBackgroundLockAndAnnouncesATwentyFiveSecondSettle(t *testing.T) {
+func TestNewElection_WinsTheKeyItIsGivenAndAnnouncesATwentyFiveSecondSettle(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	won := make(lockWonRecords, 1)
 
 	r := jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker}
-	election, err := jobs.NewElection(leaderfromdatabase.NewLockStore(database.NewAdvisoryLocks(pool)), slog.New(won), telemetry.NewRegistry())
+	election, err := jobs.NewElection(leaderfromdatabase.NewLockStore(database.NewAdvisoryLocks(pool)), leader.LockKey(dbtest.LockKey(t)), slog.New(won), telemetry.NewRegistry())
 	if err != nil {
 		t.Fatal(err)
 	}

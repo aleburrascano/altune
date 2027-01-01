@@ -91,7 +91,7 @@ func isSwitchable(name Name) bool {
 }
 
 const (
-	backgroundLockKey      leader.LockKey = 8_246_113_907_441_002
+	BackgroundLockKey      leader.LockKey = 8_246_113_907_441_002
 	backgroundLockInterval                = 10 * time.Second
 )
 
@@ -103,10 +103,10 @@ type Election interface {
 	Counters() leader.Counters
 }
 
-func NewElection(locks leader.LockStore, logger *slog.Logger, metrics *telemetry.Registry) (*leader.Election, error) {
+func NewElection(locks leader.LockStore, key leader.LockKey, logger *slog.Logger, metrics *telemetry.Registry) (*leader.Election, error) {
 	r0, err := leader.New(leader.Deps{
 		Locks:     locks,
-		Key:       backgroundLockKey,
+		Key:       key,
 		Interval:  backgroundLockInterval,
 		Now:       clock.Now,
 		NewTicker: clock.NewTicker,
