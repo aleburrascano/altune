@@ -422,6 +422,17 @@ func TestAMissingFolderExitsTwo(t *testing.T) {
 	}
 }
 
+func TestAGoFileOutsideTheModulesAndCmdIsNotRead(t *testing.T) {
+	dir := newTree(t)
+	writeFile(t, dir, "scripts/tool/broken.go", "package main\n\nfunc {\n")
+
+	code, out, stderr := lint(t, dir)
+
+	if code != 0 || !strings.Contains(out, "architecture violations: 0") {
+		t.Fatalf("exit = %d, stderr %q:\n%s", code, stderr, out)
+	}
+}
+
 func TestATreeItCannotReadExitsTwo(t *testing.T) {
 	cases := map[string]struct {
 		file, body string

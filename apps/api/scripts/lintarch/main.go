@@ -388,11 +388,6 @@ func (l *linter) scanFile(file string) error {
 	if strings.HasSuffix(file, "_test.go") {
 		return nil
 	}
-	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, file, nil, parser.SkipObjectResolution)
-	if err != nil {
-		return fmt.Errorf("parse %s: %w", file, err)
-	}
 	rel, err := filepath.Rel(l.root, filepath.Dir(file))
 	if err != nil {
 		return fmt.Errorf("rel: %w", err)
@@ -405,6 +400,11 @@ func (l *linter) scanFile(file string) error {
 		ownModule, sub = l.splitModule(dir)
 	case top != "cmd":
 		return nil
+	}
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, file, nil, parser.SkipObjectResolution)
+	if err != nil {
+		return fmt.Errorf("parse %s: %w", file, err)
 	}
 	inRepo := ownModule != "" && sub == repoDir && strings.HasSuffix(file, "_repo.go")
 	if ownModule != "" && sub == repoDir {
