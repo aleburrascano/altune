@@ -62,7 +62,6 @@ export function albumHitOf(page: AlbumPage): Hit {
     mbid: null,
     trackNumber: null,
     previewUrl: null,
-    featuredArtists: [],
     links: about.links,
     details: NO_DETAILS,
     hasLyrics: false,

@@ -66,7 +66,6 @@ function trackReader(about: AlbumAbout) {
       mbid: null,
       trackNumber: numberOrNull(fields.track_number, `${at}.track_number`),
       previewUrl: null,
-      featuredArtists: [],
       links: parseLinks(fields.sources, `${at}.sources`),
       details: NO_DETAILS,
       hasLyrics: false,

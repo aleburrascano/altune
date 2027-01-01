@@ -347,14 +347,6 @@
     "platforms": ["web"],
     "why": "The iOS song page shows only the facts a found song carries, which hold no genre"
   },
-  "search.track.featuring.label": {
-    "text": "Songs featuring {name}",
-    "args": {
-      "name": "string"
-    },
-    "platforms": ["web"],
-    "why": "The iOS song page shows only the facts a found song carries, which hold no guests"
-  },
   "search.wrongAlbum.action": "Wrong album?",
   "search.wrongAlbum.thanks.status": "Thanks, noted",
   "search.album.playAll.action": {
@@ -912,15 +904,6 @@
     "platforms": ["web"],
     "why": "Only the web favourite button shows a working state with its own words while the change is sent"
   },
-  "search.featuring.line.body": {
-    "text": "{artist} feat. {guests}",
-    "args": {
-      "artist": "string",
-      "guests": "string"
-    },
-    "platforms": ["web"],
-    "why": "The iOS rows show guests on their own line, not inside the artist line"
-  },
   "search.unreleased.load.failed": {
     "text": "Couldn't load unreleased songs. {reason} Try again.",
     "args": {
@@ -956,15 +939,6 @@
     },
     "platforms": ["web"],
     "why": "Only the web unreleased page counts the songs it lists"
-  },
-  "search.names.more.body": {
-    "text": "{names}, {name}",
-    "args": {
-      "names": "string",
-      "name": "string"
-    },
-    "platforms": ["web"],
-    "why": "Only the web hit line joins several artist names into one text"
   },
   "search.favorite.full.failed": {
     "text": "Your favourites are full. Remove one to add another.",

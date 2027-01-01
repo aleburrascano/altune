@@ -403,11 +403,6 @@ interface SearchFavoriteRemoveLabelArgs {
   readonly title: string;
 }
 
-interface SearchFeaturingLineBodyArgs {
-  readonly artist: string;
-  readonly guests: string;
-}
-
 interface SearchHitPreviewLabelArgs {
   readonly title: string;
 }
@@ -427,11 +422,6 @@ interface SearchListProviderStatusArgs {
 
 interface SearchLoadFailedArgs {
   readonly reason: string;
-}
-
-interface SearchNamesMoreBodyArgs {
-  readonly names: string;
-  readonly name: string;
 }
 
 interface SearchOwnedCountBodyArgs {
@@ -555,10 +545,6 @@ interface SearchTopMatchFailedArgs {
 }
 
 interface SearchTopMatchNoMatchEmptyArgs {
-  readonly name: string;
-}
-
-interface SearchTrackFeaturingLabelArgs {
   readonly name: string;
 }
 
@@ -1980,11 +1966,6 @@ export const strings = {
         status: 'Updating…',
       },
     },
-    featuring: {
-      line: {
-        body: (a: SearchFeaturingLineBodyArgs) => `${a.artist} feat. ${a.guests}`,
-      },
-    },
     filter: {
       all: {
         title: 'All',
@@ -2078,11 +2059,6 @@ export const strings = {
       },
       lyrics: {
         status: 'Lyrics',
-      },
-    },
-    names: {
-      more: {
-        body: (a: SearchNamesMoreBodyArgs) => `${a.names}, ${a.name}`,
       },
     },
     owned: {
@@ -2353,11 +2329,6 @@ export const strings = {
         `Couldn't search for ${a.name}. ${a.reason} Try again.`,
       noMatch: {
         empty: (a: SearchTopMatchNoMatchEmptyArgs) => `Nothing found for ${a.name}.`,
-      },
-    },
-    track: {
-      featuring: {
-        label: (a: SearchTrackFeaturingLabelArgs) => `Songs featuring ${a.name}`,
       },
     },
     unreleased: {

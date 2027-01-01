@@ -85,7 +85,6 @@ const NEW_TRACK = {
   trackNumber: null,
   mbid: null,
   explicit: null,
-  featuredArtists: [],
   sources: [SOURCE],
 } as const;
 const DOWN = new Error('down');

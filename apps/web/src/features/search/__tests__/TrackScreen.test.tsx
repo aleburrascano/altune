@@ -65,27 +65,6 @@ describe('the song page', () => {
     expect(document.title).toBe('First Light · Altune');
   });
 
-  it('[track-detail.featuring.open] links each featured artist to the featuring page', async () => {
-    renderDetail(
-      PATH,
-      portsResolving(
-        hitOf({
-          featuredArtists: [
-            { name: 'Bo Guest', role: 'featured' },
-            { name: 'Cy & Co', role: 'featured' },
-          ],
-        }),
-      ),
-    );
-
-    const first = await screen.findByRole('link', { name: 'Songs featuring Bo Guest' });
-    expect(first).toHaveAttribute('href', '/library/featuring?name=Bo+Guest');
-    expect(screen.getByRole('link', { name: 'Songs featuring Cy & Co' })).toHaveAttribute(
-      'href',
-      '/library/featuring?name=Cy+%26+Co',
-    );
-  });
-
   it('tidies the query in the address before it finds the track again', async () => {
     const asked: string[] = [];
     renderDetail(
@@ -421,17 +400,5 @@ describe('the song page', () => {
     await screen.findByRole('heading', { name: 'First Light' });
 
     expect(screen.queryByRole('button', { name: 'Wrong album?' })).not.toBeInTheDocument();
-  });
-
-  it('takes the year and the guests from the result itself', async () => {
-    renderDetail(
-      PATH,
-      portsResolving(
-        hitOf({ year: 2021, featuredArtists: [{ name: 'Bo Guest', role: 'featured' }] }),
-      ),
-    );
-
-    expect(await screen.findByText('2021')).toBeVisible();
-    expect(await screen.findByRole('link', { name: 'Songs featuring Bo Guest' })).toBeVisible();
   });
 });

@@ -1,6 +1,6 @@
 import type { AlbumReleaseType } from '@features/search/core/albumPage';
 import { releaseTypeText } from '@features/search/core/albumPage';
-import type { FeaturedArtist, Hit, HitKind } from '@features/search/core/hit';
+import type { Hit, HitKind } from '@features/search/core/hit';
 import type { RelatedGroup } from '@features/search/core/resultPage';
 import { strings } from '@generated/strings';
 
@@ -72,36 +72,17 @@ export function noneFoundText(kind: Exclude<HitKind, 'other' | 'playlist'>): str
   }
 }
 
-function joinNames([first, ...rest]: readonly string[]): string {
-  return rest.reduce((names, name) => strings.search.names.more.body({ names, name }), first ?? '');
-}
-
-function withFeaturing(artist: string, guests: readonly FeaturedArtist[]): string {
-  const featured = guests.filter((guest) => guest.role === 'featured').map((guest) => guest.name);
-  const others = guests.filter((guest) => guest.role !== 'featured').map((guest) => guest.name);
-  const named =
-    featured.length === 0
-      ? artist
-      : strings.search.featuring.line.body({ artist, guests: joinNames(featured) });
-  return joinNames([named, ...others]);
-}
-
-const NO_GUESTS: readonly FeaturedArtist[] = [];
-
-export function hitLine(
-  hit: Hit,
-  guests: readonly FeaturedArtist[] = hit.kind === 'track' ? hit.featuredArtists : NO_GUESTS,
-): string {
-  return lineOf(kindLabel(hit.kind), hit, guests);
+export function hitLine(hit: Hit): string {
+  return lineOf(kindLabel(hit.kind), hit);
 }
 
 export function albumPageLine(album: Hit, releaseType: AlbumReleaseType | null): string {
   const label = releaseType === null ? kindLabel(album.kind) : releaseTypeText(releaseType);
-  return lineOf(label, album, NO_GUESTS);
+  return lineOf(label, album);
 }
 
-function lineOf(label: string, hit: Hit, guests: readonly FeaturedArtist[]): string {
-  return [label, bylineOf(hit, guests), ...albumFacts(hit), textOrNone(hit.details.disambiguation)]
+function lineOf(label: string, hit: Hit): string {
+  return [label, bylineOf(hit), ...albumFacts(hit), textOrNone(hit.details.disambiguation)]
     .filter((part) => part !== null)
     .join(' · ');
 }
@@ -110,9 +91,8 @@ function textOrNone(text: string | null): string | null {
   return text === '' ? null : text;
 }
 
-function bylineOf(hit: Hit, guests: readonly FeaturedArtist[]): string | null {
-  const subtitle = textOrNone(hit.subtitle);
-  return subtitle === null || hit.kind === 'artist' ? null : withFeaturing(subtitle, guests);
+function bylineOf(hit: Hit): string | null {
+  return hit.kind === 'artist' ? null : textOrNone(hit.subtitle);
 }
 
 function albumFacts(hit: Hit): readonly (string | null)[] {

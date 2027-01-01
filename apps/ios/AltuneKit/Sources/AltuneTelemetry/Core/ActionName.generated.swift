@@ -162,7 +162,6 @@ public enum ActionName: String, CaseIterable, EventValue, Sendable {
     case signUpGoogleStart = "sign-up.google.start"
     case signUpNoticeLeave = "sign-up.notice.leave"
     case signUpSignInOpen = "sign-up.sign-in.open"
-    case trackDetailFeaturingOpen = "track-detail.featuring.open"
     case trackDetailLoadRetry = "track-detail.load.retry"
     case trackDetailResultOpen = "track-detail.result.open"
     case trackDetailTrackPlay = "track-detail.track.play"

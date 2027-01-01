@@ -120,20 +120,4 @@ describe('the song page shows what the server sent about the song', () => {
     expect(await screen.findByText('Cy Composer')).toBeVisible();
     expect(screen.getByText('Composer')).toBeVisible();
   });
-
-  it('words a guest by the role the server gave and lists one with a role it does not know plainly', async () => {
-    renderDetail(
-      TRACK_PATH,
-      portsResolving(
-        hitOf({
-          featuredArtists: [
-            { name: 'Bo', role: 'featured' },
-            { name: 'Cy', role: 'unknown' },
-          ],
-        }),
-      ),
-    );
-
-    expect(await screen.findByText('Song · Ada Artist feat. Bo, Cy')).toBeVisible();
-  });
 });

@@ -583,7 +583,6 @@ export type ActionName =
   | 'sign-up.google.start'
   | 'sign-up.notice.leave'
   | 'sign-up.sign-in.open'
-  | 'track-detail.featuring.open'
   | 'track-detail.load.retry'
   | 'track-detail.result.open'
   | 'track-detail.track.play';

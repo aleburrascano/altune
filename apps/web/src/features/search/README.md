@@ -43,7 +43,7 @@ A button with visible text carries no `aria-label` that leaves the text out, bec
 - Let a save, retry or favourite send twice, or hide its error. Its button is disabled while that call is in flight; a failure names its own song or item, undoes only its own change, and can be retried.
 - Show an unknown kind or status as a known one. A result of a kind this client does not know is a plain row with no link, and an unknown acquisition status reads "In library".
 - Sort, filter or split the unreleased list. The full list shows what the server sent in its order; searching inside it sends the server's `q`, and the pending list is asked again every 10 seconds for 3 minutes.
-- Parse a feature credit out of a title. A track's guests and year are the ones the found song carries.
+- Parse a feature credit out of a title, or show guests the found song does not carry. A track's year is the one the found song carries.
 - Save more than 4 of an album's tracks at once, or save one the server already marks as owned.
 - Send the wrong-album report twice. It is one `wrong_album` event whose `event_id` is made once per page and kept across retries, so the server drops a duplicate.
 - Build an event with its own payload keys. Every discovery event is built in `@shared/telemetry`, whose cases in `spec/cases/telemetry/discovery-events.json` the Swift app runs too.

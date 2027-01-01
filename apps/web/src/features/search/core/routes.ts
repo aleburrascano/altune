@@ -13,12 +13,6 @@ export const QUERY_PARAM = SEARCH_QUERY_PARAM;
 
 export const FAVORITES_PATH = '/favorites';
 
-const FEATURING_PATH = '/library/featuring';
-
-export function featuringPath(name: string): string {
-  return `${FEATURING_PATH}?${new URLSearchParams({ name }).toString()}`;
-}
-
 export type DetailKind = 'track' | 'album' | 'artist';
 
 function detailKindOf(kind: HitKind): DetailKind | null {

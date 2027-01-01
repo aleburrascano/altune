@@ -77,7 +77,6 @@ describe('what the library calls ask the server', () => {
       trackNumber: null,
       mbid: null,
       explicit: null,
-      featuredArtists: ['Bo'],
       sources: [SLASHED_SOURCE],
     });
 
@@ -85,7 +84,6 @@ describe('what the library calls ask the server', () => {
     expect(script.requests[0]).toMatchObject({ method: 'POST', url: `${API_BASE}/v1/tracks` });
     expect(script.requests[0]?.body).toMatchObject({
       title: 'First Light',
-      featured_artists: [{ name: 'Bo' }],
       sources: [{ provider: 'deezer', external_id: 'a/1' }],
     });
   });

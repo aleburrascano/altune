@@ -3,8 +3,6 @@ import { trackFacts } from '@features/search/core/facts';
 import type { Hit, HitSource } from '@features/search/core/hit';
 import type { SaveState } from '@features/search/core/owned';
 import { saveStateOf } from '@features/search/core/owned';
-import { featuringPath } from '@features/search/core/routes';
-import type { FactRow } from '@features/search/view/detail/FactList';
 import { FactList } from '@features/search/view/detail/FactList';
 import { DetailGate } from '@features/search/view/detail/Gate';
 import { DetailHeader } from '@features/search/view/detail/Header';
@@ -20,7 +18,7 @@ import { HitNotes } from '@features/search/view/hit/Notes';
 import { subjectOf, useDetailSession } from '@features/search/view/useDiscoverySignals';
 import { useRowActions } from '@features/search/view/useRowActions';
 import { strings } from '@generated/strings';
-import { ActionButton, ActionLink } from '@shared/actions';
+import { ActionButton } from '@shared/actions';
 import type { IconName } from '@shared/icons';
 import { ActionMessages } from '@shared/ui';
 
@@ -60,42 +58,6 @@ function ownershipOf(state: SaveState): Ownership {
   }
 }
 
-interface FeaturedLinksProps {
-  names: readonly string[];
-}
-
-function FeaturedLinks({ names }: FeaturedLinksProps) {
-  return (
-    <span>
-      {names.map((name, index) => (
-        <span key={`${String(index)}:${name}`}>
-          {index > 0 && ', '}
-          <ActionLink
-            action="track-detail.featuring.open"
-            to={featuringPath(name)}
-            aria-label={strings.search.track.featuring.label({ name })}
-          >
-            {name}
-          </ActionLink>
-        </span>
-      ))}
-    </span>
-  );
-}
-
-function factsOf(hit: Hit): readonly FactRow[] {
-  const guests = hit.featuredArtists;
-  const facts = trackFacts(hit);
-  if (guests.length === 0) return facts;
-  return [
-    ...facts,
-    {
-      label: strings.library.featuring.title,
-      value: <FeaturedLinks names={guests.map((guest) => guest.name)} />,
-    },
-  ];
-}
-
 interface TrackBodyProps {
   hit: Hit;
   source: HitSource;
@@ -106,13 +68,13 @@ function TrackBody({ hit, source, backTo }: TrackBodyProps) {
   const { actions, failed, notice } = useRowActions();
   useDetailSession(hit.kind, subjectOf(source));
   const wrongAlbum = useWrongAlbum(hit);
-  const facts = factsOf(hit);
+  const facts = trackFacts(hit);
   const ownership = ownershipOf(saveStateOf(hit));
   return (
     <div className="sx-wrap">
       <DetailHeader
         title={hit.title}
-        line={hitLine(hit, hit.featuredArtists)}
+        line={hitLine(hit)}
         imageUrl={hit.imageUrl}
         shape="square"
         backTo={backTo}

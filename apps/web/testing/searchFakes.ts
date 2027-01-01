@@ -70,7 +70,6 @@ export function hitOf(overrides: Partial<Hit> = {}): Hit {
     mbid: null,
     trackNumber: null,
     previewUrl: null,
-    featuredArtists: [],
     links: [],
     details: NO_DETAILS,
     hasLyrics: false,

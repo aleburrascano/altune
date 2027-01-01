@@ -44,7 +44,6 @@ export function parseFoundItem(value: unknown, at: string): Hit {
     mbid: null,
     trackNumber: null,
     previewUrl: null,
-    featuredArtists: [],
     links: parseLinks(fields.sources, `${at}.sources`),
     details: NO_DETAILS,
     hasLyrics: false,

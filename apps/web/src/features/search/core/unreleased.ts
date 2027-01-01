@@ -92,7 +92,6 @@ export function unreleasedAsHit(hit: UnreleasedHit, artistName: string | null): 
     mbid: null,
     trackNumber: null,
     previewUrl: null,
-    featuredArtists: [],
     links: [],
     details: NO_DETAILS,
     hasLyrics: false,

@@ -22,7 +22,6 @@ struct ActionEventsTests {
         ("[featuring.explore]", .featuringExplore),
         ("[acquisition.list.open]", .acquisitionListOpen),
         ("[discover.retry]", .discoverRetry),
-        ("[track-detail.featuring.open]", .trackDetailFeaturingOpen),
         ("[artist-detail.unreleased.open]", .artistDetailUnreleasedOpen),
         ("[artist-detail.wrong-album.report]", .artistDetailWrongAlbumReport),
         ("[library-browse.track.reacquire]", .libraryBrowseTrackReacquire),
