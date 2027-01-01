@@ -922,8 +922,8 @@ func TestElection_StuckAcquireIsCutAtTheIntervalAndCounted(t *testing.T) {
 	logged := captureWarnings(t)
 	e := startElection(t, shell.AdaptLocks(hangingStore{}.acquire), fastInterval)
 
-	timingtest.Until(t, 2*time.Second, "a hung pool acquire to be cut at its deadline", func() bool {
-		return e.Counters().Failures >= 1
+	timingtest.Until(t, 2*time.Second, "a hung pool acquire to be cut at its deadline and warned", func() bool {
+		return e.Counters().Failures >= 1 && strings.Contains(logged.String(), "leader.acquire_failed")
 	})
 
 	if !strings.Contains(logged.String(), "stage=pool_acquire") || !strings.Contains(logged.String(), "deadline exceeded") {
