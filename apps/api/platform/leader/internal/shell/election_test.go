@@ -580,7 +580,7 @@ func TestElection_LockQueryFailureIsLoggedAndCounted(t *testing.T) {
 		if !strings.Contains(logged.String(), "leader.acquire_failed") {
 			t.Errorf("a failed lock query emitted no warning, got: %q", logged.String())
 		}
-		if !strings.Contains(logged.String(), "stage=advisory_lock") || !strings.Contains(logged.String(), "connection reset by peer") || !strings.Contains(logged.String(), "key=8246113907441099") {
+		if !strings.Contains(logged.String(), "stage=advisory_lock") || !strings.Contains(logged.String(), "connection reset by peer") || !strings.Contains(logged.String(), "lock_key=8246113907441099") {
 			t.Errorf("the acquire warning did not name the advisory_lock stage, the cause and the key, got: %q", logged.String())
 		}
 		if c := e.Counters(); c.Attempts != 1 || c.Failures != 1 || c.Contended != 0 || c.Wins != 0 {
@@ -1046,8 +1046,8 @@ func TestElection_SettleWindowOutlastsPredecessorDetection(t *testing.T) {
 		e.Shutdown(t.Context())
 
 		won := jsonRecord(t, logged.String(), "leader.lock_won")
-		if won["key"] != json.Number("8246113907441099") {
-			t.Errorf("the leader.lock_won record names key %v, want the election's lock key 8246113907441099", won["key"])
+		if won["lock_key"] != json.Number("8246113907441099") {
+			t.Errorf("the leader.lock_won record names lock_key %v, want the election's lock key 8246113907441099", won["lock_key"])
 		}
 		settleMs, ok := won["settle_ms"].(json.Number)
 		settle, err := settleMs.Int64()
@@ -1289,7 +1289,7 @@ func TestElection_PoolFailureIsLoggedAndCounted(t *testing.T) {
 		if !strings.Contains(logged.String(), "pool exhausted") {
 			t.Errorf("the acquire warning did not carry the cause, got: %q", logged.String())
 		}
-		if !strings.Contains(logged.String(), "stage=pool_acquire") || !strings.Contains(logged.String(), "key=8246113907441099") {
+		if !strings.Contains(logged.String(), "stage=pool_acquire") || !strings.Contains(logged.String(), "lock_key=8246113907441099") {
 			t.Errorf("the acquire warning did not name the pool_acquire stage and the key, got: %q", logged.String())
 		}
 		if c := e.Counters(); c.Attempts != 1 || c.Failures != 1 || c.Contended != 0 || c.Wins != 0 {
@@ -1325,7 +1325,7 @@ func TestElection_LogsTheStartOfATermAsTermStartedNotAsAcquired(t *testing.T) {
 
 		synctest.Wait()
 
-		if !strings.Contains(logged.String(), "msg=leader.term_started key=8246113907441099") || strings.Contains(logged.String(), "msg=leader.acquired") {
+		if !strings.Contains(logged.String(), "msg=leader.term_started lock_key=8246113907441099") || strings.Contains(logged.String(), "msg=leader.acquired") {
 			t.Errorf("the start of the term was logged as %q, want leader.term_started with the key, since leader.lock_won already names the win", logged.String())
 		}
 	})

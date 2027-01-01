@@ -179,7 +179,7 @@ func (e *Election) acquire(base context.Context) {
 	}
 	e.move(core.Won, session)
 	e.counters.wins.Add(1)
-	e.logger.InfoContext(ctx, "leader.lock_won", "key", e.key, "settle_ms", e.interval.Settle().Milliseconds())
+	e.logger.InfoContext(ctx, "leader.lock_won", "lock_key", e.key, "settle_ms", e.interval.Settle().Milliseconds())
 }
 
 func (e *Election) lockedSession(base, ctx context.Context) (ports.LockSession, bool) {
@@ -193,7 +193,7 @@ func (e *Election) lockedSession(base, ctx context.Context) (ports.LockSession, 
 		e.reportAcquireError(base, "advisory_lock", err)
 	case !won:
 		e.counters.contended.Add(1)
-		e.logger.DebugContext(ctx, "leader.lock_contended", "key", e.key)
+		e.logger.DebugContext(ctx, "leader.lock_contended", "lock_key", e.key)
 	default:
 		return session, true
 	}
@@ -206,7 +206,7 @@ func (e *Election) reportAcquireError(base context.Context, stage string, err er
 		return
 	}
 	e.counters.failures.Add(1)
-	e.logger.WarnContext(base, "leader.acquire_failed", "key", e.key, "stage", stage, logging.KeyError, err)
+	e.logger.WarnContext(base, "leader.acquire_failed", "lock_key", e.key, "stage", stage, logging.KeyError, err)
 }
 
 type moved struct {
@@ -247,7 +247,7 @@ func (e *Election) settle(ctx context.Context) {
 	if !e.move(core.Verified, nil).began {
 		return
 	}
-	e.logger.InfoContext(ctx, "leader.term_started", "key", e.key)
+	e.logger.InfoContext(ctx, "leader.term_started", "lock_key", e.key)
 }
 
 func (e *Election) verify(base context.Context) {
@@ -264,7 +264,7 @@ func (e *Election) verify(base context.Context) {
 	if base.Err() != nil {
 		return
 	}
-	e.logger.WarnContext(base, "leader.lost", "key", e.key, logging.KeyError, err)
+	e.logger.WarnContext(base, "leader.lost", "lock_key", e.key, logging.KeyError, err)
 	e.counters.holdsLost.Add(1)
 	e.release(base)
 }
@@ -278,7 +278,7 @@ func (e *Election) release(base context.Context) {
 	defer cancel()
 	if err := session.Unlock(ctx); err != nil {
 		err = errors.Join(err, session.Discard(ctx))
-		e.logger.WarnContext(ctx, "leader.unlock_failed", "key", e.key, logging.KeyError, err)
+		e.logger.WarnContext(ctx, "leader.unlock_failed", "lock_key", e.key, logging.KeyError, err)
 		return
 	}
 	session.Release()
@@ -291,7 +291,7 @@ func (e *Election) Shutdown(ctx context.Context) {
 	e.lifecycle.Unlock()
 	e.cancelLoop(ctx)
 	if !e.loopExited(ctx, loopDone) {
-		e.logger.WarnContext(ctx, "leader.release_skipped", "key", e.key, logging.KeyDurationMS, shutdownLoopBudget.Milliseconds())
+		e.logger.WarnContext(ctx, "leader.release_skipped", "lock_key", e.key, logging.KeyDurationMS, shutdownLoopBudget.Milliseconds())
 		return
 	}
 	releaseCtx, cancel := background.DetachWith(ctx, e.timeout, shutdownReleaseBudget)
