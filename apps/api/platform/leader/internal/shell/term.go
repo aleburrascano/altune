@@ -3,8 +3,11 @@ package shell
 import (
 	"altune/api/platform/leader/internal/core"
 	"context"
+	"errors"
 	"sync"
 )
+
+var errNotLeader = errors.New("leader: this instance is not the leader")
 
 type term struct {
 	mu      sync.Mutex
@@ -21,7 +24,7 @@ func (t *term) issue(parent context.Context) (ctx context.Context, release conte
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.ended {
-		return nil, nil, false
+		return refused(parent)
 	}
 	ctx, cancel := context.WithCancelCause(parent)
 	id := t.nextID
@@ -44,4 +47,10 @@ func (t *term) end() {
 		cancel(core.ErrLeadershipLost)
 	}
 	t.cancels = nil
+}
+
+func refused(parent context.Context) (ctx context.Context, release context.CancelFunc, ok bool) {
+	ctx, cancel := context.WithCancelCause(parent)
+	cancel(errNotLeader)
+	return ctx, func() { cancel(context.Canceled) }, false
 }

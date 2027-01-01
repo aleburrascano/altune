@@ -102,7 +102,7 @@ func (e *Election) LeaderContext(parent context.Context) (ctx context.Context, r
 	current := e.term
 	e.mu.RUnlock()
 	if current == nil {
-		return nil, nil, false
+		return refused(parent)
 	}
 	return current.issue(parent)
 }
