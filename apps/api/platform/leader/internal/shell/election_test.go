@@ -792,6 +792,25 @@ func TestElection_ShutdownKeepsTheLockWhenTheLoopNeverStops(t *testing.T) {
 	}
 }
 
+func TestElection_ShutdownGivesAStuckLoopOnlyItsOwnBudgetWhateverTheCallerAllows(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		conn := newBlockingPingConn()
+		defer close(conn.unblock)
+		e := newElection(t, storeOf(conn).locks(), fastInterval)
+		e.Start(t.Context())
+		conn.pinging.wait(t, 2*time.Second, "the verify ping that wedges the loop")
+
+		budget, cancel := context.WithTimeout(t.Context(), time.Minute)
+		defer cancel()
+		start := clock.Now()
+		e.Shutdown(budget)
+
+		if waited := clock.Now().Sub(start); waited > shutdownLoopBudget {
+			t.Fatalf("Shutdown waited %v for a loop that never stops, want at most its %v loop budget: the caller's longer budget was spent first", waited, shutdownLoopBudget)
+		}
+	})
+}
+
 func TestElection_WonLockSettlesBeforeLeadership(t *testing.T) {
 	const interval = 200 * time.Millisecond
 	conn := newSession()
