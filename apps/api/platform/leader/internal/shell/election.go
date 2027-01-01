@@ -25,7 +25,6 @@ type Election struct {
 	key       core.LockKey
 	interval  core.Interval
 	now       clock.Func
-	newTimer  clock.TimerFunc
 	newTicker clock.TickerFunc
 	timeout   clock.TimeoutFunc
 	logger    *slog.Logger
@@ -53,7 +52,6 @@ type Deps struct {
 	Key       core.LockKey
 	Interval  time.Duration
 	Now       clock.Func
-	NewTimer  clock.TimerFunc
 	NewTicker clock.TickerFunc
 	Timeout   clock.TimeoutFunc
 	Logger    *slog.Logger
@@ -73,9 +71,6 @@ func NewElection(d Deps) (*Election, error) {
 	if d.Now == nil {
 		return nil, core.ErrClockRequired
 	}
-	if d.NewTimer == nil {
-		return nil, core.ErrTimerRequired
-	}
 	if d.NewTicker == nil {
 		return nil, core.ErrTickerRequired
 	}
@@ -90,7 +85,6 @@ func NewElection(d Deps) (*Election, error) {
 		key:       d.Key,
 		interval:  interval,
 		now:       d.Now,
-		newTimer:  d.NewTimer,
 		newTicker: d.NewTicker,
 		timeout:   d.Timeout,
 		logger:    d.Logger,
@@ -290,7 +284,7 @@ func (e *Election) Shutdown(ctx context.Context) {
 	loopDone := e.loopDone
 	e.lifecycle.Unlock()
 	e.cancelLoop(ctx)
-	if !e.loopExited(loopDone, shutdownLoopBudget) {
+	if !e.loopExited(ctx, loopDone) {
 		e.logger.WarnContext(ctx, "leader.release_skipped", "key", e.key, "waited", shutdownLoopBudget.String())
 		return
 	}
@@ -305,16 +299,11 @@ func (e *Election) cancelLoop(ctx context.Context) {
 	e.runner.Shutdown(noWait)
 }
 
-func (e *Election) loopExited(loopDone <-chan struct{}, within time.Duration) bool {
+func (e *Election) loopExited(ctx context.Context, loopDone <-chan struct{}) bool {
 	if loopDone == nil {
 		return true
 	}
-	expired, stop := e.newTimer(within)
-	defer stop()
-	select {
-	case <-loopDone:
-		return true
-	case <-expired:
-		return false
-	}
+	waitCtx, cancel := background.DetachWith(ctx, e.timeout, shutdownLoopBudget)
+	defer cancel()
+	return background.WaitWithin(waitCtx, func() { <-loopDone })
 }

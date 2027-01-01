@@ -15,7 +15,6 @@ var (
 	ErrIntervalTooLow  = errors.New("an election needs an interval above zero")
 	ErrIntervalTooHigh = fmt.Errorf("an election needs an interval of at most %v", MaxInterval)
 	ErrClockRequired   = errors.New("an election needs a clock")
-	ErrTimerRequired   = errors.New("an election needs a timer")
 	ErrTickerRequired  = errors.New("an election needs a ticker")
 	ErrTimeoutRequired = errors.New("an election needs a timeout")
 	ErrLoggerRequired  = errors.New("an election needs a logger")

@@ -54,7 +54,7 @@ func isLeader(t *testing.T, e *leader.Election) bool {
 }
 
 func testDeps(locks leader.LockStore, interval time.Duration, changes ...func(*leader.Deps)) leader.Deps {
-	d := leader.Deps{Locks: locks, Key: testKey, Interval: interval, Now: clock.Now, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker, Timeout: clock.NewTimeout, Logger: slog.New(slog.DiscardHandler)}
+	d := leader.Deps{Locks: locks, Key: testKey, Interval: interval, Now: clock.Now, NewTicker: clock.NewTicker, Timeout: clock.NewTimeout, Logger: slog.New(slog.DiscardHandler)}
 	for _, change := range changes {
 		change(&d)
 	}
@@ -63,7 +63,7 @@ func testDeps(locks leader.LockStore, interval time.Duration, changes ...func(*l
 
 func onClock(manual *clocktest.Manual) func(*leader.Deps) {
 	return func(d *leader.Deps) {
-		d.Now, d.NewTimer, d.NewTicker, d.Timeout = manual.Func(), manual.Timer(), manual.Ticker(), manual.Timeout()
+		d.Now, d.NewTicker, d.Timeout = manual.Func(), manual.Ticker(), manual.Timeout()
 	}
 }
 
@@ -486,14 +486,10 @@ func TestElection_ShutdownWithoutStartReturnsAtOnceWithoutWarning(t *testing.T) 
 		logged, logTo := captureWarnings()
 		conn := newSession()
 		s := storeOf(conn)
-		timer := &fakeTimer{firesAtOnce: true}
-		e := newElection(t, s.locks(), singleTick, logTo, func(d *leader.Deps) { d.NewTimer = timer.start })
+		e := newElection(t, s.locks(), singleTick, logTo, func(d *leader.Deps) { d.Timeout = spentAtOnce })
 
 		e.Shutdown(t.Context())
 
-		if started, _ := timer.state(); started {
-			t.Error("Shutdown without Start waited on the loop's budget timer, though no loop ran")
-		}
 		if strings.Contains(logged.String(), "leader.release_skipped") {
 			t.Errorf("Shutdown without Start warned, got: %q", logged.String())
 		}
@@ -1104,41 +1100,12 @@ func (f *fakeTicker) wasStopped() bool {
 	return f.stopped
 }
 
-type fakeTimer struct {
-	firesAtOnce bool
-
-	mu      sync.Mutex
-	started bool
-	stopped bool
-}
-
-func (f *fakeTimer) start(time.Duration) (<-chan time.Time, func() bool) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.started = true
-	expired := make(chan time.Time, 1)
-	if f.firesAtOnce {
-		expired <- time.Time{}
-	}
-	return expired, func() bool {
-		f.mu.Lock()
-		defer f.mu.Unlock()
-		f.stopped = true
-		return true
-	}
-}
-
-func (f *fakeTimer) state() (started, stopped bool) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.started, f.stopped
-}
-
-func TestElection_ShutdownStopsTheTickerAndTheWaitTimer(t *testing.T) {
+func TestElection_ShutdownStopsTheTickerAndEveryDeadline(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		ticker, timer := &fakeTicker{}, &fakeTimer{}
+		ticker := &fakeTicker{}
 		conn := newSession()
-		e := newElection(t, storeOf(conn).locks(), fastInterval, func(d *leader.Deps) { d.NewTimer, d.NewTicker = timer.start, ticker.start })
+		manual := clocktest.NewManual(manualStart)
+		e := newElection(t, storeOf(conn).locks(), fastInterval, onClock(manual), func(d *leader.Deps) { d.NewTicker = ticker.start })
 		e.Start(t.Context())
 		conn.locked.wait(t, 2*time.Second, "the first lock attempt")
 
@@ -1147,10 +1114,19 @@ func TestElection_ShutdownStopsTheTickerAndTheWaitTimer(t *testing.T) {
 		if !ticker.wasStopped() {
 			t.Error("shutdown left the election's ticker running")
 		}
-		if started, stopped := timer.state(); !started || !stopped {
-			t.Errorf("shutdown's wait timer: started %v, stopped %v, want both", started, stopped)
+		if left := manual.Sleeping(); left != 0 {
+			t.Errorf("shutdown left %d deadlines running on the clock, want none", left)
 		}
 	})
+}
+
+func spentAtOnce(ctx context.Context, _ time.Duration, cause error) (context.Context, context.CancelFunc) {
+	if cause == nil {
+		cause = context.DeadlineExceeded
+	}
+	spent, cancel := context.WithCancelCause(ctx)
+	cancel(cause)
+	return spent, func() {}
 }
 
 func TestElection_RegainsLeadershipAfterALostHold(t *testing.T) {

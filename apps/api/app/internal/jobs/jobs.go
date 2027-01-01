@@ -108,7 +108,6 @@ func NewElection(locks leader.LockStore) (*leader.Election, error) {
 		Key:       backgroundLockKey,
 		Interval:  backgroundLockInterval,
 		Now:       clock.Now,
-		NewTimer:  clock.NewTimer,
 		NewTicker: clock.NewTicker,
 		Timeout:   clock.NewTimeout,
 		Logger:    slog.Default(),
