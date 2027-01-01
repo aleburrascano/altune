@@ -57,6 +57,7 @@ func TestOnlyTheOwnerWritesATable(t *testing.T) {
 		"another module updates":         {"other/s.go", "package other\n\nconst q = `UPDATE tracks SET x = 1`\n", "module feat owns"},
 		"another module inserts":         {"other/s.go", "package other\n\nconst q = \"insert into tracks (id) values (1)\"\n", "module feat owns"},
 		"another module deletes":         {"other/s.go", "package other\n\nconst q = \"DELETE FROM tracks WHERE id = 1\"\n", "module feat owns"},
+		"another module merges":          {"other/s.go", "package other\n\nconst q = \"MERGE INTO tracks USING plays ON true WHEN MATCHED THEN DO NOTHING\"\n", "module feat owns"},
 		"a schema-qualified write":       {"other/s.go", "package other\n\nconst q = `UPDATE public.tracks SET x = 1`\n", "module feat owns"},
 		"a group member writes":          {"plat/auth/s.go", "package auth\n\nconst q = \"TRUNCATE TABLE tracks\"\n", "module feat owns"},
 		"a command writes":               {"cmd/tool/main.go", "package main\n\nconst q = \"DELETE FROM tracks\"\n", "module feat owns"},
@@ -125,6 +126,8 @@ func TestWritesThatShareATransactionAreNotFlagged(t *testing.T) {
 		"one write per function":     twoWrites + "func Add(pool pool) {\n\tpool.Exec(first)\n}\n\nfunc Change(pool pool) {\n\tpool.Exec(second)\n}\n",
 		"a field named like a const": twoWrites + "func Save(pool pool, cfg config) {\n\tpool.Exec(first)\n\tcfg.second = 1\n\t_ = config{second: 2}\n}\n",
 		"a local shadowing a const":  twoWrites + "func Save(pool pool) {\n\tpool.Exec(first)\n\tsecond := 3\n\tuse(second)\n}\n",
+		"a var shadowing a const":    twoWrites + "func Save(pool pool) {\n\tpool.Exec(first)\n\tvar second = 3\n\tuse(second)\n}\n",
+		"a range variable shadowing": twoWrites + "func Save(pool pool, xs []int) {\n\tpool.Exec(first)\n\tfor _, second := range xs {\n\t\tuse(second)\n\t}\n}\n",
 		"one const in two branches":  twoWrites + "func Save(pool pool, again bool) {\n\tif again {\n\t\tpool.Exec(first)\n\t} else {\n\t\tpool.Exec(first)\n\t}\n}\n",
 	}
 	for name, body := range cases {
@@ -141,6 +144,18 @@ func TestWritesThatShareATransactionAreNotFlagged(t *testing.T) {
 	}
 }
 
+func TestConstsInAnotherFileOfTheRepoPackageCount(t *testing.T) {
+	dir := newTree(t)
+	writeFile(t, dir, "feat/internal/adapters/persistence/queries.go", "package persistence\n\nconst addTrack = `INSERT INTO tracks (id) VALUES (1)`\n\nconst addPlay = \"INSERT INTO plays (id) VALUES (1)\"\n")
+	writeFile(t, dir, featRepo, "package persistence\n\nfunc Save(pool pool) {\n\tpool.Exec(addTrack)\n\tpool.Exec(addPlay)\n}\n")
+
+	code, out, _ := lint(t, dir)
+
+	if code != 1 || !strings.Contains(out, "transaction: Save runs 2 write statements outside one transaction") {
+		t.Fatalf("exit = %d, want 1 naming Save:\n%s", code, out)
+	}
+}
+
 func TestACreatedTableNoRepoFileWritesIsFlagged(t *testing.T) {
 	dir := newTree(t)
 	writeFile(t, dir, "migrations/004.sql", "\nCREATE TABLE orphans (id int);\n")
@@ -153,15 +168,53 @@ func TestACreatedTableNoRepoFileWritesIsFlagged(t *testing.T) {
 }
 
 func TestAWriteToATableNoRepoFileWritesIsFlagged(t *testing.T) {
+	cases := map[string]string{
+		"a module root file":                    "feat/s.go",
+		"a persistence file not named _repo.go": "feat/internal/adapters/persistence/database.go",
+	}
+	for name, file := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := newTree(t)
+			writeFile(t, dir, "migrations/004.sql", "CREATE TABLE orphans (id int);\n")
+			writeFile(t, dir, file, "package feat\n\nconst q = \"INSERT INTO orphans (id) VALUES (1)\"\n")
+
+			code, out, _ := lint(t, dir)
+
+			want := file + ":3: table: feat writes table orphans, but no module has an adapters/persistence/*_repo.go that writes it"
+			if code != 1 || !strings.Contains(out, want) {
+				t.Fatalf("exit = %d, want 1 naming the write:\n%s", code, out)
+			}
+		})
+	}
+}
+
+func TestARenamedTableNoRepoWritesIsFlaggedWhereItWasCreated(t *testing.T) {
 	dir := newTree(t)
-	writeFile(t, dir, "migrations/004.sql", "CREATE TABLE orphans (id int);\n")
-	writeFile(t, dir, "feat/s.go", "package feat\n\nconst q = \"INSERT INTO orphans (id) VALUES (1)\"\n")
+	writeFile(t, dir, "migrations/004.sql", "\nCREATE TABLE orphans (id int);\n")
+	writeFile(t, dir, "migrations/005.sql", "ALTER TABLE orphans RENAME TO strays;\n")
 
 	code, out, _ := lint(t, dir)
 
-	want := "feat/s.go:3: table: feat writes table orphans, but no module has an adapters/persistence/*_repo.go that writes it"
-	if code != 1 || !strings.Contains(out, want) {
-		t.Fatalf("exit = %d, want 1 naming the write:\n%s", code, out)
+	if code != 1 || !strings.Contains(out, "migrations/004.sql:2: table: a migration creates table strays") {
+		t.Fatalf("exit = %d, want 1 naming strays at its CREATE line:\n%s", code, out)
+	}
+}
+
+func TestViolationsAreOrderedByFileThenLine(t *testing.T) {
+	dir := newTree(t)
+	writeFile(t, dir, "migrations/004.sql", "CREATE TABLE zeta (id int);\nCREATE TABLE beta (id int);\n")
+	writeFile(t, dir, "migrations/005.sql", "CREATE TABLE alpha (id int);\n")
+
+	_, out, _ := lint(t, dir)
+
+	var places []string
+	for line := range strings.Lines(out) {
+		if place, _, found := strings.Cut(line, ": table:"); found {
+			places = append(places, place)
+		}
+	}
+	if got := strings.Join(places, " "); got != "migrations/004.sql:1 migrations/004.sql:2 migrations/005.sql:1" {
+		t.Fatalf("violation order = %s:\n%s", got, out)
 	}
 }
 
@@ -270,6 +323,18 @@ func TestTablesListsEveryTableWithItsOwner(t *testing.T) {
 	}
 }
 
+func TestTablesNamesNoOwnerWhenNoneOrSeveralWrite(t *testing.T) {
+	dir := newTree(t)
+	writeFile(t, dir, "migrations/004.sql", "CREATE TABLE kept (id int);\n")
+	writeFile(t, dir, "other/internal/adapters/persistence/plays_repo.go", "package persistence\n\nconst q = \"INSERT INTO tracks (id) VALUES (1)\"\n")
+
+	code, out, _ := lint(t, "--tables", dir)
+
+	if code != 0 || out != "kept \nplays feat\ntracks \n" {
+		t.Fatalf("exit = %d, tables:\n%q", code, out)
+	}
+}
+
 func TestARenamedTableKeepsItsOwnerAndIsStillChecked(t *testing.T) {
 	dir := newTree(t)
 	writeFile(t, dir, "migrations/003.sql", "ALTER TABLE IF EXISTS public.plays RENAME TO scores;\nALTER TABLE scores RENAME COLUMN id TO score_id;\n")
@@ -308,5 +373,27 @@ func TestBadInputExitsTwo(t *testing.T) {
 	}
 	if code, _, stderr := lint(t, filepath.Join(t.TempDir(), "missing")); code != 2 || !strings.Contains(stderr, "lintarch:") {
 		t.Fatalf("no such folder: exit = %d, stderr %q", code, stderr)
+	}
+}
+
+func TestATreeItCannotReadExitsTwo(t *testing.T) {
+	cases := map[string]struct {
+		file, body string
+		want       string
+	}{
+		"a Go file that does not parse":  {"feat/broken.go", "package feat\n\nfunc {\n", "lintarch: walk dir: parse"},
+		"a retiring list it cannot read": {retiringPath + "/inside", "", "lintarch: read scripts/lintarch/retiring.txt"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := newTree(t)
+			writeFile(t, dir, tc.file, tc.body)
+
+			code, out, stderr := lint(t, dir)
+
+			if code != 2 || !strings.Contains(stderr, tc.want) {
+				t.Fatalf("exit = %d, want 2 with %q on stderr, got %q:\n%s", code, tc.want, stderr, out)
+			}
+		})
 	}
 }
