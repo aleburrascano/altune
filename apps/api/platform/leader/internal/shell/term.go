@@ -26,7 +26,7 @@ func (t *term) issue(parent context.Context) (ctx context.Context, release conte
 	t.nextID++
 	t.cancels[id] = cancel
 	stopForgetting := context.AfterFunc(ctx, func() { t.forget(id) })
-	return ctx, func() { stopForgetting(); t.forget(id); cancel(context.Canceled) }, true
+	return ctx, func() { stopForgetting(); cancel(context.Canceled); t.forget(id) }, true
 }
 
 func (t *term) forget(id contextID) {
