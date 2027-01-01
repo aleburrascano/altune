@@ -3,6 +3,7 @@
 It hides how ownership is read from the code, which changes when the layout or the SQL does: the tables are what the migrations leave, a write is a write statement in a Go string of a module or `cmd`, and the owner is the one module whose `internal/adapters/persistence/*_repo.go` writes the table. `retiring.txt` lists the tables kept with no writer for a switch back, each with the ticket that stopped its writes.
 
 ## Must not
+
 - Count SQL built at run time, such as a table name in `fmt.Sprintf`: it reads the text of the code, so such a write is not seen, and a module that builds one answers for it in review.
 - Pass a folder with no migration: a wrong folder would read as clean, so it exits 2 instead.
 - Change the `--tables` line without `apps/api/scripts/featurefacts`: it splits each line at the first space.
