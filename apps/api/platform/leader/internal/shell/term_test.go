@@ -21,7 +21,7 @@ import (
 func TestElection_SessionDeathCancelsInFlightLeaderContext(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		conn := newSession()
-		e := startLeader(t, storeOf(conn).locks(), fastInterval)
+		e := startLeader(t, leadertest.Deps(storeOf(conn).locks(), every(fastInterval)))
 		jobCtx, release, ok := e.LeaderContext(t.Context())
 		if !ok {
 			t.Fatal("settled leader was refused a LeaderContext")
@@ -30,7 +30,7 @@ func TestElection_SessionDeathCancelsInFlightLeaderContext(t *testing.T) {
 
 		conn.fail(errors.New("session terminated"))
 
-		waitFor(t, jobCtx.Done(), 2*time.Second, "the end of the in-flight job context after the loss of leadership")
+		waitFor(t, jobCtx.Done(), "the end of the in-flight job context after the loss of leadership")
 		if cause := context.Cause(jobCtx); !errors.Is(cause, leadertest.ErrLeadershipLost) {
 			t.Fatalf("job context cause = %v, want ErrLeadershipLost", cause)
 		}
@@ -42,7 +42,7 @@ func TestElection_SessionDeathCancelsInFlightLeaderContext(t *testing.T) {
 
 func TestElection_ReleasedLeaderContextEndsOnlyThatJob(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		e := startLeader(t, storeOf(newSession()).locks(), fastInterval)
+		e := startLeader(t, leadertest.Deps(storeOf(newSession()).locks(), every(fastInterval)))
 
 		jobCtx, release, ok := e.LeaderContext(t.Context())
 		if !ok {
@@ -78,7 +78,7 @@ func TestElection_ReleasedLeaderContextsLeaveNothingHeldForTheTerm(t *testing.T)
 	synctest.Test(t, func(t *testing.T) {
 		const contexts = 50_000
 		const allowedGrowth = 1 << 20
-		e := startLeader(t, storeOf(newSession()).locks(), fastInterval)
+		e := startLeader(t, leadertest.Deps(storeOf(newSession()).locks(), every(fastInterval)))
 		before := heapInUse()
 
 		for range contexts {
@@ -99,7 +99,7 @@ func TestElection_ARefusedLeaderContextIsAlreadyEndedAndSafeToRelease(t *testing
 	synctest.Test(t, func(t *testing.T) {
 		standbyConn := newSession()
 		standbyConn.lockLost = true
-		standby := startElection(t, storeOf(standbyConn).locks(), fastInterval)
+		standby := startElection(t, leadertest.Deps(storeOf(standbyConn).locks(), every(fastInterval)))
 
 		ctx, release, ok := standby.LeaderContext(t.Context())
 
@@ -121,7 +121,9 @@ type issuedContext struct {
 	release context.CancelFunc
 }
 
-func issueUntil(e *leader.Election, parent context.Context, stop <-chan struct{}, keep int) []issuedContext {
+const keptByEach = 64
+
+func issueUntil(e *leader.Election, parent context.Context, stop <-chan struct{}) []issuedContext {
 	var last []issuedContext
 	for {
 		select {
@@ -133,7 +135,7 @@ func issueUntil(e *leader.Election, parent context.Context, stop <-chan struct{}
 		if !ok {
 			continue
 		}
-		if len(last) == keep {
+		if len(last) == keptByEach {
 			last[0].release()
 			last = last[1:]
 		}
@@ -157,7 +159,7 @@ func startOnAManualClock(t *testing.T, locks leader.LockStore) (*leader.Election
 	t.Helper()
 	hand := handTicked{manual: clocktest.NewManual(manualStart), ticks: make(chan time.Time)}
 	handTicker := func(time.Duration) (<-chan time.Time, func()) { return hand.ticks, func() {} }
-	e := newElection(t, locks, manualInterval, onClock(hand.manual), func(d *leader.Deps) { d.NewTicker = handTicker })
+	e := newElection(t, leadertest.Deps(locks, every(manualInterval), onClock(hand.manual), func(d *leader.Deps) { d.NewTicker = handTicker }))
 	e.Start(t.Context())
 	t.Cleanup(func() { e.Shutdown(timingtest.CleanupContext(t)) })
 	hand.tickAfter(0)
@@ -165,7 +167,7 @@ func startOnAManualClock(t *testing.T, locks leader.LockStore) (*leader.Election
 }
 
 func TestElection_LeaderContextsIssuedWhileTheTermEndsAreAllEnded(t *testing.T) {
-	const callers, keptByEach = 8, 64
+	const callers = 8
 	conn := newSession()
 	e, hand := startOnAManualClock(t, storeOf(conn).locks())
 	hand.tickAfter(3 * manualInterval)
@@ -176,7 +178,7 @@ func TestElection_LeaderContextsIssuedWhileTheTermEndsAreAllEnded(t *testing.T) 
 	stop := make(chan struct{})
 	kept := make(chan []issuedContext, callers)
 	for range callers {
-		go func() { kept <- issueUntil(e, t.Context(), stop, keptByEach) }()
+		go func() { kept <- issueUntil(e, t.Context(), stop) }()
 	}
 
 	conn.fail(errors.New("session terminated"))
@@ -203,7 +205,7 @@ func TestElection_LeaderContextsIssuedWhileTheTermEndsAreAllEnded(t *testing.T) 
 
 func TestElection_ShutdownCancelsIssuedLeaderContexts(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		e := newElection(t, storeOf(newSession()).locks(), fastInterval)
+		e := newElection(t, leadertest.Deps(storeOf(newSession()).locks(), every(fastInterval)))
 		e.Start(t.Context())
 		if !awaitLeader(t, e, 5*time.Second) {
 			t.Fatal("election never settled into leadership")
@@ -231,7 +233,7 @@ func TestElection_SessionKilledMidJob_StaleWriteNotApplied(t *testing.T) {
 		_, _ = admin.Exec(timingtest.CleanupContextOf(ctx, t), "drop table if exists leader_fencing_1016")
 	})
 
-	a := startLeader(t, winOnlyOnce(databaseLocks(dbtest.Pool(t))), databaseInterval)
+	a := startLeader(t, leadertest.Deps(winOnlyOnce(databaseLocks(dbtest.Pool(t))), every(databaseInterval)))
 	staleCtx, releaseStale, ok := a.LeaderContext(ctx)
 	if !ok {
 		t.Fatal("leader A was refused a LeaderContext")
@@ -240,7 +242,7 @@ func TestElection_SessionKilledMidJob_StaleWriteNotApplied(t *testing.T) {
 
 	terminateLockHolder(t, admin)
 
-	b := fastElection(t, dbtest.Pool(t), databaseInterval)
+	b := startOnDatabase(t, dbtest.Pool(t))
 	if !awaitLeader(t, b, 5*time.Second) {
 		t.Fatal("instance B never took over after A's session died")
 	}
@@ -287,7 +289,7 @@ func terminateLockHolder(t *testing.T, admin *pgxpool.Pool) {
 	err := admin.QueryRow(t.Context(), `
 		select coalesce(bool_or(pg_terminate_backend(pid)), false) from pg_locks
 		where locktype = 'advisory' and granted and objsubid = 1
-		  and ((classid::bigint << 32) | objid::bigint) = $1`, int64(testKey)).Scan(&killed)
+		  and ((classid::bigint << 32) | objid::bigint) = $1`, int64(leadertest.Key)).Scan(&killed)
 	if err != nil || !killed {
 		t.Fatalf("could not terminate the lock-holding session (killed=%v): %v", killed, err)
 	}

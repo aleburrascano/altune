@@ -2,11 +2,9 @@ package leader_test
 
 import (
 	"altune/api/platform/leader"
-	"altune/api/shared/clock"
-	"altune/api/shared/telemetry"
+	"altune/api/platform/leader/leadertest"
 	"context"
 	"errors"
-	"log/slog"
 	"testing"
 	"time"
 )
@@ -15,10 +13,6 @@ type noLocks struct{}
 
 func (noLocks) Acquire(context.Context, leader.LockKey) (leader.LockSession, error) {
 	return nil, errors.New("unused")
-}
-
-func completeDeps() leader.Deps {
-	return leader.Deps{Locks: noLocks{}, Key: 1, Interval: time.Second, Now: clock.Now, NewTicker: clock.NewTicker, Timeout: clock.NewTimeout, Logger: slog.New(slog.DiscardHandler), Metrics: telemetry.NewRegistry()}
 }
 
 func TestNew_RefusesEachMissingPartWithOneMessageThatNamesTheModuleOnce(t *testing.T) {
@@ -39,7 +33,7 @@ func TestNew_RefusesEachMissingPartWithOneMessageThatNamesTheModuleOnce(t *testi
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			d := completeDeps()
+			d := leadertest.Deps(noLocks{})
 			c.drop(&d)
 
 			e, err := leader.New(d)
@@ -52,7 +46,7 @@ func TestNew_RefusesEachMissingPartWithOneMessageThatNamesTheModuleOnce(t *testi
 }
 
 func TestNew_AcceptsTheSmallestInterval(t *testing.T) {
-	d := completeDeps()
+	d := leadertest.Deps(noLocks{})
 	d.Interval = time.Nanosecond
 
 	e, err := leader.New(d)

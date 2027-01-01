@@ -3,13 +3,13 @@ package shutdown_test
 import (
 	"altune/api/app/internal/shutdown"
 	"altune/api/platform/leader"
+	"altune/api/platform/leader/leadertest"
 	"altune/api/search"
 	"altune/api/search/searchtest"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
-	"altune/api/shared/telemetry"
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
@@ -598,16 +598,7 @@ func TestPlan_TheLeaderStepOutlastsTheElectionsSlowestShutdown(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				conn := &slowLockSession{pingTakes: pingTakes, pinging: make(chan struct{}), testEnded: make(chan struct{})}
 				defer close(conn.testEnded)
-				e, err := leader.New(leader.Deps{
-					Locks:     slowLockStore{conn},
-					Key:       1,
-					Interval:  10 * time.Second,
-					Now:       clock.Now,
-					NewTicker: clock.NewTicker,
-					Timeout:   clock.NewTimeout,
-					Logger:    slog.New(slog.DiscardHandler),
-					Metrics:   telemetry.NewRegistry(),
-				})
+				e, err := leader.New(leadertest.Deps(slowLockStore{conn}, func(d *leader.Deps) { d.Interval = 10 * time.Second }))
 				if err != nil {
 					t.Fatal(err)
 				}

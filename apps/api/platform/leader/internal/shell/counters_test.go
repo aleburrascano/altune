@@ -2,18 +2,18 @@ package shell_test
 
 import (
 	"altune/api/platform/leader"
+	"altune/api/platform/leader/leadertest"
 	"altune/api/shared/telemetry"
 	"errors"
 	"testing"
 	"testing/synctest"
-	"time"
 )
 
 func TestElection_WinningTheLockIsCountedAndHeldUntilShutdown(t *testing.T) {
 	conn := newSession()
-	e := newElection(t, storeOf(conn).locks(), singleTick)
+	e := newElection(t, leadertest.Deps(storeOf(conn).locks(), every(singleTick)))
 	e.Start(t.Context())
-	conn.locked.wait(t, 2*time.Second, "winning the lock")
+	conn.locked.wait(t, "winning the lock")
 
 	e.Shutdown(t.Context())
 
@@ -28,10 +28,10 @@ func TestElection_WinningTheLockIsCountedAndHeldUntilShutdown(t *testing.T) {
 func TestElection_CountsWinsAndTermEnds(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		conn := newSession()
-		e := startLeader(t, storeOf(conn).locks(), fastInterval)
+		e := startLeader(t, leadertest.Deps(storeOf(conn).locks(), every(fastInterval)))
 
 		conn.fail(errors.New("session terminated"))
-		conn.releasedAt.wait(t, 2*time.Second, "releasing the dead session")
+		conn.releasedAt.wait(t, "releasing the dead session")
 		e.Shutdown(t.Context())
 
 		if c := e.Counters(); c.Wins != 1 || c.TermEnds != 1 || c.HoldsLost != 1 {
