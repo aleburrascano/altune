@@ -227,7 +227,7 @@ func (e *Election) settle(ctx context.Context) {
 		return
 	}
 	e.once.Do(func() { close(e.won) })
-	slog.InfoContext(ctx, "leader.acquired", "key", e.key)
+	slog.InfoContext(ctx, "leader.term_started", "key", e.key)
 }
 
 func (e *Election) verify(base context.Context) {
