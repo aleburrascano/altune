@@ -1,7 +1,6 @@
 package history
 
 import (
-	"altune/api/search/internal/core"
 	"altune/api/shared/music"
 	"fmt"
 	"strings"
@@ -15,11 +14,11 @@ type Query struct {
 }
 
 func NewQuery(text string) (Query, error) {
-	q, err := core.NewSearchQuery(strings.TrimSpace(text), core.AllKinds(), 1)
+	q, err := NewSearchQuery(strings.TrimSpace(text), AllKinds(), 1)
 	if err != nil {
 		return Query{}, fmt.Errorf("%w", err)
 	}
-	return Query{raw: q.Raw, norm: music.NormalizeForMatch(core.SearchText(q.Raw))}, nil
+	return Query{raw: q.Raw, norm: music.NormalizeForMatch(SearchText(q.Raw))}, nil
 }
 
 func (q Query) Raw() string { return q.raw }

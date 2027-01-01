@@ -2,6 +2,7 @@ package persistence
 
 import (
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/history"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/database"
 	"altune/api/shared/ids"
@@ -55,7 +56,7 @@ const insertHistoryUnlessResentSQL = `INSERT INTO search_history (id, user_id, q
 		WHERE latest.query_norm = $4 AND latest.executed_at > $7
 	)`
 
-func (r *PostgresSearchHistoryRepository) Insert(ctx context.Context, entry *core.SearchHistoryEntry) error {
+func (r *PostgresSearchHistoryRepository) Insert(ctx context.Context, entry *history.SearchHistoryEntry) error {
 	err := execUnderLocks(ctx, r.pool, entry.UserId.UUID(), historyInsertLocks, insertHistoryUnlessResentSQL,
 		entry.ID.UUID(), entry.UserId.UUID(), entry.Query, entry.QueryNorm, entry.ExecutedAt, entry.ResultClickedSignature,
 		entry.ExecutedAt.Add(-historyResendWindow),
@@ -152,7 +153,7 @@ func (r *PostgresSearchHistoryRepository) EraseRowsOfDeletedIdentities(ctx conte
 		"erase search history of deleted identities", eraseHistoryOfDeletedIdentitiesSQL)
 }
 
-func (r *PostgresSearchHistoryRepository) ListDistinctRecent(ctx context.Context, userId ids.UserId, limit int) ([]*core.SearchHistoryEntry, error) {
+func (r *PostgresSearchHistoryRepository) ListDistinctRecent(ctx context.Context, userId ids.UserId, limit int) ([]*history.SearchHistoryEntry, error) {
 	rows, err := r.pool.Query(ctx,
 		`SELECT h.id, h.user_id, h.query, h.query_norm, h.executed_at, h.result_clicked_signature
 		FROM search_history h
@@ -172,7 +173,7 @@ func (r *PostgresSearchHistoryRepository) ListDistinctRecent(ctx context.Context
 	if err != nil {
 		return nil, fmt.Errorf("query search history: %w", err)
 	}
-	collected, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*core.SearchHistoryEntry, error) {
+	collected, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*history.SearchHistoryEntry, error) {
 		var (
 			id        uuid.UUID
 			uid       uuid.UUID
@@ -184,7 +185,7 @@ func (r *PostgresSearchHistoryRepository) ListDistinctRecent(ctx context.Context
 		if err := row.Scan(&id, &uid, &query, &queryNorm, &execAt, &clickSig); err != nil {
 			return nil, fmt.Errorf("scan search history: %w", err)
 		}
-		return &core.SearchHistoryEntry{
+		return &history.SearchHistoryEntry{
 			ID:                     ids.EntityIdFromBytes(id),
 			UserId:                 ids.NewUserId(uid),
 			Query:                  query,

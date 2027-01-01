@@ -7,6 +7,7 @@ import (
 	"altune/api/search/internal/core/catalog"
 	"altune/api/search/internal/core/favorite"
 	"altune/api/search/internal/core/find"
+	"altune/api/search/internal/core/history"
 	"altune/api/search/internal/core/store"
 	"altune/api/search/internal/core/unreleased"
 	"altune/api/shared/ids"
@@ -209,12 +210,12 @@ type FavoritesRepository interface {
 }
 
 type HistoryWriter interface {
-	Insert(ctx context.Context, entry *core.SearchHistoryEntry) error
+	Insert(ctx context.Context, entry *history.SearchHistoryEntry) error
 	TrimToN(ctx context.Context, userId ids.UserId, n int) error
 }
 
 type HistoryReader interface {
-	ListDistinctRecent(ctx context.Context, userId ids.UserId, limit int) ([]*core.SearchHistoryEntry, error)
+	ListDistinctRecent(ctx context.Context, userId ids.UserId, limit int) ([]*history.SearchHistoryEntry, error)
 }
 
 type HistoryEraser interface {

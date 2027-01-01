@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/history"
 	"altune/api/search/internal/ports"
 	shellhistory "altune/api/search/internal/shell/history"
 	"altune/api/shared/clock"
@@ -10,11 +10,11 @@ import (
 )
 
 type FakeHistoryWriter struct {
-	InsertFn  func(ctx context.Context, entry *core.SearchHistoryEntry) error
+	InsertFn  func(ctx context.Context, entry *history.SearchHistoryEntry) error
 	TrimToNFn func(ctx context.Context, userId ids.UserId, n int) error
 }
 
-func (f *FakeHistoryWriter) Insert(ctx context.Context, entry *core.SearchHistoryEntry) error {
+func (f *FakeHistoryWriter) Insert(ctx context.Context, entry *history.SearchHistoryEntry) error {
 	if f.InsertFn != nil {
 		return f.InsertFn(ctx, entry)
 	}
@@ -29,10 +29,10 @@ func (f *FakeHistoryWriter) TrimToN(ctx context.Context, userId ids.UserId, n in
 }
 
 type FakeHistoryReader struct {
-	ListDistinctFn func(ctx context.Context, userId ids.UserId, limit int) ([]*core.SearchHistoryEntry, error)
+	ListDistinctFn func(ctx context.Context, userId ids.UserId, limit int) ([]*history.SearchHistoryEntry, error)
 }
 
-func (f *FakeHistoryReader) ListDistinctRecent(ctx context.Context, userId ids.UserId, limit int) ([]*core.SearchHistoryEntry, error) {
+func (f *FakeHistoryReader) ListDistinctRecent(ctx context.Context, userId ids.UserId, limit int) ([]*history.SearchHistoryEntry, error) {
 	if f.ListDistinctFn != nil {
 		return f.ListDistinctFn(ctx, userId, limit)
 	}

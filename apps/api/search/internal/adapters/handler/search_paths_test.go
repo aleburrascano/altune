@@ -5,6 +5,7 @@ import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/core"
 	favoritecore "altune/api/search/internal/core/favorite"
+	historycore "altune/api/search/internal/core/history"
 	"altune/api/search/internal/ports"
 	shellevent "altune/api/search/internal/shell/event"
 	shellfavorite "altune/api/search/internal/shell/favorite"
@@ -64,12 +65,12 @@ const mobileOutboxEventID = "3f2b8c1e-9a4d-4e6f-b1c2-7d8e9f0a1b2c"
 var errStoreFailed = errors.New("store failed")
 
 type fakeSearchHistoryRepo struct {
-	entries   []*core.SearchHistoryEntry
+	entries   []*historycore.SearchHistoryEntry
 	err       error
 	lastLimit int
 }
 
-func (r *fakeSearchHistoryRepo) Insert(_ context.Context, entry *core.SearchHistoryEntry) error {
+func (r *fakeSearchHistoryRepo) Insert(_ context.Context, entry *historycore.SearchHistoryEntry) error {
 	if r.err != nil {
 		return r.err
 	}
@@ -81,7 +82,7 @@ func (r *fakeSearchHistoryRepo) TrimToN(context.Context, ids.UserId, int) error 
 	return nil
 }
 
-func (r *fakeSearchHistoryRepo) ListDistinctRecent(_ context.Context, _ ids.UserId, limit int) ([]*core.SearchHistoryEntry, error) {
+func (r *fakeSearchHistoryRepo) ListDistinctRecent(_ context.Context, _ ids.UserId, limit int) ([]*historycore.SearchHistoryEntry, error) {
 	r.lastLimit = limit
 	if r.err != nil {
 		return nil, r.err

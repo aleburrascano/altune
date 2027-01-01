@@ -2,7 +2,7 @@ package handler_test
 
 import (
 	"altune/api/search/internal/adapters/handler"
-	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/history"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/clock"
 	"altune/api/shared/httpserver"
@@ -19,8 +19,8 @@ const historyPath = "/search/history"
 
 const secretSearchText = "very private query 7f3a"
 
-func historyEntry(query string, at time.Time) *core.SearchHistoryEntry {
-	return &core.SearchHistoryEntry{ID: ids.NewEntityId(), UserId: discTestUserId, Query: query, QueryNorm: strings.ToLower(query), ExecutedAt: at}
+func historyEntry(query string, at time.Time) *history.SearchHistoryEntry {
+	return &history.SearchHistoryEntry{ID: ids.NewEntityId(), UserId: discTestUserId, Query: query, QueryNorm: strings.ToLower(query), ExecutedAt: at}
 }
 
 func listedHistory(t *testing.T, p searchPaths, query string) httpserver.List[handler.SearchHistoryItemDTO] {
@@ -49,7 +49,7 @@ func TestHistory_ListsTheSeededEntriesWithTheirTotal(t *testing.T) {
 
 func TestHistory_TheTimeIsSentInUTCWithMilliseconds(t *testing.T) {
 	p := newSearchPaths(t)
-	p.history.entries = []*core.SearchHistoryEntry{historyEntry("Radiohead", time.Date(2026, 7, 24, 15, 30, 45, 123_000_000, time.FixedZone("CEST", 2*3600)))}
+	p.history.entries = []*history.SearchHistoryEntry{historyEntry("Radiohead", time.Date(2026, 7, 24, 15, 30, 45, 123_000_000, time.FixedZone("CEST", 2*3600)))}
 
 	resp := listedHistory(t, p, "?limit=10")
 
@@ -164,7 +164,7 @@ func assertRingHasNoSearchText(t *testing.T, records []logging.CapturedRecord) {
 func TestHistory_AClearIsAuditedWithoutTheSearchText(t *testing.T) {
 	ring := captureLogs(t)
 	p := newSearchPaths(t)
-	p.history.entries = []*core.SearchHistoryEntry{historyEntry(secretSearchText, clock.Now().UTC())}
+	p.history.entries = []*history.SearchHistoryEntry{historyEntry(secretSearchText, clock.Now().UTC())}
 	before := clock.Now().UTC()
 
 	discAssertStatus(t, discServe(t, p.router, http.MethodDelete, historyPath, nil), http.StatusNoContent)
@@ -189,7 +189,7 @@ func TestHistory_AClearIsAuditedWithoutTheSearchText(t *testing.T) {
 func TestHistory_AFailedClearIsAWarningWithoutItsCauseAndOneBoundaryRecord(t *testing.T) {
 	ring := captureLogs(t)
 	p := newSearchPaths(t)
-	p.history.entries = []*core.SearchHistoryEntry{historyEntry(secretSearchText, clock.Now().UTC())}
+	p.history.entries = []*history.SearchHistoryEntry{historyEntry(secretSearchText, clock.Now().UTC())}
 	p.history.err = errors.New("db unavailable")
 
 	discAssertStatus(t, discServe(t, p.router, http.MethodDelete, historyPath, nil), http.StatusInternalServerError)

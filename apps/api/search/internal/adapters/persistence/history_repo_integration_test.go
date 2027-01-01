@@ -4,6 +4,7 @@ import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/adapters/persistence"
 	"altune/api/search/internal/core"
+	historycore "altune/api/search/internal/core/history"
 	shellhistory "altune/api/search/internal/shell/history"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
@@ -22,7 +23,7 @@ import (
 
 func seedHistoryEntry(t *testing.T, repo *persistence.PostgresSearchHistoryRepository, userId ids.UserId, query string, at time.Time) {
 	t.Helper()
-	entry := &core.SearchHistoryEntry{
+	entry := &historycore.SearchHistoryEntry{
 		ID:         ids.NewEntityId(),
 		UserId:     userId,
 		Query:      query,
@@ -315,7 +316,7 @@ func TestClearSearchHistory_AnInsertRacingAnOpenEraseLeavesNoSearchText(t *testi
 
 	written := make(chan error, 2)
 	go func() {
-		written <- persistence.NewPostgresSearchHistoryRepository(pool).Insert(ctx, &core.SearchHistoryEntry{
+		written <- persistence.NewPostgresSearchHistoryRepository(pool).Insert(ctx, &historycore.SearchHistoryEntry{
 			ID: ids.NewEntityId(), UserId: owner, Query: "racing " + suffix, QueryNorm: "racing " + suffix, ExecutedAt: began,
 		})
 	}()
@@ -439,7 +440,7 @@ func TestPostgresSearchHistoryRepo_Insert_ConcurrentResendsOfOneQueryLeaveOneRow
 	wg := timingtest.NewGroup(t)
 	for range concurrentResends {
 		wg.Go(t.Context(), func() {
-			errs <- repo.Insert(t.Context(), &core.SearchHistoryEntry{
+			errs <- repo.Insert(t.Context(), &historycore.SearchHistoryEntry{
 				ID: ids.NewEntityId(), UserId: owner, Query: "race radiohead", QueryNorm: "race radiohead", ExecutedAt: at,
 			})
 		})

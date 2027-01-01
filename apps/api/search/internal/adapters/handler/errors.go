@@ -90,7 +90,7 @@ func findCode(err error) *apierror.CodedError {
 	case errors.Is(err, find.ErrEmptyQuery):
 		return apierror.NewError(apierror.CodeDiscoveryQueryRequired, "q parameter is required")
 	case errors.Is(err, find.ErrQueryTooLong):
-		return apierror.NewError(apierror.CodeDiscoveryInvalidParam, fmt.Sprintf("q must be at most %d characters and %d words", core.MaxSearchQueryRunes, core.MaxSearchQueryTokens))
+		return apierror.NewError(apierror.CodeDiscoveryInvalidParam, fmt.Sprintf("q must be at most %d characters and %d words", find.MaxSearchQueryRunes, find.MaxSearchQueryTokens))
 	}
 	var source *find.SourceError
 	if !errors.As(err, &source) {

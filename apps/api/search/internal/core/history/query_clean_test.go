@@ -1,7 +1,7 @@
-package core_test
+package history_test
 
 import (
-	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/history"
 	"testing"
 )
 
@@ -21,7 +21,7 @@ func TestSearchText(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := core.SearchText(tt.raw); got != tt.want {
+			if got := history.SearchText(tt.raw); got != tt.want {
 				t.Errorf("SearchText(%q) = %q, want %q", tt.raw, got, tt.want)
 			}
 		})

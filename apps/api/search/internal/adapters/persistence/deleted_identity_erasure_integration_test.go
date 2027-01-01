@@ -5,6 +5,7 @@ import (
 	"altune/api/search/internal/adapters/persistence"
 	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/favorite"
+	historycore "altune/api/search/internal/core/history"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
@@ -97,7 +98,7 @@ func seedEveryDiscoveryTableFor(t *testing.T, pool *pgxpool.Pool, owner ids.User
 	t.Cleanup(func() { deleteStoredRowsOf(t, pool, owner) })
 
 	history := persistence.NewPostgresSearchHistoryRepository(pool)
-	if err := history.Insert(ctx, &core.SearchHistoryEntry{
+	if err := history.Insert(ctx, &historycore.SearchHistoryEntry{
 		ID:         ids.NewEntityId(),
 		UserId:     owner,
 		Query:      "Mac DeMarco",

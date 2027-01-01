@@ -3,6 +3,7 @@ package history_test
 import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/history"
 	"altune/api/search/internal/ports"
 	shellhistory "altune/api/search/internal/shell/history"
 	"altune/api/shared/clock"
@@ -25,7 +26,7 @@ func newLister(t *testing.T, repo ports.HistoryReader) *shellhistory.Lister {
 func TestLister_List(t *testing.T) {
 	userID := ids.NewUserId(ids.Real())
 
-	fixedEntries := []*core.SearchHistoryEntry{
+	fixedEntries := []*history.SearchHistoryEntry{
 		{
 			ID:         ids.NewEntityId(),
 			UserId:     userID,
@@ -52,7 +53,7 @@ func TestLister_List(t *testing.T) {
 		{
 			name: "happy path returns entries",
 			repo: &memory.FakeHistoryReader{
-				ListDistinctFn: func(_ context.Context, _ ids.UserId, limit int) ([]*core.SearchHistoryEntry, error) {
+				ListDistinctFn: func(_ context.Context, _ ids.UserId, limit int) ([]*history.SearchHistoryEntry, error) {
 					if limit != 5 {
 						t.Errorf("expected limit 5, got %d", limit)
 					}
@@ -66,7 +67,7 @@ func TestLister_List(t *testing.T) {
 		{
 			name: "zero limit defaults to 10",
 			repo: &memory.FakeHistoryReader{
-				ListDistinctFn: func(_ context.Context, _ ids.UserId, limit int) ([]*core.SearchHistoryEntry, error) {
+				ListDistinctFn: func(_ context.Context, _ ids.UserId, limit int) ([]*history.SearchHistoryEntry, error) {
 					if limit != 10 {
 						t.Errorf("expected default limit 10, got %d", limit)
 					}
@@ -80,7 +81,7 @@ func TestLister_List(t *testing.T) {
 		{
 			name: "negative limit defaults to 10",
 			repo: &memory.FakeHistoryReader{
-				ListDistinctFn: func(_ context.Context, _ ids.UserId, limit int) ([]*core.SearchHistoryEntry, error) {
+				ListDistinctFn: func(_ context.Context, _ ids.UserId, limit int) ([]*history.SearchHistoryEntry, error) {
 					if limit != 10 {
 						t.Errorf("expected default limit 10 for negative input, got %d", limit)
 					}
@@ -94,7 +95,7 @@ func TestLister_List(t *testing.T) {
 		{
 			name: "repo error propagates",
 			repo: &memory.FakeHistoryReader{
-				ListDistinctFn: func(_ context.Context, _ ids.UserId, _ int) ([]*core.SearchHistoryEntry, error) {
+				ListDistinctFn: func(_ context.Context, _ ids.UserId, _ int) ([]*history.SearchHistoryEntry, error) {
 					return nil, errors.New("db unavailable")
 				},
 			},

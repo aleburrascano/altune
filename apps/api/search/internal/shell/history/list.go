@@ -2,6 +2,7 @@ package history
 
 import (
 	"altune/api/search/internal/core"
+	historycore "altune/api/search/internal/core/history"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/ids"
 	"context"
@@ -21,7 +22,7 @@ func NewLister(repo ports.HistoryReader) (*Lister, error) {
 	return &Lister{repo: repo}, nil
 }
 
-func (s *Lister) List(ctx context.Context, userId ids.UserId, limit int) ([]*core.SearchHistoryEntry, error) {
+func (s *Lister) List(ctx context.Context, userId ids.UserId, limit int) ([]*historycore.SearchHistoryEntry, error) {
 	if limit <= 0 {
 		limit = defaultListLimit
 	}

@@ -1,4 +1,4 @@
-package core
+package history
 
 import (
 	"altune/api/shared/ids"

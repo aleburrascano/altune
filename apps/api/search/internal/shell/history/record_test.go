@@ -3,6 +3,7 @@ package history_test
 import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/history"
 	shellhistory "altune/api/search/internal/shell/history"
 	"altune/api/shared/clock"
@@ -25,7 +26,7 @@ func TestNewRecorder_RefusesAMissingRepository(t *testing.T) {
 
 func TestRecorder_InsertFailureLogsUserAndSearchFingerprint(t *testing.T) {
 	repo := &memory.FakeHistoryWriter{
-		InsertFn: func(context.Context, *core.SearchHistoryEntry) error {
+		InsertFn: func(context.Context, *history.SearchHistoryEntry) error {
 			return errors.New("db down")
 		},
 	}
@@ -53,7 +54,7 @@ func TestRecorder_RecordSubmittedStampsTheEntryWithTheInjectedClockInUTC(t *test
 	at := time.Date(2026, 7, 8, 9, 10, 11, 0, time.FixedZone("plus2", 2*60*60))
 	var got time.Time
 	repo := &memory.FakeHistoryWriter{
-		InsertFn: func(_ context.Context, e *core.SearchHistoryEntry) error {
+		InsertFn: func(_ context.Context, e *history.SearchHistoryEntry) error {
 			got = e.ExecutedAt
 			return nil
 		},
@@ -70,9 +71,9 @@ func TestRecorder_RecordSubmittedStampsTheEntryWithTheInjectedClockInUTC(t *test
 }
 
 func TestRecorder_RecordSubmittedKeepsTheTrimmedTextAndItsNormalizedForm(t *testing.T) {
-	var stored *core.SearchHistoryEntry
+	var stored *history.SearchHistoryEntry
 	repo := &memory.FakeHistoryWriter{
-		InsertFn: func(_ context.Context, e *core.SearchHistoryEntry) error {
+		InsertFn: func(_ context.Context, e *history.SearchHistoryEntry) error {
 			stored = e
 			return nil
 		},
@@ -88,9 +89,9 @@ func TestRecorder_RecordSubmittedKeepsTheTrimmedTextAndItsNormalizedForm(t *test
 }
 
 func TestRecorder_RecordSubmittedStoresAQueryOfOnlyPunctuationAsItAlwaysHas(t *testing.T) {
-	var stored []*core.SearchHistoryEntry
+	var stored []*history.SearchHistoryEntry
 	repo := &memory.FakeHistoryWriter{
-		InsertFn: func(_ context.Context, e *core.SearchHistoryEntry) error {
+		InsertFn: func(_ context.Context, e *history.SearchHistoryEntry) error {
 			stored = append(stored, e)
 			return nil
 		},
@@ -106,13 +107,13 @@ func TestRecorder_RecordSubmittedStoresAQueryOfOnlyPunctuationAsItAlwaysHas(t *t
 func TestRecorder_RecordSubmittedRefusesAnEmptyTooLongOrTooWordyQueryAndStoresNothing(t *testing.T) {
 	for name, raw := range map[string]string{
 		"empty":          "   ",
-		"too long":       strings.Repeat("a", core.MaxSearchQueryRunes+1),
-		"too many words": strings.Repeat("a ", core.MaxSearchQueryTokens+1),
+		"too long":       strings.Repeat("a", find.MaxSearchQueryRunes+1),
+		"too many words": strings.Repeat("a ", find.MaxSearchQueryTokens+1),
 	} {
 		t.Run(name, func(t *testing.T) {
 			inserted := 0
 			repo := &memory.FakeHistoryWriter{
-				InsertFn: func(context.Context, *core.SearchHistoryEntry) error {
+				InsertFn: func(context.Context, *history.SearchHistoryEntry) error {
 					inserted++
 					return nil
 				},
@@ -130,7 +131,7 @@ func TestRecorder_RecordSubmittedRefusesAnEmptyTooLongOrTooWordyQueryAndStoresNo
 func TestRecorder_TrimsTheHistoryToItsRing(t *testing.T) {
 	var kept int
 	repo := &memory.FakeHistoryWriter{
-		InsertFn: func(context.Context, *core.SearchHistoryEntry) error { return nil },
+		InsertFn: func(context.Context, *history.SearchHistoryEntry) error { return nil },
 		TrimToNFn: func(_ context.Context, _ ids.UserId, n int) error {
 			kept = n
 			return nil
@@ -161,9 +162,9 @@ func TestNewRecorder_RefusesANilIDSource(t *testing.T) {
 }
 
 func TestRecorder_EntryIdComesFromTheInjectedSource(t *testing.T) {
-	var stored *core.SearchHistoryEntry
+	var stored *history.SearchHistoryEntry
 	repo := &memory.FakeHistoryWriter{
-		InsertFn: func(_ context.Context, e *core.SearchHistoryEntry) error {
+		InsertFn: func(_ context.Context, e *history.SearchHistoryEntry) error {
 			stored = e
 			return nil
 		},

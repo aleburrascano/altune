@@ -44,7 +44,7 @@ func (s *Recorder) Record(ctx context.Context, userId ids.UserId, raw, norm stri
 	if err := ids.GuardNotSystem(userId); err != nil {
 		return
 	}
-	entry := &core.SearchHistoryEntry{
+	entry := &history.SearchHistoryEntry{
 		ID:         s.source.NewEntityId(),
 		UserId:     userId,
 		Query:      raw,

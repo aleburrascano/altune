@@ -2,6 +2,7 @@ package handler
 
 import (
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/history"
 	shellhistory "altune/api/search/internal/shell/history"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/apispec"
@@ -68,7 +69,7 @@ func (h *HistoryHandler) handleList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items := httpserver.MapSlice(entries, func(e *core.SearchHistoryEntry) SearchHistoryItemDTO {
+	items := httpserver.MapSlice(entries, func(e *history.SearchHistoryEntry) SearchHistoryItemDTO {
 		return SearchHistoryItemDTO{
 			Query:      e.Query,
 			QueryNorm:  e.QueryNorm,

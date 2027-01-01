@@ -1,7 +1,9 @@
-package core_test
+package history_test
 
 import (
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/find"
+	"altune/api/search/internal/core/history"
 	"strings"
 	"testing"
 )
@@ -46,7 +48,7 @@ func TestNewSearchQuery_Valid(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			q, err := core.NewSearchQuery(tt.raw, tt.kinds, tt.limit)
+			q, err := history.NewSearchQuery(tt.raw, tt.kinds, tt.limit)
 			if err != nil {
 				t.Fatalf("NewSearchQuery() unexpected error: %v", err)
 			}
@@ -117,7 +119,7 @@ func TestNewSearchQuery_Errors(t *testing.T) {
 		},
 		{
 			name:    "raw longer than max length",
-			raw:     strings.Repeat("a", core.MaxSearchQueryRunes+1),
+			raw:     strings.Repeat("a", find.MaxSearchQueryRunes+1),
 			kinds:   validKinds,
 			limit:   10,
 			wantMsg: "raw query must be at most 200 characters",
@@ -127,7 +129,7 @@ func TestNewSearchQuery_Errors(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			q, err := core.NewSearchQuery(tt.raw, tt.kinds, tt.limit)
+			q, err := history.NewSearchQuery(tt.raw, tt.kinds, tt.limit)
 			if err == nil {
 				t.Fatalf("NewSearchQuery() expected error containing %q, got nil (result: %+v)", tt.wantMsg, q)
 			}
@@ -142,21 +144,21 @@ func TestNewSearchQuery_TokenCap(t *testing.T) {
 	kinds := map[core.ResultKind]bool{core.ResultKindTrack: true}
 	words := func(n int) string { return strings.TrimSpace(strings.Repeat("a ", n)) }
 
-	if _, err := core.NewSearchQuery(words(core.MaxSearchQueryTokens), kinds, 10); err != nil {
+	if _, err := history.NewSearchQuery(words(find.MaxSearchQueryTokens), kinds, 10); err != nil {
 		t.Fatalf("query at the token cap rejected: %v", err)
 	}
-	if _, err := core.NewSearchQuery("Symphony No. 9 in D minor, Op. 125 Choral: IV. Presto", kinds, 10); err != nil {
+	if _, err := history.NewSearchQuery("Symphony No. 9 in D minor, Op. 125 Choral: IV. Presto", kinds, 10); err != nil {
 		t.Fatalf("long real-world title rejected: %v", err)
 	}
-	over := words(core.MaxSearchQueryTokens + 1)
-	_, err := core.NewSearchQuery(over, kinds, 10)
+	over := words(find.MaxSearchQueryTokens + 1)
+	_, err := history.NewSearchQuery(over, kinds, 10)
 	if err == nil || err.Error() != "raw query must be at most 32 words" {
-		t.Fatalf("NewSearchQuery(%d words) err = %v, want word-cap error", core.MaxSearchQueryTokens+1, err)
+		t.Fatalf("NewSearchQuery(%d words) err = %v, want word-cap error", find.MaxSearchQueryTokens+1, err)
 	}
 }
 
 func TestAllKinds_HasEveryKind(t *testing.T) {
-	kinds := core.AllKinds()
+	kinds := history.AllKinds()
 	if len(kinds) != 3 || !kinds[core.ResultKindTrack] || !kinds[core.ResultKindAlbum] || !kinds[core.ResultKindArtist] {
 		t.Errorf("AllKinds() = %v, want track, album and artist", kinds)
 	}

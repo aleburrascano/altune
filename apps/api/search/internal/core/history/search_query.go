@@ -1,6 +1,8 @@
-package core
+package history
 
 import (
+	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/find"
 	"fmt"
 	"strings"
 	"unicode/utf8"
@@ -12,19 +14,15 @@ type SearchQuery struct {
 	Limit int
 }
 
-const MaxSearchQueryRunes = 200
-
-const MaxSearchQueryTokens = 32
-
 func NewSearchQuery(raw string, kinds ResultKindSet, limit int) (*SearchQuery, error) {
 	if raw == "" {
 		return nil, fmt.Errorf("raw query cannot be empty")
 	}
-	if utf8.RuneCountInString(raw) > MaxSearchQueryRunes {
-		return nil, fmt.Errorf("raw query must be at most %d characters", MaxSearchQueryRunes)
+	if utf8.RuneCountInString(raw) > find.MaxSearchQueryRunes {
+		return nil, fmt.Errorf("raw query must be at most %d characters", find.MaxSearchQueryRunes)
 	}
-	if len(strings.Fields(raw)) > MaxSearchQueryTokens {
-		return nil, fmt.Errorf("raw query must be at most %d words", MaxSearchQueryTokens)
+	if len(strings.Fields(raw)) > find.MaxSearchQueryTokens {
+		return nil, fmt.Errorf("raw query must be at most %d words", find.MaxSearchQueryTokens)
 	}
 	if len(kinds) == 0 {
 		return nil, fmt.Errorf("kinds cannot be empty")
@@ -39,12 +37,8 @@ func NewSearchQuery(raw string, kinds ResultKindSet, limit int) (*SearchQuery, e
 	}, nil
 }
 
-type ResultKindSet map[ResultKind]bool
+type ResultKindSet map[core.ResultKind]bool
 
 func AllKinds() ResultKindSet {
-	return ResultKindSet{
-		ResultKindTrack:  true,
-		ResultKindAlbum:  true,
-		ResultKindArtist: true,
-	}
+	return ResultKindSet{core.ResultKindTrack: true, core.ResultKindAlbum: true, core.ResultKindArtist: true}
 }

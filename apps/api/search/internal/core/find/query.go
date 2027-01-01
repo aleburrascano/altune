@@ -1,11 +1,14 @@
 package find
 
 import (
-	"altune/api/search/internal/core"
 	"fmt"
 	"strings"
 	"unicode/utf8"
 )
+
+const MaxSearchQueryRunes = 200
+
+const MaxSearchQueryTokens = 32
 
 type Query struct {
 	text  string
@@ -17,11 +20,11 @@ func NewQuery(text string) (Query, error) {
 	if text == "" {
 		return Query{}, ErrEmptyQuery
 	}
-	if utf8.RuneCountInString(text) > core.MaxSearchQueryRunes {
-		return Query{}, fmt.Errorf("%w: at most %d characters", ErrQueryTooLong, core.MaxSearchQueryRunes)
+	if utf8.RuneCountInString(text) > MaxSearchQueryRunes {
+		return Query{}, fmt.Errorf("%w: at most %d characters", ErrQueryTooLong, MaxSearchQueryRunes)
 	}
-	if len(strings.Fields(text)) > core.MaxSearchQueryTokens {
-		return Query{}, fmt.Errorf("%w: at most %d words", ErrQueryTooLong, core.MaxSearchQueryTokens)
+	if len(strings.Fields(text)) > MaxSearchQueryTokens {
+		return Query{}, fmt.Errorf("%w: at most %d words", ErrQueryTooLong, MaxSearchQueryTokens)
 	}
 	words := strings.Fields(fold(text))
 	if len(words) == 0 {
