@@ -91,7 +91,15 @@ func startLeader(t *testing.T, d leader.Deps) *leader.Election {
 
 func startOnDatabase(t *testing.T, pool *pgxpool.Pool) *leader.Election {
 	t.Helper()
-	return startElection(t, leadertest.Deps(databaseLocks(pool), every(databaseInterval)))
+	return startElection(t, leadertest.Deps(databaseLocks(pool), every(databaseInterval), ownKey(t)))
+}
+
+func databaseKey(t *testing.T) leader.LockKey {
+	return leader.LockKey(dbtest.LockKey(t))
+}
+
+func ownKey(t *testing.T) func(*leader.Deps) {
+	return func(d *leader.Deps) { d.Key = databaseKey(t) }
 }
 
 type acquireFunc func(ctx context.Context, key leader.LockKey) (leader.LockSession, error)
@@ -384,7 +392,7 @@ func TestElection_OnlyOneInstanceWins(t *testing.T) {
 	}
 
 	lost := newTally(func(lost, _ int) bool { return lost >= settleSpanningAttempts })
-	second := startElection(t, leadertest.Deps(watchTries(databaseLocks(pool), lost.add), every(databaseInterval)))
+	second := startElection(t, leadertest.Deps(watchTries(databaseLocks(pool), lost.add), every(databaseInterval), ownKey(t)))
 	lost.enough.wait(t, fmt.Sprintf("%d lost lock attempts by the second election", settleSpanningAttempts))
 
 	if isLeader(t, second) {
@@ -447,7 +455,7 @@ func TestElection_SuccessorTakesOverAfterShutdown(t *testing.T) {
 	pool := dbtest.Pool(t)
 	ctx := t.Context()
 
-	outgoing := newElection(t, leadertest.Deps(databaseLocks(pool), every(databaseInterval)))
+	outgoing := newElection(t, leadertest.Deps(databaseLocks(pool), every(databaseInterval), ownKey(t)))
 	outgoing.Start(ctx)
 	t.Cleanup(func() { outgoing.Shutdown(timingtest.CleanupContext(t)) })
 	if !awaitLeader(t, outgoing, 5*time.Second) {
@@ -514,7 +522,7 @@ func TestElection_LosingAndFailingMoreTimesThanThePoolHoldsLeaksNoConnection(t *
 	}
 	t.Cleanup(func() { closeWithin(t, small, 5*time.Second) })
 	tries := newTally(func(lost, failed int) bool { return lost > poolSize && failed > poolSize })
-	contender := startElection(t, leadertest.Deps(watchTries(failFirstLockQueries(poolSize+1, databaseLocks(small)), tries.add), every(databaseInterval)))
+	contender := startElection(t, leadertest.Deps(watchTries(failFirstLockQueries(poolSize+1, databaseLocks(small)), tries.add), every(databaseInterval), ownKey(t)))
 
 	tries.enough.wait(t, "more failed and lost lock attempts than the pool holds")
 	holder.Shutdown(t.Context())

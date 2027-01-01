@@ -266,7 +266,7 @@ func TestElection_SessionKilledMidJob_StaleWriteNotApplied(t *testing.T) {
 		_, _ = admin.Exec(timingtest.CleanupContextOf(ctx, t), "drop table if exists leader_fencing_1016")
 	})
 
-	a := startLeader(t, leadertest.Deps(winOnlyOnce(databaseLocks(dbtest.Pool(t))), every(databaseInterval)))
+	a := startLeader(t, leadertest.Deps(winOnlyOnce(databaseLocks(dbtest.Pool(t))), every(databaseInterval), ownKey(t)))
 	staleCtx, releaseStale, ok := a.LeaderContext(ctx)
 	if !ok {
 		t.Fatal("leader A was refused a LeaderContext")
@@ -322,9 +322,9 @@ func terminateLockHolder(t *testing.T, admin *pgxpool.Pool) {
 	err := admin.QueryRow(t.Context(), `
 		select coalesce(bool_or(pg_terminate_backend(pid)), false) from pg_locks
 		where locktype = 'advisory' and granted and objsubid = 1
-		  and ((classid::bigint << 32) | objid::bigint) = $1`, int64(leadertest.Key)).Scan(&killed)
+		  and ((classid::bigint << 32) | objid::bigint) = $1`, int64(databaseKey(t))).Scan(&killed)
 	if err != nil || !killed {
-		t.Fatalf("could not terminate the lock-holding session (killed=%v): %v", killed, err)
+		t.Fatalf("could not terminate the session that holds this run's lock (killed=%v): %v", killed, err)
 	}
 }
 

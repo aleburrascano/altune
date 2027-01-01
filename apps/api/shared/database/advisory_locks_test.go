@@ -4,6 +4,7 @@ import (
 	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -11,7 +12,7 @@ import (
 func TestAdvisoryLocks_SessionLocksPingsUnlocksAndNamesWhatFailsOnceReleased(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	ctx := t.Context()
-	const key = database.LockKey(7_410_001)
+	key := database.LockKey(dbtest.LockKey(t))
 	session, err := database.NewAdvisoryLocks(dbtest.Pool(t)).Acquire(ctx, key)
 	if err != nil {
 		t.Fatalf("Acquire = %v", err)
@@ -45,7 +46,7 @@ func TestAdvisoryLocks_DiscardEndsTheSessionSoItsLockFrees(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	ctx := t.Context()
 	pool := dbtest.Pool(t)
-	const key = database.LockKey(7_410_002)
+	key := database.LockKey(dbtest.LockKey(t))
 	holder, err := database.NewAdvisoryLocks(pool).Acquire(ctx, key)
 	if err != nil {
 		t.Fatalf("Acquire = %v", err)
@@ -75,7 +76,7 @@ func TestAdvisoryLocks_DiscardEndsTheSessionSoItsLockFrees(t *testing.T) {
 func TestAdvisoryLocks_UnlockOfAKeyTheSessionDoesNotHoldIsAnError(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	ctx := t.Context()
-	const key = database.LockKey(7_410_003)
+	key := database.LockKey(dbtest.LockKey(t))
 	session, err := database.NewAdvisoryLocks(dbtest.Pool(t)).Acquire(ctx, key)
 	if err != nil {
 		t.Fatalf("Acquire = %v", err)
@@ -84,7 +85,7 @@ func TestAdvisoryLocks_UnlockOfAKeyTheSessionDoesNotHoldIsAnError(t *testing.T) 
 
 	err = session.Unlock(ctx)
 
-	if err == nil || !strings.Contains(err.Error(), "advisory unlock 7410003") || !strings.Contains(err.Error(), "did not hold") {
+	if err == nil || !strings.Contains(err.Error(), fmt.Sprintf("advisory unlock %d", key)) || !strings.Contains(err.Error(), "did not hold") {
 		t.Fatalf("Unlock(%d) of a key the session never locked = %v, want an error naming the key and saying the session did not hold it", key, err)
 	}
 }
