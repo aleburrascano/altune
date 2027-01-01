@@ -419,7 +419,7 @@ func (l *linter) scanFile(file string) error {
 	if inRepo {
 		l.repos = append(l.repos, repoFile{fset: fset, file: file, dir: dir, label: ownModule, ast: f})
 	}
-	l.collectWrites(fset, file, f, write{module: ownModule, label: moduleLabel(ownModule, dir), inRepo: inRepo})
+	l.collectWrites(fset, f, write{file: file, module: ownModule, label: moduleLabel(ownModule, dir), inRepo: inRepo})
 	return nil
 }
 
@@ -430,7 +430,7 @@ func moduleLabel(module, dir string) string {
 	return dir
 }
 
-func (l *linter) collectWrites(fset *token.FileSet, file string, f *ast.File, base write) {
+func (l *linter) collectWrites(fset *token.FileSet, f *ast.File, base write) {
 	ast.Inspect(f, func(n ast.Node) bool {
 		lit, isLit := n.(*ast.BasicLit)
 		if !isLit {
@@ -446,7 +446,6 @@ func (l *linter) collectWrites(fset *token.FileSet, file string, f *ast.File, ba
 				continue
 			}
 			w := base
-			w.file = file
 			w.line = fset.Position(lit.Pos()).Line
 			w.table = table
 			l.writes = append(l.writes, w)
@@ -679,8 +678,8 @@ func (c *writeCounter) outsideClosures(args []ast.Expr) int {
 	return n
 }
 
-func (l *linter) add(file string, line int, rule, module, msg string) {
-	l.found = append(l.found, violation{file: file, line: line, rule: rule, module: module, msg: msg})
+func (l *linter) add(v violation) {
+	l.found = append(l.found, v)
 }
 
 func (l *linter) checkTransactions() {
@@ -691,7 +690,7 @@ func (l *linter) checkTransactions() {
 				continue
 			}
 			if n := l.countWrites(r.dir, fn); n >= 2 {
-				l.add(r.file, r.fset.Position(fn.Pos()).Line, "transaction", r.label, fmt.Sprintf("%s runs %d write statements outside one transaction; run them in database.InTx so they commit or roll back together, or take the pgx.Tx of the caller that does", fn.Name.Name, n))
+				l.add(violation{r.file, r.fset.Position(fn.Pos()).Line, "transaction", r.label, fmt.Sprintf("%s runs %d write statements outside one transaction; run them in database.InTx so they commit or roll back together, or take the pgx.Tx of the caller that does", fn.Name.Name, n)})
 			}
 		}
 	}
@@ -703,7 +702,7 @@ func (l *linter) checkCreatedTables() {
 			continue
 		}
 		at := l.created[table]
-		l.add(at.file, at.line, "table", "migrations", fmt.Sprintf("a migration creates table %s, but no module has an adapters/persistence/*_repo.go that writes it; give the module that owns the table a repo file there, or drop the table", table))
+		l.add(violation{at.file, at.line, "table", "migrations", fmt.Sprintf("a migration creates table %s, but no module has an adapters/persistence/*_repo.go that writes it; give the module that owns the table a repo file there, or drop the table", table)})
 	}
 }
 
@@ -712,11 +711,11 @@ func (l *linter) checkRetiring() {
 	for _, entry := range l.retiring {
 		switch writers := sortedKeys(l.owners[entry.table]); {
 		case entry.table == "":
-			l.add(file, entry.line, "retiring", "scripts", "a line is a table and the ticket that stops its writes, such as `search_models #4481`")
+			l.add(violation{file, entry.line, "retiring", "scripts", "a line is a table and the ticket that stops its writes, such as `search_models #4481`"})
 		case !l.tables[entry.table]:
-			l.add(file, entry.line, "retiring", "scripts", fmt.Sprintf("%s is listed as kept for a rollback, but no migration leaves it; remove the line", entry.table))
+			l.add(violation{file, entry.line, "retiring", "scripts", fmt.Sprintf("%s is listed as kept for a rollback, but no migration leaves it; remove the line", entry.table)})
 		case len(writers) > 0:
-			l.add(file, entry.line, "retiring", "scripts", fmt.Sprintf("%s is listed as kept for a rollback, but %s writes it; remove the line", entry.table, strings.Join(writers, ", ")))
+			l.add(violation{file, entry.line, "retiring", "scripts", fmt.Sprintf("%s is listed as kept for a rollback, but %s writes it; remove the line", entry.table, strings.Join(writers, ", "))})
 		}
 	}
 }
@@ -730,14 +729,14 @@ func (l *linter) check() {
 		owners := sortedKeys(l.owners[w.table])
 		switch {
 		case len(owners) == 0:
-			l.add(w.file, w.line, "table", w.label, fmt.Sprintf("%s writes table %s, but no module has an adapters/persistence/*_repo.go that writes it; give the module that owns the table a repo file there and move the write into it", w.label, w.table))
+			l.add(violation{w.file, w.line, "table", w.label, fmt.Sprintf("%s writes table %s, but no module has an adapters/persistence/*_repo.go that writes it; give the module that owns the table a repo file there and move the write into it", w.label, w.table)})
 		case len(owners) > 1:
 			if !reported[w.table] && w.inRepo {
 				reported[w.table] = true
-				l.add(w.file, w.line, "table", w.label, fmt.Sprintf("table %s is written by the repo files of %d modules (%s); one module owns a table, so move the write into one repo file and have the others ask its door", w.table, len(owners), strings.Join(owners, ", ")))
+				l.add(violation{w.file, w.line, "table", w.label, fmt.Sprintf("table %s is written by the repo files of %d modules (%s); one module owns a table, so move the write into one repo file and have the others ask its door", w.table, len(owners), strings.Join(owners, ", "))})
 			}
 		case owners[0] != w.module:
-			l.add(w.file, w.line, "table", w.label, fmt.Sprintf("%s writes table %s, which module %s owns; ask %s through its door", w.label, w.table, owners[0], owners[0]))
+			l.add(violation{w.file, w.line, "table", w.label, fmt.Sprintf("%s writes table %s, which module %s owns; ask %s through its door", w.label, w.table, owners[0], owners[0])})
 		}
 	}
 }

@@ -9,9 +9,8 @@ import (
 
 const featRepo = "feat/internal/adapters/persistence/track_repo.go"
 
-func writeFile(t *testing.T, dir, name, body string) {
+func writeFile(t *testing.T, p, body string) {
 	t.Helper()
-	p := filepath.Join(dir, name)
 	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -27,14 +26,14 @@ func newTree(t *testing.T) string {
 
 func treeIn(t *testing.T, dir string) string {
 	t.Helper()
-	writeFile(t, dir, "go.mod", "module example/api\n\ngo 1.26\n")
-	writeFile(t, dir, "migrations/001.sql", "CREATE TABLE IF NOT EXISTS tracks (id int);\nCREATE TABLE plays (id int);\nCREATE TABLE old_stuff (id int);\n")
-	writeFile(t, dir, "migrations/002.sql", "DROP TABLE IF EXISTS old_stuff;\n")
-	writeFile(t, dir, "feat/feat.go", "package feat\n")
-	writeFile(t, dir, featRepo, "package persistence\n\nconst q = `INSERT INTO tracks (id) VALUES (1)`\n\nconst p = `INSERT INTO plays (id) VALUES (1)`\n")
-	writeFile(t, dir, "other/other.go", "package other\n")
-	writeFile(t, dir, "shared/clock/c.go", "package clock\n")
-	writeFile(t, dir, "plat/auth/auth.go", "package auth\n")
+	writeFile(t, dir+"/"+"go.mod", "module example/api\n\ngo 1.26\n")
+	writeFile(t, dir+"/"+"migrations/001.sql", "CREATE TABLE IF NOT EXISTS tracks (id int);\nCREATE TABLE plays (id int);\nCREATE TABLE old_stuff (id int);\n")
+	writeFile(t, dir+"/"+"migrations/002.sql", "DROP TABLE IF EXISTS old_stuff;\n")
+	writeFile(t, dir+"/"+"feat/feat.go", "package feat\n")
+	writeFile(t, dir+"/"+featRepo, "package persistence\n\nconst q = `INSERT INTO tracks (id) VALUES (1)`\n\nconst p = `INSERT INTO plays (id) VALUES (1)`\n")
+	writeFile(t, dir+"/"+"other/other.go", "package other\n")
+	writeFile(t, dir+"/"+"shared/clock/c.go", "package clock\n")
+	writeFile(t, dir+"/"+"plat/auth/auth.go", "package auth\n")
 	return dir
 }
 
@@ -71,7 +70,7 @@ func TestOnlyTheOwnerWritesATable(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			dir := newTree(t)
-			writeFile(t, dir, tc.file, tc.body)
+			writeFile(t, dir+"/"+tc.file, tc.body)
 
 			code, out, _ := lint(t, dir)
 
@@ -84,12 +83,12 @@ func TestOnlyTheOwnerWritesATable(t *testing.T) {
 
 func TestTableWritesThatAreFineAreNotFlagged(t *testing.T) {
 	dir := newTree(t)
-	writeFile(t, dir, "feat/s.go", "package feat\n\nconst q = `UPDATE tracks SET x = 1`\n\nconst r = \"SELECT * FROM tracks\"\n\nconst p = \"update the queue when tracks change\"\n")
-	writeFile(t, dir, "other/s.go", "package other\n\nconst q = \"SELECT * FROM tracks WHERE id = 1\"\n")
-	writeFile(t, dir, "other/s_test.go", "package other_test\n\nconst q = \"INSERT INTO tracks (id) VALUES (1)\"\n")
-	writeFile(t, dir, "other/c.go", "package other\n\n// UPDATE tracks SET x = 1\nconst z = 1\n")
-	writeFile(t, dir, "other/d.go", "package other\n\nconst z = \"DELETE FROM old_stuff\"\n")
-	writeFile(t, dir, "other/internal/adapters/persistence/read_repo.go", "package persistence\n\nconst q = \"SELECT id FROM tracks FOR UPDATE\"\n")
+	writeFile(t, dir+"/"+"feat/s.go", "package feat\n\nconst q = `UPDATE tracks SET x = 1`\n\nconst r = \"SELECT * FROM tracks\"\n\nconst p = \"update the queue when tracks change\"\n")
+	writeFile(t, dir+"/"+"other/s.go", "package other\n\nconst q = \"SELECT * FROM tracks WHERE id = 1\"\n")
+	writeFile(t, dir+"/"+"other/s_test.go", "package other_test\n\nconst q = \"INSERT INTO tracks (id) VALUES (1)\"\n")
+	writeFile(t, dir+"/"+"other/c.go", "package other\n\n// UPDATE tracks SET x = 1\nconst z = 1\n")
+	writeFile(t, dir+"/"+"other/d.go", "package other\n\nconst z = \"DELETE FROM old_stuff\"\n")
+	writeFile(t, dir+"/"+"other/internal/adapters/persistence/read_repo.go", "package persistence\n\nconst q = \"SELECT id FROM tracks FOR UPDATE\"\n")
 
 	code, out, _ := lint(t, dir)
 
@@ -110,7 +109,7 @@ func TestTwoWritesInOneRepoFunctionNeedOneTransaction(t *testing.T) {
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
 			dir := newTree(t)
-			writeFile(t, dir, featRepo, body)
+			writeFile(t, dir+"/"+featRepo, body)
 
 			code, out, _ := lint(t, dir)
 
@@ -140,7 +139,7 @@ func TestWritesThatShareATransactionAreNotFlagged(t *testing.T) {
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
 			dir := newTree(t)
-			writeFile(t, dir, featRepo, body)
+			writeFile(t, dir+"/"+featRepo, body)
 
 			code, out, _ := lint(t, dir)
 
@@ -153,8 +152,8 @@ func TestWritesThatShareATransactionAreNotFlagged(t *testing.T) {
 
 func TestConstsInAnotherFileOfTheRepoPackageCount(t *testing.T) {
 	dir := newTree(t)
-	writeFile(t, dir, "feat/internal/adapters/persistence/queries.go", "package persistence\n\nconst addTrack = `INSERT INTO tracks (id) VALUES (1)`\n\nconst addPlay = \"INSERT INTO plays (id) VALUES (1)\"\n")
-	writeFile(t, dir, featRepo, "package persistence\n\nfunc Save(pool pool) {\n\tpool.Exec(addTrack)\n\tpool.Exec(addPlay)\n}\n")
+	writeFile(t, dir+"/"+"feat/internal/adapters/persistence/queries.go", "package persistence\n\nconst addTrack = `INSERT INTO tracks (id) VALUES (1)`\n\nconst addPlay = \"INSERT INTO plays (id) VALUES (1)\"\n")
+	writeFile(t, dir+"/"+featRepo, "package persistence\n\nfunc Save(pool pool) {\n\tpool.Exec(addTrack)\n\tpool.Exec(addPlay)\n}\n")
 
 	code, out, _ := lint(t, dir)
 
@@ -165,7 +164,7 @@ func TestConstsInAnotherFileOfTheRepoPackageCount(t *testing.T) {
 
 func TestACreatedTableNoRepoFileWritesIsFlagged(t *testing.T) {
 	dir := newTree(t)
-	writeFile(t, dir, "migrations/004.sql", "\nCREATE TABLE orphans (id int);\n")
+	writeFile(t, dir+"/"+"migrations/004.sql", "\nCREATE TABLE orphans (id int);\n")
 
 	code, out, _ := lint(t, dir)
 
@@ -182,8 +181,8 @@ func TestAWriteToATableNoRepoFileWritesIsFlagged(t *testing.T) {
 	for name, file := range cases {
 		t.Run(name, func(t *testing.T) {
 			dir := newTree(t)
-			writeFile(t, dir, "migrations/004.sql", "CREATE TABLE orphans (id int);\n")
-			writeFile(t, dir, file, "package feat\n\nconst q = \"INSERT INTO orphans (id) VALUES (1)\"\n")
+			writeFile(t, dir+"/"+"migrations/004.sql", "CREATE TABLE orphans (id int);\n")
+			writeFile(t, dir+"/"+file, "package feat\n\nconst q = \"INSERT INTO orphans (id) VALUES (1)\"\n")
 
 			code, out, _ := lint(t, dir)
 
@@ -197,8 +196,8 @@ func TestAWriteToATableNoRepoFileWritesIsFlagged(t *testing.T) {
 
 func TestARenamedTableNoRepoWritesIsFlaggedWhereItWasCreated(t *testing.T) {
 	dir := newTree(t)
-	writeFile(t, dir, "migrations/004.sql", "\nCREATE TABLE orphans (id int);\n")
-	writeFile(t, dir, "migrations/005.sql", "ALTER TABLE orphans RENAME TO strays;\n")
+	writeFile(t, dir+"/"+"migrations/004.sql", "\nCREATE TABLE orphans (id int);\n")
+	writeFile(t, dir+"/"+"migrations/005.sql", "ALTER TABLE orphans RENAME TO strays;\n")
 
 	code, out, _ := lint(t, dir)
 
@@ -209,8 +208,8 @@ func TestARenamedTableNoRepoWritesIsFlaggedWhereItWasCreated(t *testing.T) {
 
 func TestViolationsAreOrderedByFileThenLine(t *testing.T) {
 	dir := newTree(t)
-	writeFile(t, dir, "migrations/004.sql", "CREATE TABLE zeta (id int);\nCREATE TABLE beta (id int);\n")
-	writeFile(t, dir, "migrations/005.sql", "CREATE TABLE alpha (id int);\n")
+	writeFile(t, dir+"/"+"migrations/004.sql", "CREATE TABLE zeta (id int);\nCREATE TABLE beta (id int);\n")
+	writeFile(t, dir+"/"+"migrations/005.sql", "CREATE TABLE alpha (id int);\n")
 
 	_, out, _ := lint(t, dir)
 
@@ -227,8 +226,8 @@ func TestViolationsAreOrderedByFileThenLine(t *testing.T) {
 
 func TestACreatedTableRenamedAndWrittenIsNotFlagged(t *testing.T) {
 	dir := newTree(t)
-	writeFile(t, dir, "migrations/004.sql", "CREATE TABLE orphans (id int);\nALTER TABLE orphans RENAME TO kept;\n")
-	writeFile(t, dir, "feat/internal/adapters/persistence/kept_repo.go", "package persistence\n\nconst q = \"INSERT INTO kept (id) VALUES (1)\"\n")
+	writeFile(t, dir+"/"+"migrations/004.sql", "CREATE TABLE orphans (id int);\nALTER TABLE orphans RENAME TO kept;\n")
+	writeFile(t, dir+"/"+"feat/internal/adapters/persistence/kept_repo.go", "package persistence\n\nconst q = \"INSERT INTO kept (id) VALUES (1)\"\n")
 
 	code, out, _ := lint(t, dir)
 
@@ -241,8 +240,8 @@ const retiringPath = "scripts/lintarch/retiring.txt"
 
 func TestARetiringTableNoRepoWritesIsNotFlagged(t *testing.T) {
 	dir := newTree(t)
-	writeFile(t, dir, "migrations/004.sql", "CREATE TABLE search_models (id int);\n")
-	writeFile(t, dir, retiringPath, "search_models #4481\n")
+	writeFile(t, dir+"/"+"migrations/004.sql", "CREATE TABLE search_models (id int);\n")
+	writeFile(t, dir+"/"+retiringPath, "search_models #4481\n")
 
 	code, out, _ := lint(t, dir)
 
@@ -253,7 +252,7 @@ func TestARetiringTableNoRepoWritesIsNotFlagged(t *testing.T) {
 
 func TestARetiringTableAMigrationDroppedIsFlagged(t *testing.T) {
 	dir := newTree(t)
-	writeFile(t, dir, retiringPath, "old_stuff #4481\n")
+	writeFile(t, dir+"/"+retiringPath, "old_stuff #4481\n")
 
 	code, out, _ := lint(t, dir)
 
@@ -265,7 +264,7 @@ func TestARetiringTableAMigrationDroppedIsFlagged(t *testing.T) {
 
 func TestARetiringTableARepoWritesIsFlagged(t *testing.T) {
 	dir := newTree(t)
-	writeFile(t, dir, retiringPath, "# kept for a rollback\n\nplays #4481\n")
+	writeFile(t, dir+"/"+retiringPath, "# kept for a rollback\n\nplays #4481\n")
 
 	code, out, _ := lint(t, dir)
 
@@ -285,8 +284,8 @@ func TestARetiringLineWithoutItsTicketIsFlagged(t *testing.T) {
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
 			dir := newTree(t)
-			writeFile(t, dir, "migrations/004.sql", "CREATE TABLE search_models (id int);\n")
-			writeFile(t, dir, retiringPath, body)
+			writeFile(t, dir+"/"+"migrations/004.sql", "CREATE TABLE search_models (id int);\n")
+			writeFile(t, dir+"/"+retiringPath, body)
 
 			code, out, _ := lint(t, dir)
 
@@ -332,8 +331,8 @@ func TestTablesListsEveryTableWithItsOwner(t *testing.T) {
 
 func TestTablesNamesNoOwnerWhenNoneOrSeveralWrite(t *testing.T) {
 	dir := newTree(t)
-	writeFile(t, dir, "migrations/004.sql", "CREATE TABLE kept (id int);\n")
-	writeFile(t, dir, "other/internal/adapters/persistence/plays_repo.go", "package persistence\n\nconst q = \"INSERT INTO tracks (id) VALUES (1)\"\n")
+	writeFile(t, dir+"/"+"migrations/004.sql", "CREATE TABLE kept (id int);\n")
+	writeFile(t, dir+"/"+"other/internal/adapters/persistence/plays_repo.go", "package persistence\n\nconst q = \"INSERT INTO tracks (id) VALUES (1)\"\n")
 
 	code, out, _ := lint(t, "--tables", dir)
 
@@ -355,7 +354,7 @@ func TestMigrationsLeaveTheTablesPostgresWouldHave(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			dir := newTree(t)
-			writeFile(t, dir, "migrations/004.sql", tc.migration)
+			writeFile(t, dir+"/"+"migrations/004.sql", tc.migration)
 
 			code, out, _ := lint(t, "--tables", dir)
 
@@ -368,14 +367,14 @@ func TestMigrationsLeaveTheTablesPostgresWouldHave(t *testing.T) {
 
 func TestARenamedTableKeepsItsOwnerAndIsStillChecked(t *testing.T) {
 	dir := newTree(t)
-	writeFile(t, dir, "migrations/003.sql", "ALTER TABLE IF EXISTS public.plays RENAME TO scores;\nALTER TABLE scores RENAME COLUMN id TO score_id;\n")
-	writeFile(t, dir, "feat/internal/adapters/persistence/score_repo.go", "package persistence\n\nconst q = \"INSERT INTO scores (score_id) VALUES (1)\"\n")
+	writeFile(t, dir+"/"+"migrations/003.sql", "ALTER TABLE IF EXISTS public.plays RENAME TO scores;\nALTER TABLE scores RENAME COLUMN id TO score_id;\n")
+	writeFile(t, dir+"/"+"feat/internal/adapters/persistence/score_repo.go", "package persistence\n\nconst q = \"INSERT INTO scores (score_id) VALUES (1)\"\n")
 
 	if _, out, _ := lint(t, "--owned", "feat", dir); out != "scores\ntracks\n" {
 		t.Fatalf("owned tables after the rename:\n%s", out)
 	}
 
-	writeFile(t, dir, "other/s.go", "package other\n\nconst q = `UPDATE scores SET score_id = 2`\n")
+	writeFile(t, dir+"/"+"other/s.go", "package other\n\nconst q = `UPDATE scores SET score_id = 2`\n")
 	code, out, _ := lint(t, dir)
 
 	if code != 1 || !strings.Contains(out, "other writes table scores, which module feat owns") {
@@ -385,8 +384,8 @@ func TestARenamedTableKeepsItsOwnerAndIsStillChecked(t *testing.T) {
 
 func TestSummaryCountsPerModule(t *testing.T) {
 	dir := newTree(t)
-	writeFile(t, dir, "other/s.go", "package other\n\nconst q = `UPDATE tracks SET x = 1`\n")
-	writeFile(t, dir, "other/s2.go", "package other\n\nconst q = `DELETE FROM tracks`\n")
+	writeFile(t, dir+"/"+"other/s.go", "package other\n\nconst q = `UPDATE tracks SET x = 1`\n")
+	writeFile(t, dir+"/"+"other/s2.go", "package other\n\nconst q = `DELETE FROM tracks`\n")
 
 	_, out, _ := lint(t, "--summary", dir)
 
@@ -428,7 +427,7 @@ func TestAMissingFolderExitsTwo(t *testing.T) {
 
 func TestAFolderWithNoMigrationsExitsTwo(t *testing.T) {
 	dir := t.TempDir()
-	writeFile(t, dir, "feat/feat.go", "package feat\n")
+	writeFile(t, dir+"/"+"feat/feat.go", "package feat\n")
 
 	code, out, stderr := lint(t, dir)
 
@@ -439,7 +438,7 @@ func TestAFolderWithNoMigrationsExitsTwo(t *testing.T) {
 
 func TestARootFolderNamedLikeASkippedFolderIsStillRead(t *testing.T) {
 	dir := treeIn(t, filepath.Join(t.TempDir(), "testdata"))
-	writeFile(t, dir, "other/s.go", "package other\n\nconst q = `UPDATE tracks SET x = 1`\n")
+	writeFile(t, dir+"/"+"other/s.go", "package other\n\nconst q = `UPDATE tracks SET x = 1`\n")
 
 	code, out, _ := lint(t, dir)
 
@@ -450,9 +449,9 @@ func TestARootFolderNamedLikeASkippedFolderIsStillRead(t *testing.T) {
 
 func TestEveryPlaceIsPrintedUnderTheFolderGiven(t *testing.T) {
 	dir := newTree(t)
-	writeFile(t, dir, "migrations/004.sql", "CREATE TABLE orphans (id int);\n")
-	writeFile(t, dir, retiringPath, "old_stuff #4481\n")
-	writeFile(t, dir, "other/s.go", "package other\n\nconst q = `UPDATE tracks SET x = 1`\n")
+	writeFile(t, dir+"/"+"migrations/004.sql", "CREATE TABLE orphans (id int);\n")
+	writeFile(t, dir+"/"+retiringPath, "old_stuff #4481\n")
+	writeFile(t, dir+"/"+"other/s.go", "package other\n\nconst q = `UPDATE tracks SET x = 1`\n")
 
 	_, out, _ := lint(t, dir)
 
@@ -469,7 +468,7 @@ func TestAFolderItCannotListExitsTwoNamingIt(t *testing.T) {
 	}
 	dir := newTree(t)
 	locked := filepath.Join(dir, "locked")
-	writeFile(t, dir, "locked/locked.go", "package locked\n")
+	writeFile(t, dir+"/"+"locked/locked.go", "package locked\n")
 	if err := os.Chmod(locked, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -484,7 +483,7 @@ func TestAFolderItCannotListExitsTwoNamingIt(t *testing.T) {
 
 func TestAGoFileOutsideTheModulesAndCmdIsNotRead(t *testing.T) {
 	dir := newTree(t)
-	writeFile(t, dir, "scripts/tool/broken.go", "package main\n\nfunc {\n")
+	writeFile(t, dir+"/"+"scripts/tool/broken.go", "package main\n\nfunc {\n")
 
 	code, out, stderr := lint(t, dir)
 
@@ -504,7 +503,7 @@ func TestATreeItCannotReadExitsTwo(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			dir := newTree(t)
-			writeFile(t, dir, tc.file, tc.body)
+			writeFile(t, dir+"/"+tc.file, tc.body)
 
 			code, out, stderr := lint(t, dir)
 
