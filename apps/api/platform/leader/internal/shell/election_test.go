@@ -702,29 +702,27 @@ func TestElection_LostRaceIsCountedWithoutWarning(t *testing.T) {
 type budgetKey struct{}
 
 func TestElection_ShutdownReleaseKeepsItsFullBudgetAndTheCallersValues(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		conn := newSession()
-		e := newElection(t, storeOf(conn).locks(), singleTick)
-		e.Start(t.Context())
-		conn.locked.wait(t, 2*time.Second, "winning the lock")
-		parent, cancel := context.WithTimeout(context.WithValue(t.Context(), budgetKey{}, "caller"), time.Nanosecond)
-		defer cancel()
+	conn := newSession()
+	e := newElection(t, storeOf(conn).locks(), singleTick)
+	e.Start(t.Context())
+	conn.locked.wait(t, 2*time.Second, "winning the lock")
+	parent, cancel := context.WithCancel(context.WithValue(t.Context(), budgetKey{}, "caller"))
+	cancel()
 
-		e.Shutdown(parent)
+	e.Shutdown(parent)
 
-		conn.mu.Lock()
-		budget, value, unlockErr := conn.unlockBudget, conn.unlockValue, conn.unlockCtxErr
-		conn.mu.Unlock()
-		if unlockErr != nil {
-			t.Fatalf("release ran on an expired context: %v", unlockErr)
-		}
-		if budget < 4*time.Second || budget > 5*time.Second {
-			t.Fatalf("release budget = %v, want about the full 5s shutdownReleaseBudget", budget)
-		}
-		if value != "caller" {
-			t.Fatalf("release context value = %v, want the caller's value", value)
-		}
-	})
+	conn.mu.Lock()
+	budget, value, unlockErr := conn.unlockBudget, conn.unlockValue, conn.unlockCtxErr
+	conn.mu.Unlock()
+	if unlockErr != nil {
+		t.Fatalf("release ran on an expired context: %v", unlockErr)
+	}
+	if budget < 4*time.Second || budget > 5*time.Second {
+		t.Fatalf("release budget = %v, want about the full 5s shutdownReleaseBudget", budget)
+	}
+	if value != "caller" {
+		t.Fatalf("release context value = %v, want the caller's value", value)
+	}
 }
 
 var manualStart = time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
