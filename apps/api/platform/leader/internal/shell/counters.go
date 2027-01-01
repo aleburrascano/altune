@@ -2,29 +2,36 @@ package shell
 
 import (
 	"altune/api/platform/leader/internal/core"
-	"sync"
+	"altune/api/shared/telemetry"
 )
 
 type electionCounters struct {
-	mu     sync.Mutex
-	counts core.Counters
+	attempts  *telemetry.Counter
+	wins      *telemetry.Counter
+	contended *telemetry.Counter
+	failures  *telemetry.Counter
+	termEnds  *telemetry.Counter
+	holdsLost *telemetry.Counter
 }
 
-func (c *electionCounters) add(event func(*core.Counters)) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	event(&c.counts)
+func newElectionCounters(metrics *telemetry.Registry) electionCounters {
+	return electionCounters{
+		attempts:  metrics.Counter("leader_attempts_total"),
+		wins:      metrics.Counter("leader_wins_total"),
+		contended: metrics.Counter("leader_contended_total"),
+		failures:  metrics.Counter("leader_failures_total"),
+		termEnds:  metrics.Counter("leader_term_ends_total"),
+		holdsLost: metrics.Counter("leader_holds_lost_total"),
+	}
 }
 
-func (c *electionCounters) read() core.Counters {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.counts
+func (c electionCounters) read() core.Counters {
+	return core.Counters{
+		Attempts:  c.attempts.Value(),
+		Wins:      c.wins.Value(),
+		Contended: c.contended.Value(),
+		Failures:  c.failures.Value(),
+		TermEnds:  c.termEnds.Value(),
+		HoldsLost: c.holdsLost.Value(),
+	}
 }
-
-func attempt(c *core.Counters)      { c.Attempts++ }
-func win(c *core.Counters)          { c.Wins++ }
-func contention(c *core.Counters)   { c.Contended++ }
-func acquireError(c *core.Counters) { c.Failures++ }
-func termEnd(c *core.Counters)      { c.TermEnds++ }
-func holdLoss(c *core.Counters)     { c.HoldsLost++ }

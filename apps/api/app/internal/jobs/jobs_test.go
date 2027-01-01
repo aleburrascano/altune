@@ -15,6 +15,7 @@ import (
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
+	"altune/api/shared/telemetry"
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
@@ -703,7 +704,7 @@ func TestNewElection_WinsTheBackgroundLockAndAnnouncesATwentyFiveSecondSettle(t 
 	logging.UseHandler(t, won)
 
 	r := jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker}
-	election, err := jobs.NewElection(leaderfromdatabase.NewLockStore(database.NewAdvisoryLocks(pool)))
+	election, err := jobs.NewElection(leaderfromdatabase.NewLockStore(database.NewAdvisoryLocks(pool)), telemetry.NewRegistry())
 	if err != nil {
 		t.Fatal(err)
 	}

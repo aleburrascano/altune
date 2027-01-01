@@ -6,6 +6,7 @@ import (
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
+	"altune/api/shared/telemetry"
 	"context"
 	"errors"
 	"fmt"
@@ -55,6 +56,7 @@ type Deps struct {
 	NewTicker clock.TickerFunc
 	Timeout   clock.TimeoutFunc
 	Logger    *slog.Logger
+	Metrics   *telemetry.Registry
 }
 
 func NewElection(d Deps) (*Election, error) {
@@ -80,6 +82,9 @@ func NewElection(d Deps) (*Election, error) {
 	if d.Logger == nil {
 		return nil, core.ErrLoggerRequired
 	}
+	if d.Metrics == nil {
+		return nil, core.ErrMetricsRequired
+	}
 	return &Election{
 		locks:     d.Locks,
 		key:       d.Key,
@@ -88,6 +93,7 @@ func NewElection(d Deps) (*Election, error) {
 		newTicker: d.NewTicker,
 		timeout:   d.Timeout,
 		logger:    d.Logger,
+		counters:  newElectionCounters(d.Metrics),
 		standing:  standing{termRuns: make(chan struct{})},
 	}, nil
 }
@@ -166,13 +172,13 @@ func (e *Election) operationContext(base context.Context) (context.Context, cont
 func (e *Election) acquire(base context.Context) {
 	ctx, cancel := e.operationContext(base)
 	defer cancel()
-	e.counters.add(attempt)
+	e.counters.attempts.Add(1)
 	session, won := e.lockedSession(base, ctx)
 	if !won {
 		return
 	}
 	e.move(core.Won, session)
-	e.counters.add(win)
+	e.counters.wins.Add(1)
 	e.logger.InfoContext(ctx, "leader.lock_won", "key", e.key, "settle", e.interval.Settle().String())
 }
 
@@ -186,7 +192,7 @@ func (e *Election) lockedSession(base, ctx context.Context) (ports.LockSession, 
 	case err != nil:
 		e.reportAcquireError(base, "advisory_lock", err)
 	case !won:
-		e.counters.add(contention)
+		e.counters.contended.Add(1)
 		e.logger.DebugContext(ctx, "leader.lock_contended", "key", e.key)
 	default:
 		return session, true
@@ -199,7 +205,7 @@ func (e *Election) reportAcquireError(base context.Context, stage string, err er
 	if base.Err() != nil {
 		return
 	}
-	e.counters.add(acquireError)
+	e.counters.failures.Add(1)
 	e.logger.WarnContext(base, "leader.acquire_failed", "key", e.key, "stage", stage, logging.KeyError, err)
 }
 
@@ -227,7 +233,7 @@ func (e *Election) move(ev core.Event, won ports.LockSession) moved {
 		next.term.end()
 		next.term = nil
 		next.termRuns = make(chan struct{})
-		e.counters.add(termEnd)
+		e.counters.termEnds.Add(1)
 	}
 	if from.Holding() && !to.Holding() {
 		m.detached = next.session
@@ -259,7 +265,7 @@ func (e *Election) verify(base context.Context) {
 		return
 	}
 	e.logger.WarnContext(base, "leader.lost", "key", e.key, logging.KeyError, err)
-	e.counters.add(holdLoss)
+	e.counters.holdsLost.Add(1)
 	e.release(base)
 }
 

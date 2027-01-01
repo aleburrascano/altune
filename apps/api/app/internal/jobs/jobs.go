@@ -5,6 +5,7 @@ import (
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
+	"altune/api/shared/telemetry"
 	"context"
 	"fmt"
 	"log/slog"
@@ -102,7 +103,7 @@ type Election interface {
 	Counters() leader.Counters
 }
 
-func NewElection(locks leader.LockStore) (*leader.Election, error) {
+func NewElection(locks leader.LockStore, metrics *telemetry.Registry) (*leader.Election, error) {
 	r0, err := leader.New(leader.Deps{
 		Locks:     locks,
 		Key:       backgroundLockKey,
@@ -111,6 +112,7 @@ func NewElection(locks leader.LockStore) (*leader.Election, error) {
 		NewTicker: clock.NewTicker,
 		Timeout:   clock.NewTimeout,
 		Logger:    slog.Default(),
+		Metrics:   metrics,
 	})
 	if err != nil {
 		return r0, fmt.Errorf("new election: %w", err)

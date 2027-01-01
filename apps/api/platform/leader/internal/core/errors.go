@@ -18,4 +18,5 @@ var (
 	ErrTickerRequired  = errors.New("an election needs a ticker")
 	ErrTimeoutRequired = errors.New("an election needs a timeout")
 	ErrLoggerRequired  = errors.New("an election needs a logger")
+	ErrMetricsRequired = errors.New("an election needs a metrics registry")
 )
