@@ -519,11 +519,14 @@ func TestElection_AnAcquireCutByItsDeadlineIsCountedAndWarned(t *testing.T) {
 			logged := captureWarnings(t)
 			e := startElection(t, hung.locks, fastInterval)
 
-			timingtest.Until(t, 2*time.Second, "a failure counted for the acquire its deadline cut", func() bool {
-				return e.Counters().Failures >= 1
+			timingtest.Until(t, 2*time.Second, "a warning for the acquire its deadline cut", func() bool {
+				return strings.Contains(logged.String(), "leader.acquire_failed")
 			})
-			if got := logged.String(); !strings.Contains(got, "leader.acquire_failed") || !strings.Contains(got, "stage="+hung.stage) || !strings.Contains(got, "deadline exceeded") {
+			if got := logged.String(); !strings.Contains(got, "stage="+hung.stage) || !strings.Contains(got, "deadline exceeded") {
 				t.Errorf("an acquire cut by its deadline was not warned with stage %s and the deadline, got: %q", hung.stage, got)
+			}
+			if c := e.Counters(); c.Failures < 1 {
+				t.Errorf("counters = %+v, want the acquire its deadline cut counted as a failure", c)
 			}
 		})
 	}
