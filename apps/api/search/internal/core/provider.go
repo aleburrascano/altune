@@ -27,6 +27,12 @@ const (
 
 func (p Provider) String() string { return string(p) }
 
+type ProviderLink struct {
+	Provider   Provider
+	ExternalID ProviderExternalID
+	URL        string
+}
+
 var searchProviders = map[Provider]struct{}{
 	ProviderDeezer: {}, ProviderMusicBrainz: {}, ProviderSoundCloud: {}, ProviderITunes: {}, ProviderTheAudioDB: {},
 	ProviderDiscogs: {}, ProviderYouTube: {}, ProviderAppleMusic: {}, ProviderSpotify: {},
