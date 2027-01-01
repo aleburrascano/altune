@@ -54,6 +54,7 @@ type Step struct {
 	Stop       func(context.Context)
 	requires   string
 	blockedMsg string
+	release    func(context.Context) Status
 }
 
 type Components struct {
@@ -90,16 +91,37 @@ func Plan(c Components, b Budgets) []Step {
 		{Component: EventFeed, Timeout: observerDrainTimeout, Stop: c.EventFeed},
 		{Component: Scheduler, Timeout: cappedDrain(b.SchedulerSeconds, schedulerDrainCap), Stop: c.Scheduler},
 		{Component: Background, Timeout: cappedDrain(b.BackgroundSeconds, backgroundDrainCap), Stop: c.Background},
-		{Component: LeaderElection, Timeout: leader.ShutdownBudget, Stop: leaderStop(c), requires: Background, blockedMsg: leaderLockKeptMessage},
+		{Component: LeaderElection, Timeout: leader.ShutdownBudget, release: leaderRelease(c), requires: Background, blockedMsg: leaderLockKeptMessage},
 		{Component: DetachedTasks, Timeout: cappedDrain(b.DetachedSeconds, detachedDrainCap), Stop: c.DetachedTasks},
 	}
 }
 
-func leaderStop(c Components) func(context.Context) {
+func leaderRelease(c Components) func(context.Context) Status {
 	if c.LeaderElection == nil {
 		return nil
 	}
-	return func(ctx context.Context) { c.LeaderElection.Shutdown(ctx) }
+	return func(ctx context.Context) Status {
+		switch c.LeaderElection.Shutdown(ctx) {
+		case leader.LockKept:
+			return Skipped
+		case leader.LockReleased:
+			return Completed
+		}
+		return Skipped
+	}
+}
+
+func (s Step) stopWithStatus() func(context.Context) Status {
+	switch {
+	case s.release != nil:
+		return s.release
+	case s.Stop != nil:
+		return func(ctx context.Context) Status {
+			s.Stop(ctx)
+			return Completed
+		}
+	}
+	return nil
 }
 
 func cappedDrain(budgetSeconds int, limit time.Duration) time.Duration {
@@ -125,17 +147,19 @@ func runStep(ctx context.Context, step Step, completed map[string]bool) Outcome 
 		slog.ErrorContext(ctx, step.blockedMsg, "component", step.Component, "requires", step.requires)
 		return Outcome{Component: step.Component, Status: Skipped, Budget: step.Timeout}
 	}
-	if step.Stop == nil {
+	stop := step.stopWithStatus()
+	if stop == nil {
 		return Outcome{Component: step.Component, Status: Completed, Budget: step.Timeout}
 	}
-	return stopWithin(ctx, step.Component, step.Timeout, step.Stop)
+	return stopWithin(ctx, step.Component, step.Timeout, stop)
 }
 
-func stopWithin(parent context.Context, component string, timeout time.Duration, stop func(context.Context)) Outcome {
+func stopWithin(parent context.Context, component string, timeout time.Duration, stop func(context.Context) Status) Outcome {
 	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
-	if background.WaitWithin(ctx, func() { stop(ctx) }) {
-		return Outcome{Component: component, Status: Completed, Budget: timeout}
+	var status Status
+	if background.WaitWithin(ctx, func() { status = stop(ctx) }) {
+		return Outcome{Component: component, Status: status, Budget: timeout}
 	}
 	slog.WarnContext(ctx, "component shutdown exceeded its budget",
 		"component", component, "timeout", timeout.String())
