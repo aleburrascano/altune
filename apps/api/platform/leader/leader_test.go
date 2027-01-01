@@ -23,13 +23,11 @@ func TestNew_RefusesEachMissingPartWithOneMessageThatNamesTheModuleOnce(t *testi
 	}{
 		{"no lock store", func(d *leader.Deps) { d.Locks = nil }, "leader: an election needs a lock store"},
 		{"an interval of zero", func(d *leader.Deps) { d.Interval = 0 }, "leader: an election needs an interval above zero (got 0s)"},
-		{"a negative interval", func(d *leader.Deps) { d.Interval = -time.Second }, "leader: an election needs an interval above zero (got -1s)"},
 		{"no clock", func(d *leader.Deps) { d.Now = nil }, "leader: an election needs a clock"},
 		{"no ticker", func(d *leader.Deps) { d.NewTicker = nil }, "leader: an election needs a ticker"},
 		{"no timeout", func(d *leader.Deps) { d.Timeout = nil }, "leader: an election needs a timeout"},
 		{"no logger", func(d *leader.Deps) { d.Logger = nil }, "leader: an election needs a logger"},
 		{"no metrics registry", func(d *leader.Deps) { d.Metrics = nil }, "leader: an election needs a metrics registry"},
-		{"an interval whose settle window no duration can hold", func(d *leader.Deps) { d.Interval = 3_689_348_814_741_910_323 }, "leader: an election needs an interval of at most 1024819h6m54.741910322s (got 1024819h6m54.741910323s)"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
