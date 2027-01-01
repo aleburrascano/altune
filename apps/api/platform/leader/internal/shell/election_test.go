@@ -7,6 +7,7 @@ import (
 	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/logging"
+	"altune/api/shared/telemetry"
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
@@ -54,7 +55,7 @@ func isLeader(t *testing.T, e *leader.Election) bool {
 }
 
 func testDeps(locks leader.LockStore, interval time.Duration, changes ...func(*leader.Deps)) leader.Deps {
-	d := leader.Deps{Locks: locks, Key: testKey, Interval: interval, Now: clock.Now, NewTicker: clock.NewTicker, Timeout: clock.NewTimeout, Logger: slog.New(slog.DiscardHandler)}
+	d := leader.Deps{Locks: locks, Key: testKey, Interval: interval, Now: clock.Now, NewTicker: clock.NewTicker, Timeout: clock.NewTimeout, Logger: slog.New(slog.DiscardHandler), Metrics: telemetry.NewRegistry()}
 	for _, change := range changes {
 		change(&d)
 	}
