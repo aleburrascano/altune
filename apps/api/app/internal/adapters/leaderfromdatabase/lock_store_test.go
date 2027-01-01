@@ -3,6 +3,7 @@ package leaderfromdatabase_test
 import (
 	"altune/api/app/internal/adapters/leaderfromdatabase"
 	"altune/api/platform/leader"
+	"altune/api/platform/leader/leadertest"
 	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
 	"context"
@@ -10,37 +11,17 @@ import (
 	"testing"
 )
 
-func TestLockStore_GivesOneHolderTheKeyUntilItUnlocks(t *testing.T) {
+func TestLockStore_KeepsTheLockStoreContract(t *testing.T) {
 	dbtest.RequireIntegration(t)
-	ctx := t.Context()
-	store := leaderfromdatabase.NewLockStore(database.NewAdvisoryLocks(dbtest.Pool(t)))
-	key := leader.LockKey(dbtest.LockKey(t))
-	holder, err := store.Acquire(ctx, key)
-	if err != nil {
-		t.Fatalf("Acquire = %v", err)
-	}
-	defer holder.Release()
-	rival, err := store.Acquire(ctx, key)
-	if err != nil {
-		t.Fatalf("Acquire = %v", err)
-	}
-	defer rival.Release()
-
-	if won, err := holder.TryLock(ctx); err != nil || !won {
-		t.Fatalf("holder's lock = %v, %v, want true, nil", won, err)
-	}
-	if won, err := rival.TryLock(ctx); err != nil || won {
-		t.Fatalf("rival's lock while held = %v, %v, want false, nil", won, err)
-	}
-	if err := holder.Unlock(ctx); err != nil {
-		t.Fatalf("holder's unlock = %v", err)
-	}
-	if won, err := rival.TryLock(ctx); err != nil || !won {
-		t.Fatalf("rival's lock after the unlock = %v, %v, want true, nil", won, err)
-	}
-	if err := rival.Unlock(ctx); err != nil {
-		t.Fatalf("rival's unlock = %v", err)
-	}
+	leadertest.LockStoreContract(t, func(t *testing.T) leadertest.LockStoreUnderTest {
+		pool := dbtest.Pool(t)
+		key := dbtest.LockKey(t)
+		return leadertest.LockStoreUnderTest{
+			Locks:      leaderfromdatabase.NewLockStore(database.NewAdvisoryLocks(pool)),
+			Key:        leader.LockKey(key),
+			EndSession: func(t *testing.T) { dbtest.TerminateLockHolder(t, pool, key) },
+		}
+	})
 }
 
 func TestLockStore_NamesTheStoreWhenNoSessionCanBeHad(t *testing.T) {

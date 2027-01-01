@@ -297,6 +297,7 @@ type fakeSession struct {
 	unlockValue            any
 	calls                  sessionCalls
 	unlocked               bool
+	table                  *lockTable
 
 	locked     *signal
 	pinged     *signal
@@ -319,7 +320,10 @@ func (s *fakeSession) TryLock(ctx context.Context) (bool, error) {
 	defer s.locked.fire()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return !s.lockLost && s.lockErr == nil, s.lockErr
+	if s.lockErr != nil {
+		return false, s.lockErr
+	}
+	return !s.lockLost && (s.table == nil || s.table.try(s)), nil
 }
 
 func (s *fakeSession) Ping(ctx context.Context) error {
@@ -420,6 +424,47 @@ func (s *fakeSession) callsMade() sessionCalls {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.calls
+}
+
+var errSessionEnded = errors.New("the session ended")
+
+type lockTable struct {
+	mu     sync.Mutex
+	holder *fakeSession
+}
+
+func (l *lockTable) Acquire(context.Context, leader.LockKey) (leader.LockSession, error) {
+	session := newSession()
+	session.table = l
+	return session, nil
+}
+
+func (l *lockTable) try(s *fakeSession) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.holder != nil && l.holder != s {
+		return false
+	}
+	l.holder = s
+	return true
+}
+
+func (l *lockTable) endHolder(t *testing.T) {
+	t.Helper()
+	l.mu.Lock()
+	holder := l.holder
+	l.mu.Unlock()
+	if holder == nil {
+		t.Fatal("no session holds the key, so none can be ended")
+	}
+	holder.fail(errSessionEnded)
+}
+
+func TestFakeLocks_KeepTheLockStoreContract(t *testing.T) {
+	leadertest.LockStoreContract(t, func(*testing.T) leadertest.LockStoreUnderTest {
+		table := &lockTable{}
+		return leadertest.LockStoreUnderTest{Locks: table, Key: leadertest.Key, EndSession: table.endHolder}
+	})
 }
 
 func captureWarnings() (*logging.Capture, func(*leader.Deps)) {

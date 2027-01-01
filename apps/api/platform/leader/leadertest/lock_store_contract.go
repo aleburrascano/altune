@@ -1,0 +1,109 @@
+package leadertest
+
+import (
+	"altune/api/platform/leader"
+	"testing"
+)
+
+type LockStoreUnderTest struct {
+	Locks      leader.LockStore
+	Key        leader.LockKey
+	EndSession func(t *testing.T)
+}
+
+func LockStoreContract(t *testing.T, newStore func(t *testing.T) LockStoreUnderTest) {
+	t.Helper()
+	contracts := []struct {
+		name  string
+		check func(*testing.T, LockStoreUnderTest)
+	}{
+		{"a lone session wins the key, pings and unlocks it", contractALoneSessionWinsAndUnlocks},
+		{"a second session loses while the key is held and wins once it is unlocked", contractASecondSessionWaitsForTheUnlock},
+		{"unlocking a key the session does not hold is an error", contractUnlockingAKeyNotHeldIsAnError},
+		{"once the session has ended, ping and unlock fail and the key is free", contractAnEndedSessionFailsAndFreesTheKey},
+	}
+	for _, c := range contracts {
+		t.Run(c.name, func(t *testing.T) { c.check(t, newStore(t)) })
+	}
+}
+
+func acquired(t *testing.T, s LockStoreUnderTest) leader.LockSession {
+	t.Helper()
+	session, err := s.Locks.Acquire(t.Context(), s.Key)
+	if err != nil {
+		t.Fatalf("Acquire(%d) = %v", s.Key, err)
+	}
+	return session
+}
+
+func mustWin(t *testing.T, session leader.LockSession, what string) {
+	t.Helper()
+	if won, err := session.TryLock(t.Context()); err != nil || !won {
+		t.Fatalf("%s: TryLock = %v, %v, want true, nil", what, won, err)
+	}
+}
+
+func mustUnlock(t *testing.T, session leader.LockSession, what string) {
+	t.Helper()
+	if err := session.Unlock(t.Context()); err != nil {
+		t.Fatalf("%s: Unlock = %v, want nil", what, err)
+	}
+}
+
+func contractALoneSessionWinsAndUnlocks(t *testing.T, s LockStoreUnderTest) {
+	session := acquired(t, s)
+	defer session.Release()
+
+	mustWin(t, session, "a lone session")
+	if err := session.Ping(t.Context()); err != nil {
+		t.Fatalf("Ping while holding the key = %v, want nil", err)
+	}
+	mustUnlock(t, session, "the holder")
+}
+
+func contractASecondSessionWaitsForTheUnlock(t *testing.T, s LockStoreUnderTest) {
+	holder, rival := acquired(t, s), acquired(t, s)
+	defer holder.Release()
+	defer rival.Release()
+
+	mustWin(t, holder, "the holder")
+	if won, err := rival.TryLock(t.Context()); err != nil || won {
+		t.Fatalf("rival's TryLock while the key is held = %v, %v, want false, nil", won, err)
+	}
+	mustUnlock(t, holder, "the holder")
+	mustWin(t, rival, "the rival after the holder unlocked")
+	mustUnlock(t, rival, "the rival")
+}
+
+func contractUnlockingAKeyNotHeldIsAnError(t *testing.T, s LockStoreUnderTest) {
+	session := acquired(t, s)
+	defer session.Release()
+
+	if err := session.Unlock(t.Context()); err == nil {
+		t.Errorf("Unlock(%d) of a key the session never locked = nil, want an error", s.Key)
+	}
+	mustWin(t, session, "the session")
+	mustUnlock(t, session, "the session")
+	if err := session.Unlock(t.Context()); err == nil {
+		t.Errorf("a second Unlock(%d) after the key was unlocked = nil, want an error", s.Key)
+	}
+}
+
+func contractAnEndedSessionFailsAndFreesTheKey(t *testing.T, s LockStoreUnderTest) {
+	holder := acquired(t, s)
+	mustWin(t, holder, "the holder")
+
+	s.EndSession(t)
+
+	if err := holder.Ping(t.Context()); err == nil {
+		t.Errorf("Ping after the session ended = nil, want an error")
+	}
+	if err := holder.Unlock(t.Context()); err == nil {
+		t.Errorf("Unlock(%d) after the session ended = nil, want an error", s.Key)
+	}
+	_ = holder.Discard(t.Context())
+	rival := acquired(t, s)
+	defer rival.Release()
+	mustWin(t, rival, "a rival after the holder's session ended")
+	mustUnlock(t, rival, "the rival")
+}
