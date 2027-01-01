@@ -155,13 +155,13 @@ func (e *Election) operationContext(base context.Context) (context.Context, cont
 func (e *Election) acquire(base context.Context) {
 	ctx, cancel := e.operationContext(base)
 	defer cancel()
-	e.counters.attempts.Add(1)
+	e.counters.add(attempt)
 	conn, won := e.lockedConn(base, ctx)
 	if !won {
 		return
 	}
 	e.move(core.Won, conn)
-	e.counters.wins.Add(1)
+	e.counters.add(win)
 	slog.InfoContext(ctx, "leader.lock_won", "key", e.key, "settle", e.interval.Settle().String())
 }
 
@@ -175,7 +175,7 @@ func (e *Election) lockedConn(base, ctx context.Context) (ports.LockSession, boo
 	case err != nil:
 		e.acquireFailed(base, "advisory_lock", err)
 	case !won:
-		e.counters.contended.Add(1)
+		e.counters.add(contention)
 		slog.DebugContext(ctx, "leader.lock_contended", "key", e.key)
 	default:
 		return conn, true
@@ -188,7 +188,7 @@ func (e *Election) acquireFailed(base context.Context, stage string, err error) 
 	if base.Err() != nil {
 		return
 	}
-	e.counters.failures.Add(1)
+	e.counters.add(acquireError)
 	slog.WarnContext(base, "leader.acquire_failed", "key", e.key, "stage", stage, logging.KeyError, err)
 }
 
@@ -213,7 +213,7 @@ func (e *Election) move(ev core.Event, won ports.LockSession) moved {
 	if from.Phase() == core.Leading && e.state.Phase() != core.Leading {
 		e.term.end()
 		e.term = nil
-		e.counters.termEnds.Add(1)
+		e.counters.add(termEnd)
 	}
 	if from.Holding() && !e.state.Holding() {
 		m.detached = e.conn
@@ -245,7 +245,7 @@ func (e *Election) verify(base context.Context) {
 		return
 	}
 	slog.WarnContext(base, "leader.lost", "key", e.key, logging.KeyError, err)
-	e.counters.holdsLost.Add(1)
+	e.counters.add(holdLoss)
 	e.release(base)
 }
 

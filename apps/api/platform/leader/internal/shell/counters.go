@@ -2,25 +2,29 @@ package shell
 
 import (
 	"altune/api/platform/leader/internal/core"
-	"sync/atomic"
+	"sync"
 )
 
 type electionCounters struct {
-	attempts  atomic.Int64
-	wins      atomic.Int64
-	contended atomic.Int64
-	failures  atomic.Int64
-	termEnds  atomic.Int64
-	holdsLost atomic.Int64
+	mu     sync.Mutex
+	counts core.Counters
+}
+
+func (c *electionCounters) add(event func(*core.Counters)) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	event(&c.counts)
 }
 
 func (c *electionCounters) read() core.Counters {
-	return core.Counters{
-		Attempts:  c.attempts.Load(),
-		Wins:      c.wins.Load(),
-		Contended: c.contended.Load(),
-		Failures:  c.failures.Load(),
-		TermEnds:  c.termEnds.Load(),
-		HoldsLost: c.holdsLost.Load(),
-	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.counts
 }
+
+func attempt(c *core.Counters)      { c.Attempts++ }
+func win(c *core.Counters)          { c.Wins++ }
+func contention(c *core.Counters)   { c.Contended++ }
+func acquireError(c *core.Counters) { c.Failures++ }
+func termEnd(c *core.Counters)      { c.TermEnds++ }
+func holdLoss(c *core.Counters)     { c.HoldsLost++ }
