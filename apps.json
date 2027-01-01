@@ -298,6 +298,14 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "0.4.0",
+          "date": "2027-01-01",
+          "localizedDescription": "Altune Beta v0.4.0",
+          "downloadURL": "https://github.com/aleburrascano/altune/releases/download/ios-beta-v0.4.0/AltuneBeta.ipa",
+          "size": 4967028,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.3.2",
           "date": "2026-12-18",
           "localizedDescription": "Altune Beta v0.3.2",
@@ -338,11 +346,11 @@
           "minOSVersion": "17.0"
         }
       ],
-      "version": "0.3.2",
-      "versionDate": "2026-12-18",
-      "versionDescription": "Altune Beta v0.3.2",
-      "downloadURL": "https://github.com/aleburrascano/altune/releases/download/ios-beta-v0.3.2/AltuneBeta.ipa",
-      "size": 4856547,
+      "version": "0.4.0",
+      "versionDate": "2027-01-01",
+      "versionDescription": "Altune Beta v0.4.0",
+      "downloadURL": "https://github.com/aleburrascano/altune/releases/download/ios-beta-v0.4.0/AltuneBeta.ipa",
+      "size": 4967028,
       "minOSVersion": "17.0"
     }
   ]
