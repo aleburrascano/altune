@@ -46,10 +46,13 @@ const (
 )
 
 func (g guard) holds(l Leadership, at time.Time, interval Interval) bool {
-	if g == settled {
+	switch g {
+	case always:
+		return true
+	case settled:
 		return at.Sub(l.heldSince) >= interval.Settle()
 	}
-	return true
+	return false
 }
 
 type move struct {
