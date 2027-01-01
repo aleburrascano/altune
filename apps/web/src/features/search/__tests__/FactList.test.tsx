@@ -70,6 +70,7 @@ describe('the artist page shows what the server sent about the artist', () => {
     await waitFor(() => {
       expect(screen.queryAllByText('Artist · the band from Leeds')).toHaveLength(1);
     });
+    expect(screen.getByText('Artist · the band from Leeds')).toBeVisible();
     expect(screen.getByText('and 2 more with this name')).toBeVisible();
     expect(
       screen.getAllByText('In your library').some((mark) => mark.classList.contains('pill')),
