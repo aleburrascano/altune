@@ -201,11 +201,16 @@ func snapshot(ctxs []context.Context) []contextAtGiveBack {
 	return seen
 }
 
-func checkAllEnded(t *testing.T, what string, seen []contextAtGiveBack, wantCause error) {
+type wantEnded struct {
+	what  string
+	cause error
+}
+
+func checkAllEnded(t *testing.T, seen []contextAtGiveBack, want wantEnded) {
 	t.Helper()
 	for i, s := range seen {
-		if s.err == nil || (wantCause != nil && !errors.Is(s.cause, wantCause)) {
-			t.Errorf("%s context %d when the lock was given back: err %v, cause %v, want it ended (cause %v)", what, i, s.err, s.cause, wantCause)
+		if s.err == nil || (want.cause != nil && !errors.Is(s.cause, want.cause)) {
+			t.Errorf("%s context %d when the lock was given back: err %v, cause %v, want it ended (cause %v)", want.what, i, s.err, s.cause, want.cause)
 		}
 	}
 }
@@ -242,9 +247,9 @@ func TestElection_EveryLeaderContextHasEndedBeforeALostHoldGivesTheLockBack(t *t
 		waitFor(t, givenBack, "the unlock or discard of the lost hold")
 		synctest.Wait()
 
-		checkAllEnded(t, "a parent-ended", seenEnded, nil)
-		checkAllEnded(t, "a live", seenLive, leadertest.ErrLeadershipLost)
-		checkAllEnded(t, "a released-while-lost", seenReleasing, nil)
+		checkAllEnded(t, seenEnded, wantEnded{what: "a parent-ended"})
+		checkAllEnded(t, seenLive, wantEnded{what: "a live", cause: leadertest.ErrLeadershipLost})
+		checkAllEnded(t, seenReleasing, wantEnded{what: "a released-while-lost"})
 	})
 }
 
