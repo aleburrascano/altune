@@ -242,7 +242,7 @@ type OwnedTrack struct {
 
 type OwnershipReader interface {
 	OwnedByTitleArtist(ctx context.Context, userId ids.UserId) (map[string]OwnedTrack, error)
-	OwnedCounts(ctx context.Context, userId ids.UserId) (core.OwnedCounts, error)
+	OwnedCounts(ctx context.Context, userId ids.UserId) (album.OwnedCounts, error)
 }
 
 type OwnedTrackLister interface {

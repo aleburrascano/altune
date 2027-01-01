@@ -1,7 +1,7 @@
 package album_test
 
 import (
-	"altune/api/search/internal/core"
+	albumcore "altune/api/search/internal/core/album"
 	"altune/api/search/internal/ports"
 	shell "altune/api/search/internal/shell/album"
 	"altune/api/shared/ids"
@@ -84,10 +84,10 @@ func TestOwnedByTitleArtist_ISRCReachesTheTrackThatLostTheNameKey(t *testing.T) 
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if got := owned[core.OwnershipISRCKey("USSM19100002")]; got.TrackID != "second" || got.ISRC != "USSM19100002" {
+	if got := owned[albumcore.OwnershipISRCKey("USSM19100002")]; got.TrackID != "second" || got.ISRC != "USSM19100002" {
 		t.Errorf("ISRC lookup = %+v, want second carrying the canonical ISRC USSM19100002", got)
 	}
-	if got := owned[core.OwnershipISRCKey("USSM19100001")].TrackID; got != "first" {
+	if got := owned[albumcore.OwnershipISRCKey("USSM19100001")].TrackID; got != "first" {
 		t.Errorf("ISRC lookup TrackID = %q, want first", got)
 	}
 }

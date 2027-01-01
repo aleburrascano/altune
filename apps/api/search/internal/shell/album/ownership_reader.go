@@ -1,7 +1,7 @@
 package album
 
 import (
-	"altune/api/search/internal/core"
+	albumcore "altune/api/search/internal/core/album"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
@@ -26,22 +26,22 @@ func (r ownershipReader) OwnedByTitleArtist(ctx context.Context, userId ids.User
 	owned := make(map[string]ports.OwnedTrack, len(tracks))
 	for _, track := range tracks {
 		track.ISRC = music.CanonicalISRC(track.ISRC)
-		claim(ctx, owned, core.OwnershipISRCKey(track.ISRC), track)
+		claim(ctx, owned, albumcore.OwnershipISRCKey(track.ISRC), track)
 		claim(ctx, owned, music.TrackIdentityKey(track.Title, track.Artist), track)
 	}
 	return owned, nil
 }
 
-func (r ownershipReader) OwnedCounts(ctx context.Context, userId ids.UserId) (core.OwnedCounts, error) {
+func (r ownershipReader) OwnedCounts(ctx context.Context, userId ids.UserId) (albumcore.OwnedCounts, error) {
 	tracks, err := r.tracks.ListOwnedTracks(ctx, userId)
 	if err != nil {
-		return core.OwnedCounts{}, fmt.Errorf("read owned tracks: %w", err)
+		return albumcore.OwnedCounts{}, fmt.Errorf("read owned tracks: %w", err)
 	}
-	entries := make([]core.OwnedEntry, len(tracks))
+	entries := make([]albumcore.OwnedEntry, len(tracks))
 	for i, track := range tracks {
-		entries[i] = core.OwnedEntry{Album: track.Album, AlbumArtist: track.AlbumArtist, Artist: track.Artist}
+		entries[i] = albumcore.OwnedEntry{Album: track.Album, AlbumArtist: track.AlbumArtist, Artist: track.Artist}
 	}
-	return core.NewOwnedCounts(entries), nil
+	return albumcore.NewOwnedCounts(entries), nil
 }
 
 func claim(ctx context.Context, owned map[string]ports.OwnedTrack, key string, track ports.OwnedTrack) {

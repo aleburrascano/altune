@@ -1,12 +1,12 @@
-package core_test
+package album_test
 
 import (
-	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/album"
 	"testing"
 )
 
 func TestOwnedCounts_FoldsSpellingsToOneKey(t *testing.T) {
-	counts := core.NewOwnedCounts([]core.OwnedEntry{
+	counts := album.NewOwnedCounts([]album.OwnedEntry{
 		{Album: "Rumours", AlbumArtist: "Fleetwood Mac", Artist: "Fleetwood Mac"},
 		{Album: "RUMOURS", AlbumArtist: "fleetwood mac", Artist: "Fleetwood Mac"},
 	})
@@ -20,7 +20,7 @@ func TestOwnedCounts_FoldsSpellingsToOneKey(t *testing.T) {
 }
 
 func TestOwnedCounts_CountsArtistAndAlbumNamedOnlyWithSymbols(t *testing.T) {
-	counts := core.NewOwnedCounts([]core.OwnedEntry{
+	counts := album.NewOwnedCounts([]album.OwnedEntry{
 		{Album: "!!!", AlbumArtist: "!!!", Artist: "!!!"},
 		{Album: "???", AlbumArtist: "???", Artist: "???"},
 	})
@@ -40,7 +40,7 @@ func TestOwnedCounts_CountsArtistAndAlbumNamedOnlyWithSymbols(t *testing.T) {
 }
 
 func TestOwnedCounts_AlbumOwnerFallsBackToTheTrackArtist(t *testing.T) {
-	counts := core.NewOwnedCounts([]core.OwnedEntry{
+	counts := album.NewOwnedCounts([]album.OwnedEntry{
 		{Album: "÷", Artist: "Ed Sheeran"},
 		{Album: "÷", AlbumArtist: "+", Artist: "Someone Else"},
 	})
@@ -54,7 +54,7 @@ func TestOwnedCounts_AlbumOwnerFallsBackToTheTrackArtist(t *testing.T) {
 }
 
 func TestOwnedCounts_IgnoresBlankNames(t *testing.T) {
-	counts := core.NewOwnedCounts([]core.OwnedEntry{{Album: "  ", Artist: ""}})
+	counts := album.NewOwnedCounts([]album.OwnedEntry{{Album: "  ", Artist: ""}})
 
 	if got := counts.ForArtist(""); got != 0 {
 		t.Errorf("ForArtist(blank) = %d, want 0", got)

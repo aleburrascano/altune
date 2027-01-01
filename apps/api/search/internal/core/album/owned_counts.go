@@ -1,4 +1,4 @@
-package core
+package album
 
 import (
 	"altune/api/shared/music"
