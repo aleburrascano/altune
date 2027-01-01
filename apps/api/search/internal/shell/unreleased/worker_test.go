@@ -5,11 +5,14 @@ import (
 	"altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/store"
 	"altune/api/search/internal/core/unreleased"
+	"altune/api/shared/background"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"slices"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	shellunreleased "altune/api/search/internal/shell/unreleased"
@@ -244,4 +247,35 @@ func TestWorker_ASourcesCancelWhileTheJobRunsChargesATry(t *testing.T) {
 	if b := rig.build(t, radiohead); b.Tries != 1 || !b.NextAt.After(rig.now) {
 		t.Errorf("build = %+v, want one try charged and a later retry, as the job was not stopped", b)
 	}
+}
+
+const buildJobEvery = time.Minute
+
+func TestWorker_ASlowBuildIsSavedPartialBeforeTheJobsRunBudgetEnds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		rig := newBuildRig(t)
+		rig.linked(t, fullArtist())
+		builds := memory.NewUnreleasedBuilds()
+		if err := builds.Want(t.Context(), radiohead, buildStart); err != nil {
+			t.Fatal(err)
+		}
+		worker, err := shellunreleased.NewWorker(shellunreleased.WorkerDeps{
+			Builds: builds, Builder: rig.builderOutOfTimeAfterOneDetail(t, &bytes.Buffer{}), Now: func() time.Time { return buildStart },
+			Jitter: func() float64 { return 0.5 }, Logger: quietLogger(),
+		})
+		if err != nil {
+			t.Fatalf("NewWorker: %v", err)
+		}
+		job, cancel := context.WithTimeoutCause(t.Context(), background.RunBudget(buildJobEvery), background.ErrRunBudgetExceeded)
+		defer cancel()
+
+		if err := worker.Work(job); err != nil {
+			t.Fatalf("Work: %v", err)
+		}
+
+		b, found, err := builds.Build(t.Context(), radiohead)
+		if err != nil || !found || b.State != unreleased.StateBuilt || b.Complete || b.Tries != 0 {
+			t.Errorf("build = %+v, found %v, %v; want the partial build saved with no try before the job's run budget ends", b, found, err)
+		}
+	})
 }
