@@ -345,6 +345,7 @@ type acquireCase struct {
 	event   string
 	stage   string
 	cause   string
+	failed  string
 	calls   map[string]int64
 }
 
@@ -355,8 +356,8 @@ func acquireCases() []acquireCase {
 	return []acquireCase{
 		{name: "a win held until shutdown", session: won, store: storeOf(won), event: "leader.lock_won", calls: map[string]int64{"acquire.ok": 1, "try_lock.ok": 1, "unlock.ok": 1}},
 		{name: "a lost race", session: lost, store: storeOf(lost), event: "leader.lock_contended", calls: map[string]int64{"acquire.ok": 1, "try_lock.contended": 1}},
-		{name: "a failed lock query", session: refused, store: storeOf(refused), event: "leader.acquire_failed", stage: "advisory_lock", cause: "connection reset by peer", calls: map[string]int64{"acquire.ok": 1, "try_lock.error": 1}},
-		{name: "a failed pool acquire", store: failingStore(errors.New("pool exhausted")), event: "leader.acquire_failed", stage: "pool_acquire", cause: "pool exhausted", calls: map[string]int64{"acquire.error": 1}},
+		{name: "a failed lock query", session: refused, store: storeOf(refused), event: "leader.acquire_failed", stage: "advisory_lock", cause: "connection reset by peer", failed: "try_lock", calls: map[string]int64{"acquire.ok": 1, "try_lock.error": 1}},
+		{name: "a failed pool acquire", store: failingStore(errors.New("pool exhausted")), event: "leader.acquire_failed", stage: "pool_acquire", cause: "pool exhausted", failed: "acquire", calls: map[string]int64{"acquire.error": 1}},
 	}
 }
 
