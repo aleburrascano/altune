@@ -179,7 +179,7 @@ func (e *Election) acquire(base context.Context) {
 	}
 	e.move(core.Won, session)
 	e.counters.wins.Add(1)
-	e.logger.InfoContext(ctx, "leader.lock_won", "key", e.key, "settle", e.interval.Settle().String())
+	e.logger.InfoContext(ctx, "leader.lock_won", "key", e.key, "settle_ms", e.interval.Settle().Milliseconds())
 }
 
 func (e *Election) lockedSession(base, ctx context.Context) (ports.LockSession, bool) {
@@ -291,7 +291,7 @@ func (e *Election) Shutdown(ctx context.Context) {
 	e.lifecycle.Unlock()
 	e.cancelLoop(ctx)
 	if !e.loopExited(ctx, loopDone) {
-		e.logger.WarnContext(ctx, "leader.release_skipped", "key", e.key, "waited", shutdownLoopBudget.String())
+		e.logger.WarnContext(ctx, "leader.release_skipped", "key", e.key, logging.KeyDurationMS, shutdownLoopBudget.Milliseconds())
 		return
 	}
 	releaseCtx, cancel := background.DetachWith(ctx, e.timeout, shutdownReleaseBudget)
