@@ -361,10 +361,7 @@ func (l *linter) splitModule(rest string) (module, sub string) {
 	parts := strings.Split(rest, "/")
 	n := 1
 	if l.groups[parts[0]] {
-		n = 2
-	}
-	if len(parts) < n {
-		return "", ""
+		n = min(2, len(parts))
 	}
 	return strings.Join(parts[:n], "/"), strings.Join(parts[n:], "/")
 }
@@ -435,12 +432,12 @@ func moduleLabel(module, dir string) string {
 
 func (l *linter) collectWrites(fset *token.FileSet, file string, f *ast.File, base write) {
 	ast.Inspect(f, func(n ast.Node) bool {
-		lit, ok := n.(*ast.BasicLit)
-		if !ok || lit.Kind != token.STRING {
+		lit, isLit := n.(*ast.BasicLit)
+		if !isLit {
 			return true
 		}
-		text, err := strconv.Unquote(lit.Value)
-		if err != nil {
+		text, ok := constText(lit)
+		if !ok {
 			return true
 		}
 		for _, m := range writeStatement.FindAllStringSubmatch(text, -1) {
@@ -561,9 +558,6 @@ func isInTx(call *ast.CallExpr) bool {
 }
 
 func takesTx(fn *ast.FuncType) bool {
-	if fn.Params == nil {
-		return false
-	}
 	for _, p := range fn.Params.List {
 		t := p.Type
 		if star, ok := t.(*ast.StarExpr); ok {
