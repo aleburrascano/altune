@@ -7,6 +7,7 @@ import (
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
 	"altune/api/search/internal/core/unreleased"
+	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"bytes"
 	"context"
@@ -575,6 +576,73 @@ func TestBuilder_ABuildItsCallerStopsReturnsTheStopAndNoBuild(t *testing.T) {
 	defer stop()
 
 	built, err := rig.builderEndingAfterOneDetail(t, stop, &bytes.Buffer{}).Build(ctx, radiohead)
+
+	if !errors.Is(err, context.Canceled) || built.Name != "" || len(built.Songs) != 0 {
+		t.Errorf("Build = %q with %d songs, %v; want no build and the caller's stop", built.Name, len(built.Songs), err)
+	}
+}
+
+type stoppingCredited struct {
+	*memory.UnreleasedSources
+	stop context.CancelFunc
+}
+
+func (s stoppingCredited) CreditedTitles(ctx context.Context, apple store.AppleArtistID) ([]string, error) {
+	s.stop()
+	titles, err := s.UnreleasedSources.CreditedTitles(ctx, apple)
+	if err != nil {
+		return nil, fmt.Errorf("read the credited titles: %w", err)
+	}
+	return titles, nil
+}
+
+type stoppingSheets struct {
+	*memory.UnreleasedSources
+	stop context.CancelFunc
+}
+
+func (s stoppingSheets) SheetSongs(ctx context.Context, name string) ([]unreleased.Song, bool, error) {
+	s.stop()
+	songs, complete, err := s.UnreleasedSources.SheetSongs(ctx, name)
+	if err != nil {
+		return nil, false, fmt.Errorf("read the sheets: %w", err)
+	}
+	return songs, complete, nil
+}
+
+func (rig *buildRig) builderWith(t *testing.T, credited ports.CreditedSongs, sheets ports.FanSheets) *shellunreleased.Builder {
+	t.Helper()
+	builder, err := shellunreleased.NewBuilder(shellunreleased.BuilderDeps{
+		Links: rig.facts, Released: rig.sources, Credited: credited, Pages: rig.sources, Genius: rig.sources,
+		Details: rig.details, Sheets: sheets, Lane: memory.Lane{},
+		Now: func() time.Time { return buildStart }, Logger: quietLogger(),
+	})
+	if err != nil {
+		t.Fatalf("NewBuilder: %v", err)
+	}
+	return builder
+}
+
+func TestBuilder_ABuildItsCallerStopsInTheAppleStepReturnsTheStopAndNoBuild(t *testing.T) {
+	rig := newBuildRig(t)
+	rig.linked(t, fullArtist())
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+
+	built, err := rig.builderWith(t, stoppingCredited{rig.sources, stop}, rig.sources).Build(ctx, radiohead)
+
+	if !errors.Is(err, context.Canceled) || built.Name != "" || len(built.Songs) != 0 {
+		t.Errorf("Build = %q with %d songs, %v; want no build and the caller's stop", built.Name, len(built.Songs), err)
+	}
+}
+
+func TestBuilder_ABuildItsCallerStopsInTheSheetsStepReturnsTheStopAndNoBuild(t *testing.T) {
+	rig := newBuildRig(t)
+	rig.linked(t, fullArtist())
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+
+	built, err := rig.builderWith(t, rig.sources, stoppingSheets{rig.sources, stop}).Build(ctx, radiohead)
 
 	if !errors.Is(err, context.Canceled) || built.Name != "" || len(built.Songs) != 0 {
 		t.Errorf("Build = %q with %d songs, %v; want no build and the caller's stop", built.Name, len(built.Songs), err)
