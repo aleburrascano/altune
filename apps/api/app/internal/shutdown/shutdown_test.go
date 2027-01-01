@@ -2,6 +2,7 @@ package shutdown_test
 
 import (
 	"altune/api/app/internal/shutdown"
+	"altune/api/platform/leader"
 	"altune/api/search"
 	"altune/api/search/searchtest"
 	"altune/api/shared/background"
@@ -18,6 +19,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
@@ -552,5 +554,64 @@ func TestCloseDatastores_ARedisCloseErrorIsLogged(t *testing.T) {
 
 	if got := logged.String(); !strings.Contains(got, "redis client close error") {
 		t.Errorf("log = %q, want the redis close error", got)
+	}
+}
+
+type slowLockSession struct {
+	pingTakes time.Duration
+	pinging   chan struct{}
+	testEnded chan struct{}
+	once      sync.Once
+}
+
+func (s *slowLockSession) TryAdvisoryLock(context.Context, int64) (bool, error) { return true, nil }
+
+func (s *slowLockSession) Ping(context.Context) error {
+	s.once.Do(func() { close(s.pinging) })
+	select {
+	case <-timingtest.After(s.pingTakes):
+	case <-s.testEnded:
+	}
+	return nil
+}
+
+func (s *slowLockSession) AdvisoryUnlock(ctx context.Context, _ int64) error {
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func (s *slowLockSession) Release() {}
+
+func (s *slowLockSession) Discard(context.Context) error { return nil }
+
+func TestPlan_TheLeaderStepOutlastsTheElectionsSlowestShutdown(t *testing.T) {
+	const wedged = 24 * time.Hour
+	for _, pingTakes := range []time.Duration{0, time.Second, 1900 * time.Millisecond, 1999 * time.Millisecond, wedged} {
+		t.Run(pingTakes.String(), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				conn := &slowLockSession{pingTakes: pingTakes, pinging: make(chan struct{}), testEnded: make(chan struct{})}
+				defer close(conn.testEnded)
+				e, err := leader.New(leader.Deps{
+					Locks:     leader.AdaptLocks(func(context.Context) (*slowLockSession, error) { return conn, nil }),
+					Key:       1,
+					Interval:  10 * time.Second,
+					Now:       clock.Now,
+					NewTimer:  clock.NewTimer,
+					NewTicker: clock.NewTicker,
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				e.Start(t.Context())
+				<-conn.pinging
+
+				outcomes := shutdown.Run(t.Context(), shutdown.Plan(shutdown.Components{LeaderElection: shutdown.Of(e)}, shutdown.Budgets{}))
+				time.Sleep(time.Minute)
+
+				if o := outcomeOf(t, outcomes, shutdown.LeaderElection); o.Status != shutdown.Completed {
+					t.Fatalf("with a verify ping of %v in flight and an unlock that uses its whole budget, the leader step = %+v, want Completed: the app closes the pool while the election still holds a connection", pingTakes, o)
+				}
+			})
+		})
 	}
 }
