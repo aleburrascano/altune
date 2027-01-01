@@ -18,10 +18,7 @@ import (
 
 func TestElection_SessionDeathCancelsInFlightLeaderContext(t *testing.T) {
 	conn := newSession()
-	e := startElection(t, storeOf(conn).locks(), fastInterval)
-	if !awaitLeader(t, e, 5*time.Second) {
-		t.Fatal("election never settled into leadership")
-	}
+	e := startLeader(t, storeOf(conn).locks(), fastInterval)
 	jobCtx, release, ok := e.LeaderContext(t.Context())
 	if !ok {
 		t.Fatal("settled leader was refused a LeaderContext")
@@ -44,10 +41,7 @@ func TestElection_SessionDeathCancelsInFlightLeaderContext(t *testing.T) {
 }
 
 func TestElection_ReleasedLeaderContextEndsOnlyThatJob(t *testing.T) {
-	e := startElection(t, storeOf(newSession()).locks(), fastInterval)
-	if !awaitLeader(t, e, 5*time.Second) {
-		t.Fatal("election never settled into leadership")
-	}
+	e := startLeader(t, storeOf(newSession()).locks(), fastInterval)
 
 	jobCtx, release, ok := e.LeaderContext(t.Context())
 	if !ok {
@@ -99,10 +93,7 @@ func TestElection_SessionKilledMidJob_StaleWriteNotApplied(t *testing.T) {
 		_, _ = admin.Exec(timingtest.CleanupContextOf(ctx, t), "drop table if exists leader_fencing_1016")
 	})
 
-	a := startElection(t, leader.AdaptLocks(firstAcquireOnly(database.NewAdvisoryLocks(dbtest.Pool(t)).Acquire)), databaseInterval)
-	if !awaitLeader(t, a, 5*time.Second) {
-		t.Fatal("instance A never became leader")
-	}
+	a := startLeader(t, leader.AdaptLocks(firstAcquireOnly(database.NewAdvisoryLocks(dbtest.Pool(t)).Acquire)), databaseInterval)
 	staleCtx, releaseStale, ok := a.LeaderContext(ctx)
 	if !ok {
 		t.Fatal("leader A was refused a LeaderContext")

@@ -115,6 +115,15 @@ func startElection(t *testing.T, locks leader.LockStore, interval time.Duration)
 	return e
 }
 
+func startLeader(t *testing.T, locks leader.LockStore, interval time.Duration) *leader.Election {
+	t.Helper()
+	e := startElection(t, locks, interval)
+	if !awaitLeader(t, e, 5*time.Second) {
+		t.Fatal("election never settled into leadership")
+	}
+	return e
+}
+
 func fastElection(t *testing.T, pool *pgxpool.Pool, interval time.Duration) *leader.Election {
 	t.Helper()
 	return startElection(t, leader.AdaptLocks(database.NewAdvisoryLocks(pool).Acquire), interval)
@@ -447,10 +456,7 @@ func TestElection_ShutdownReleasesLockWithFreshDeadline(t *testing.T) {
 
 func TestElection_VerifyDoesNotFreezeOnStuckPing(t *testing.T) {
 	conn := newSession()
-	e := startElection(t, storeOf(conn).locks(), fastInterval)
-	if !awaitLeader(t, e, 5*time.Second) {
-		t.Fatal("election never settled into leadership")
-	}
+	e := startLeader(t, storeOf(conn).locks(), fastInterval)
 
 	conn.hang()
 
@@ -814,10 +820,7 @@ func TestElection_ShutdownStopsTheTickerAndTheWaitTimer(t *testing.T) {
 
 func TestElection_RegainsLeadershipAfterALostHold(t *testing.T) {
 	conn := newSession()
-	e := startElection(t, storeOf(conn).locks(), fastInterval)
-	if !awaitLeader(t, e, 5*time.Second) {
-		t.Fatal("election never settled into leadership")
-	}
+	e := startLeader(t, storeOf(conn).locks(), fastInterval)
 	conn.fail(errors.New("session terminated"))
 	conn.releasedAt.wait(t, 2*time.Second, "releasing the dead session")
 

@@ -21,10 +21,7 @@ func TestElection_WinningTheLockIsCountedAndHeldUntilShutdown(t *testing.T) {
 
 func TestElection_CountsWinsAndTermEnds(t *testing.T) {
 	conn := newSession()
-	e := startElection(t, storeOf(conn).locks(), fastInterval)
-	if !awaitLeader(t, e, 5*time.Second) {
-		t.Fatal("election never settled into leadership")
-	}
+	e := startLeader(t, storeOf(conn).locks(), fastInterval)
 
 	conn.fail(errors.New("session terminated"))
 	conn.releasedAt.wait(t, 2*time.Second, "releasing the dead session")
