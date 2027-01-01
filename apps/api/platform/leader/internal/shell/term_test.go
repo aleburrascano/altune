@@ -1,8 +1,8 @@
 package shell_test
 
 import (
-	"altune/api/platform/leader/internal/core"
-	"altune/api/platform/leader/internal/shell"
+	"altune/api/platform/leader"
+	"altune/api/platform/leader/leadertest"
 	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/timingtest"
@@ -35,7 +35,7 @@ func TestElection_SessionDeathCancelsInFlightLeaderContext(t *testing.T) {
 	case <-timingtest.After(2 * time.Second):
 		t.Fatal("in-flight job context survived the loss of leadership")
 	}
-	if cause := context.Cause(jobCtx); !errors.Is(cause, core.ErrLeadershipLost) {
+	if cause := context.Cause(jobCtx); !errors.Is(cause, leadertest.ErrLeadershipLost) {
 		t.Fatalf("job context cause = %v, want ErrLeadershipLost", cause)
 	}
 	if _, _, ok := e.LeaderContext(t.Context()); ok {
@@ -72,7 +72,7 @@ func TestElection_ReleasedLeaderContextEndsOnlyThatJob(t *testing.T) {
 }
 
 func TestElection_ShutdownCancelsIssuedLeaderContexts(t *testing.T) {
-	e := newElection(t, storeOf(newSession()).locks(), testKey, fastInterval)
+	e := newElection(t, storeOf(newSession()).locks(), fastInterval)
 	e.Start(t.Context())
 	if !awaitLeader(t, e, 5*time.Second) {
 		t.Fatal("election never settled into leadership")
@@ -85,7 +85,7 @@ func TestElection_ShutdownCancelsIssuedLeaderContexts(t *testing.T) {
 
 	e.Shutdown(t.Context())
 
-	if cause := context.Cause(jobCtx); !errors.Is(cause, core.ErrLeadershipLost) {
+	if cause := context.Cause(jobCtx); !errors.Is(cause, leadertest.ErrLeadershipLost) {
 		t.Fatalf("job context cause after shutdown = %v, want ErrLeadershipLost", cause)
 	}
 }
@@ -99,7 +99,7 @@ func TestElection_SessionKilledMidJob_StaleWriteNotApplied(t *testing.T) {
 		_, _ = admin.Exec(timingtest.CleanupContextOf(ctx, t), "drop table if exists leader_fencing_1016")
 	})
 
-	a := startElection(t, shell.AdaptLocks(firstAcquireOnly(database.NewAdvisoryLocks(dbtest.Pool(t)).Acquire)), databaseInterval)
+	a := startElection(t, leader.AdaptLocks(firstAcquireOnly(database.NewAdvisoryLocks(dbtest.Pool(t)).Acquire)), databaseInterval)
 	if !awaitLeader(t, a, 5*time.Second) {
 		t.Fatal("instance A never became leader")
 	}

@@ -1,7 +1,7 @@
 package shell_test
 
 import (
-	"altune/api/platform/leader/internal/shell"
+	"altune/api/platform/leader"
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
@@ -38,7 +38,7 @@ func TestElection_PoolFailureIsLoggedAndCounted(t *testing.T) {
 
 func TestElection_StuckAcquireIsCutAtTheIntervalAndCounted(t *testing.T) {
 	logged := captureWarnings(t)
-	e := startElection(t, shell.AdaptLocks(hangingStore{}.acquire), fastInterval)
+	e := startElection(t, leader.AdaptLocks(hangingStore{}.acquire), fastInterval)
 
 	timingtest.Until(t, 2*time.Second, "a hung pool acquire to be cut at its deadline and warned", func() bool {
 		return e.Counters().Failures >= 1 && strings.Contains(logged.String(), "leader.acquire_failed")

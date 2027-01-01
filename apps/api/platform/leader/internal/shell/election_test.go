@@ -1,8 +1,7 @@
 package shell_test
 
 import (
-	"altune/api/platform/leader/internal/ports"
-	"altune/api/platform/leader/internal/shell"
+	"altune/api/platform/leader"
 	"altune/api/shared/clock"
 	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
@@ -35,14 +34,14 @@ const (
 	predecessorDetectionIntervals = 2
 )
 
-func awaitLeader(t *testing.T, e *shell.Election, within time.Duration) bool {
+func awaitLeader(t *testing.T, e *leader.Election, within time.Duration) bool {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), within)
 	defer cancel()
 	return e.Await(ctx)
 }
 
-func isLeader(t *testing.T, e *shell.Election) bool {
+func isLeader(t *testing.T, e *leader.Election) bool {
 	t.Helper()
 	_, release, ok := e.LeaderContext(t.Context())
 	if ok {
@@ -51,9 +50,9 @@ func isLeader(t *testing.T, e *shell.Election) bool {
 	return ok
 }
 
-func newElection(t *testing.T, locks ports.LockStore, key int64, interval time.Duration) *shell.Election {
+func newElection(t *testing.T, locks leader.LockStore, interval time.Duration) *leader.Election {
 	t.Helper()
-	e, err := shell.NewElection(shell.Deps{Locks: locks, Key: key, Interval: interval, Now: clock.Now, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker})
+	e, err := leader.New(leader.Deps{Locks: locks, Key: testKey, Interval: interval, Now: clock.Now, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +60,7 @@ func newElection(t *testing.T, locks ports.LockStore, key int64, interval time.D
 }
 
 func TestNewElection_RefusesAMissingTicker(t *testing.T) {
-	e, err := shell.NewElection(shell.Deps{Locks: (&store{}).locks(), Key: testKey, Interval: singleTick, Now: clock.Now, NewTimer: clock.NewTimer})
+	e, err := leader.New(leader.Deps{Locks: (&store{}).locks(), Key: testKey, Interval: singleTick, Now: clock.Now, NewTimer: clock.NewTimer})
 
 	if e != nil || err == nil || !strings.Contains(err.Error(), "NewElection") || !strings.Contains(err.Error(), "an election needs a ticker") {
 		t.Fatalf("got (%v, %v), want a nil election and an error naming NewElection wrapping the missing-ticker error", e, err)
@@ -69,7 +68,7 @@ func TestNewElection_RefusesAMissingTicker(t *testing.T) {
 }
 
 func TestNewElection_RefusesAMissingClock(t *testing.T) {
-	e, err := shell.NewElection(shell.Deps{Locks: (&store{}).locks(), Key: testKey, Interval: singleTick, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker})
+	e, err := leader.New(leader.Deps{Locks: (&store{}).locks(), Key: testKey, Interval: singleTick, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker})
 
 	if e != nil || err == nil || !strings.Contains(err.Error(), "NewElection") || !strings.Contains(err.Error(), "an election needs a clock") {
 		t.Fatalf("got (%v, %v), want a nil election and an error naming NewElection wrapping the missing-clock error", e, err)
@@ -77,7 +76,7 @@ func TestNewElection_RefusesAMissingClock(t *testing.T) {
 }
 
 func TestNewElection_RefusesAMissingTimer(t *testing.T) {
-	e, err := shell.NewElection(shell.Deps{Locks: (&store{}).locks(), Key: testKey, Interval: singleTick, Now: clock.Now, NewTicker: clock.NewTicker})
+	e, err := leader.New(leader.Deps{Locks: (&store{}).locks(), Key: testKey, Interval: singleTick, Now: clock.Now, NewTicker: clock.NewTicker})
 
 	if e != nil || err == nil || !strings.Contains(err.Error(), "NewElection") || !strings.Contains(err.Error(), "an election needs a timer") {
 		t.Fatalf("got (%v, %v), want a nil election and an error naming NewElection wrapping the missing-timer error", e, err)
@@ -85,7 +84,7 @@ func TestNewElection_RefusesAMissingTimer(t *testing.T) {
 }
 
 func TestNewElection_RefusesAMissingLockStore(t *testing.T) {
-	e, err := shell.NewElection(shell.Deps{Key: testKey, Interval: singleTick, Now: clock.Now, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker})
+	e, err := leader.New(leader.Deps{Key: testKey, Interval: singleTick, Now: clock.Now, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker})
 
 	if e != nil || err == nil || !strings.Contains(err.Error(), "an election needs a lock store") {
 		t.Fatalf("got (%v, %v), want a nil election and an error saying the lock store is missing", e, err)
@@ -93,7 +92,7 @@ func TestNewElection_RefusesAMissingLockStore(t *testing.T) {
 }
 
 func TestNewElection_RefusesAnIntervalOfZero(t *testing.T) {
-	e, err := shell.NewElection(shell.Deps{Locks: (&store{}).locks(), Key: testKey, Interval: 0, Now: clock.Now, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker})
+	e, err := leader.New(leader.Deps{Locks: (&store{}).locks(), Key: testKey, Interval: 0, Now: clock.Now, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker})
 
 	if e != nil || err == nil || !strings.Contains(err.Error(), "an election needs an interval above zero") {
 		t.Fatalf("got (%v, %v), want a nil election and an error saying the interval must be above zero", e, err)
@@ -101,24 +100,24 @@ func TestNewElection_RefusesAnIntervalOfZero(t *testing.T) {
 }
 
 func TestNewElection_AcceptsTheSmallestInterval(t *testing.T) {
-	e, err := shell.NewElection(shell.Deps{Locks: (&store{}).locks(), Key: testKey, Interval: time.Nanosecond, Now: clock.Now, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker})
+	e, err := leader.New(leader.Deps{Locks: (&store{}).locks(), Key: testKey, Interval: time.Nanosecond, Now: clock.Now, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker})
 
 	if e == nil || err != nil {
 		t.Fatalf("got (%v, %v), want an election for an interval of 1ns", e, err)
 	}
 }
 
-func startElection(t *testing.T, locks ports.LockStore, interval time.Duration) *shell.Election {
+func startElection(t *testing.T, locks leader.LockStore, interval time.Duration) *leader.Election {
 	t.Helper()
-	e := newElection(t, locks, testKey, interval)
+	e := newElection(t, locks, interval)
 	e.Start(t.Context())
 	t.Cleanup(func() { e.Shutdown(timingtest.CleanupContext(t)) })
 	return e
 }
 
-func fastElection(t *testing.T, pool *pgxpool.Pool, interval time.Duration) *shell.Election {
+func fastElection(t *testing.T, pool *pgxpool.Pool, interval time.Duration) *leader.Election {
 	t.Helper()
-	return startElection(t, shell.AdaptLocks(database.NewAdvisoryLocks(pool).Acquire), interval)
+	return startElection(t, leader.AdaptLocks(database.NewAdvisoryLocks(pool).Acquire), interval)
 }
 
 type signal struct {
@@ -165,7 +164,7 @@ func (s *store) acquire(context.Context) (lockConn, error) {
 	return s.session, nil
 }
 
-func (s *store) locks() ports.LockStore { return shell.AdaptLocks(s.acquire) }
+func (s *store) locks() leader.LockStore { return leader.AdaptLocks(s.acquire) }
 
 type session struct {
 	mu                   sync.Mutex
@@ -287,9 +286,9 @@ func captureLogs(t *testing.T, level slog.Level) *logging.Capture {
 	return logging.CaptureText(t, level)
 }
 
-func runOneTick(t *testing.T, s *store) *shell.Election {
+func runOneTick(t *testing.T, s *store) *leader.Election {
 	t.Helper()
-	e := newElection(t, s.locks(), testKey, singleTick)
+	e := newElection(t, s.locks(), singleTick)
 	e.Start(t.Context())
 	s.acquired.wait(t, 2*time.Second, "the first lock attempt")
 	e.Shutdown(t.Context())
@@ -314,7 +313,7 @@ func TestElection_SuccessorTakesOverAfterShutdown(t *testing.T) {
 	pool := dbtest.Pool(t)
 	ctx := t.Context()
 
-	outgoing := newElection(t, shell.AdaptLocks(database.NewAdvisoryLocks(pool).Acquire), testKey, databaseInterval)
+	outgoing := newElection(t, leader.AdaptLocks(database.NewAdvisoryLocks(pool).Acquire), databaseInterval)
 	outgoing.Start(ctx)
 	if !awaitLeader(t, outgoing, 5*time.Second) {
 		t.Fatal("outgoing election never acquired the lock")
@@ -351,7 +350,7 @@ func TestElection_AwaitReturnsFalseWhenNeverLeader(t *testing.T) {
 }
 
 func TestElection_ShutdownWithoutStartIsSafe(t *testing.T) {
-	e := newElection(t, (&store{}).locks(), testKey, singleTick)
+	e := newElection(t, (&store{}).locks(), singleTick)
 	e.Shutdown(t.Context())
 }
 
@@ -398,7 +397,7 @@ type budgetKey struct{}
 
 func TestElection_ShutdownReleaseKeepsItsFullBudgetAndTheCallersValues(t *testing.T) {
 	conn := newSession()
-	e := newElection(t, storeOf(conn).locks(), testKey, singleTick)
+	e := newElection(t, storeOf(conn).locks(), singleTick)
 	e.Start(t.Context())
 	conn.locked.wait(t, 2*time.Second, "winning the lock")
 	parent, cancel := context.WithTimeout(context.WithValue(t.Context(), budgetKey{}, "caller"), time.Nanosecond)
@@ -423,7 +422,7 @@ func TestElection_ShutdownReleaseKeepsItsFullBudgetAndTheCallersValues(t *testin
 func TestElection_ShutdownReleasesLockWithFreshDeadline(t *testing.T) {
 	conn := newSession()
 	s := storeOf(conn)
-	e := newElection(t, s.locks(), testKey, singleTick)
+	e := newElection(t, s.locks(), singleTick)
 	e.Start(t.Context())
 	conn.locked.wait(t, 2*time.Second, "winning the lock")
 
@@ -535,7 +534,7 @@ func (c *blockingPingConn) touchedAtAll() bool {
 func TestElection_ShutdownReleasesOnlyAfterInFlightVerifyFinishes(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		conn := newBlockingPingConn()
-		e := newElection(t, storeOf(conn).locks(), testKey, fastInterval)
+		e := newElection(t, storeOf(conn).locks(), fastInterval)
 		e.Start(t.Context())
 		conn.pinging.wait(t, 2*time.Second, "the first verify ping")
 
@@ -583,12 +582,12 @@ func (s *lateStore) acquire(context.Context) (lockConn, error) {
 	return s.conn, nil
 }
 
-func (s *lateStore) locks() ports.LockStore { return shell.AdaptLocks(s.acquire) }
+func (s *lateStore) locks() leader.LockStore { return leader.AdaptLocks(s.acquire) }
 
 func TestElection_ShutdownReleasesALockWonWhileItWasRunning(t *testing.T) {
 	conn := newSession()
 	db := &lateStore{conn: conn, acquiring: newSignal(), unblock: make(chan struct{})}
-	e := newElection(t, db.locks(), testKey, fastInterval)
+	e := newElection(t, db.locks(), fastInterval)
 	e.Start(t.Context())
 	db.acquiring.wait(t, 2*time.Second, "the first lock attempt")
 
@@ -606,7 +605,7 @@ func TestElection_ShutdownKeepsTheLockWhenTheLoopNeverStops(t *testing.T) {
 	logged := captureWarnings(t)
 	conn := newBlockingPingConn()
 	t.Cleanup(func() { close(conn.unblock) })
-	e := newElection(t, storeOf(conn).locks(), testKey, fastInterval)
+	e := newElection(t, storeOf(conn).locks(), fastInterval)
 	e.Start(t.Context())
 	conn.pinging.wait(t, 2*time.Second, "the verify ping that wedges the loop")
 
@@ -652,7 +651,7 @@ var loggedSettle = regexp.MustCompile(`msg=leader\.lock_won .*settle=(\S+)`)
 
 func TestElection_SettleWindowOutlastsPredecessorDetection(t *testing.T) {
 	logged := captureLogs(t, slog.LevelInfo)
-	e := newElection(t, storeOf(newSession()).locks(), testKey, fastInterval)
+	e := newElection(t, storeOf(newSession()).locks(), fastInterval)
 	e.Start(t.Context())
 	if !awaitLeader(t, e, 5*time.Second) {
 		t.Fatal("election never settled into leadership")
@@ -681,7 +680,7 @@ func TestElection_FailedPingIsLoggedWithCauseAndCounted(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			logged := captureWarnings(t)
 			conn := newSession()
-			e := newElection(t, storeOf(conn).locks(), testKey, fastInterval)
+			e := newElection(t, storeOf(conn).locks(), fastInterval)
 			e.Start(t.Context())
 			conn.locked.wait(t, 2*time.Second, "winning the lock")
 			if tc.settled && !awaitLeader(t, e, 5*time.Second) {
@@ -707,7 +706,7 @@ func TestElection_ShutdownDuringVerifyReleasesLockWithoutLostWarning(t *testing.
 	warnings := captureWarnings(t)
 	conn := newSession()
 	conn.pingWaitsForDeadline = true
-	e := newElection(t, storeOf(conn).locks(), testKey, interval)
+	e := newElection(t, storeOf(conn).locks(), interval)
 	e.Start(t.Context())
 	conn.pinged.wait(t, 2*time.Second, "the first verify ping")
 
@@ -796,7 +795,7 @@ func (f *fakeTimer) state() (started, stopped bool) {
 func TestElection_ShutdownStopsTheTickerAndTheWaitTimer(t *testing.T) {
 	ticker, timer := &fakeTicker{}, &fakeTimer{}
 	conn := newSession()
-	e, err := shell.NewElection(shell.Deps{Locks: storeOf(conn).locks(), Key: testKey, Interval: fastInterval, Now: clock.Now, NewTimer: timer.start, NewTicker: ticker.start})
+	e, err := leader.New(leader.Deps{Locks: storeOf(conn).locks(), Key: testKey, Interval: fastInterval, Now: clock.Now, NewTimer: timer.start, NewTicker: ticker.start})
 	if err != nil {
 		t.Fatal(err)
 	}
