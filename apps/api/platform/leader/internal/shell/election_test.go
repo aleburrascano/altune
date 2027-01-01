@@ -7,6 +7,7 @@ import (
 	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/logging"
+	"altune/api/shared/redact"
 	"altune/api/shared/telemetry"
 	"altune/api/shared/timingtest"
 	"context"
@@ -505,6 +506,50 @@ func TestElection_ShutdownWithoutStartReturnsAtOnceWithoutWarning(t *testing.T) 
 			t.Errorf("counters = %+v after Shutdown without Start, want all zero", c)
 		}
 	})
+}
+
+func TestElection_LogsTheLockKeyUnderANameTheSharedRedactionKeeps(t *testing.T) {
+	lost, refused := newSession(), newSession()
+	lost.lockLost = true
+	refused.lockErr = errors.New("connection reset by peer")
+	cases := []struct {
+		name  string
+		store *store
+		event string
+	}{
+		{"a won lock", storeOf(newSession()), "leader.lock_won"},
+		{"a lost race", storeOf(lost), "leader.lock_contended"},
+		{"a failed lock query", storeOf(refused), "leader.acquire_failed"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				logged := &logging.Capture{}
+				logger := slog.New(slog.NewJSONHandler(logged, &slog.HandlerOptions{Level: slog.LevelDebug}))
+
+				runOneTick(t, tc.store, func(d *leader.Deps) { d.Logger = logger })
+
+				checkLockKeyKept(t, logged.String(), tc.event)
+			})
+		})
+	}
+}
+
+func checkLockKeyKept(t *testing.T, lines, event string) {
+	t.Helper()
+	for line := range strings.Lines(lines) {
+		var record map[string]any
+		if err := json.Unmarshal([]byte(line), &record); err != nil || record[slog.MessageKey] != event {
+			continue
+		}
+		for name, value := range record {
+			if value == float64(testKey) && !redact.IsSecretKey(name) {
+				return
+			}
+		}
+		t.Fatalf("%s carries the lock key %d under no name the shared redaction keeps: %s", event, testKey, line)
+	}
+	t.Fatalf("no %s line was logged, got: %q", event, lines)
 }
 
 func TestElection_LogsToTheLoggerItIsHandedAndNotToTheDefault(t *testing.T) {
