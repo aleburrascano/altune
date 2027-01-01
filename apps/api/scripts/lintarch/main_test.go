@@ -141,6 +141,7 @@ func TestTwoWritesInOneRepoFunctionNeedOneTransaction(t *testing.T) {
 		"two named consts":              twoWrites + "func Save(pool pool) {\n\tpool.Exec(first)\n\tpool.Exec(second)\n}\n",
 		"two statements in one literal": twoWrites + "func Save(pool pool) {\n\tpool.Exec(\"INSERT INTO tracks (id) VALUES (1); UPDATE tracks SET x = 1\")\n}\n",
 		"a write left outside InTx":     twoWrites + "func Save(pool pool) {\n\tpool.Exec(first)\n\tdatabase.InTx(pool, func(tx pgx.Tx) error { return tx.Exec(second) })\n\tpool.Exec(second)\n}\n",
+		"a const joined from literals":  twoWrites + "const joined = \"INSERT INTO \" + \"plays (id) VALUES (1)\"\n\nfunc Save(pool pool) {\n\tpool.Exec(first)\n\tpool.Exec(joined)\n}\n",
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
