@@ -212,8 +212,28 @@ func TestWorker_AnArtistTheStoreHasNotLinkedYetWaitsAnHourWithoutATry(t *testing
 }
 
 func TestWorker_ABuildItsCallerStopsChargesNoTryAndStaysDue(t *testing.T) {
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
 	rig := newWorkRig(t, func(artist.Channel) (shellunreleased.Built, error) {
+		stop()
 		return shellunreleased.Built{}, fmt.Errorf("the build was stopped: %w", context.Canceled)
+	})
+	if err := rig.builds.Want(t.Context(), radiohead, rig.now); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := rig.worker.Work(ctx); err != nil {
+		t.Fatalf("Work: %v", err)
+	}
+
+	if b := rig.build(t, radiohead); b.Tries != 0 || !b.NextAt.Equal(rig.now) || b.State != unreleased.StateWanted {
+		t.Errorf("build = %+v, want still wanted now with no try, as nothing failed", b)
+	}
+}
+
+func TestWorker_ASourcesCancelWhileTheJobRunsChargesATry(t *testing.T) {
+	rig := newWorkRig(t, func(artist.Channel) (shellunreleased.Built, error) {
+		return shellunreleased.Built{}, fmt.Errorf("read the released titles: %w", context.Canceled)
 	})
 	if err := rig.builds.Want(t.Context(), radiohead, rig.now); err != nil {
 		t.Fatal(err)
@@ -221,7 +241,7 @@ func TestWorker_ABuildItsCallerStopsChargesNoTryAndStaysDue(t *testing.T) {
 
 	rig.work(t)
 
-	if b := rig.build(t, radiohead); b.Tries != 0 || !b.NextAt.Equal(rig.now) || b.State != unreleased.StateWanted {
-		t.Errorf("build = %+v, want still wanted now with no try, as nothing failed", b)
+	if b := rig.build(t, radiohead); b.Tries != 1 || !b.NextAt.After(rig.now) {
+		t.Errorf("build = %+v, want one try charged and a later retry, as the job was not stopped", b)
 	}
 }
