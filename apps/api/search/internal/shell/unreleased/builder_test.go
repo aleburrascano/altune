@@ -528,25 +528,19 @@ func (rig *buildRig) builderEndingAfterOneDetail(t *testing.T, end context.Cance
 	return builder
 }
 
-type slowDetails struct {
-	*memory.GeniusDetails
-}
-
-func (s slowDetails) SaveDetail(ctx context.Context, song core.GeniusID, detail unreleased.Detail, now time.Time) error {
-	<-ctx.Done()
-	if err := s.GeniusDetails.SaveDetail(ctx, song, detail, now); err != nil {
-		return fmt.Errorf("save the detail: %w", err)
-	}
-	return nil
-}
-
 func (rig *buildRig) builderOutOfTimeAfterOneDetail(t *testing.T, logs *bytes.Buffer) *shellunreleased.Builder {
 	t.Helper()
+	var end context.CancelCauseFunc
+	bound := func(ctx context.Context) (context.Context, context.CancelFunc) {
+		ctx, end = context.WithCancelCause(ctx)
+		return ctx, func() { end(nil) }
+	}
+	outOfTime := func() { end(shellunreleased.ErrBuildEnded) }
 	builder, err := shellunreleased.NewBuilder(shellunreleased.BuilderDeps{
 		Links: rig.facts, Released: rig.sources, Credited: rig.sources, Pages: rig.sources, Genius: rig.sources,
-		Details: slowDetails{GeniusDetails: rig.details}, Sheets: rig.sources, Lane: memory.Lane{},
+		Details: endingDetails{GeniusDetails: rig.details, end: outOfTime}, Sheets: rig.sources, Lane: memory.Lane{},
 		Now: func() time.Time { return buildStart }, Logger: slog.New(slog.NewTextHandler(logs, nil)),
-		Deadline: 300 * time.Millisecond,
+		Bound: bound,
 	})
 	if err != nil {
 		t.Fatalf("NewBuilder: %v", err)
