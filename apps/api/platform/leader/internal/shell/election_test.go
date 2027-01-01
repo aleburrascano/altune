@@ -922,6 +922,17 @@ func TestElection_FailedUnlockIsLogged(t *testing.T) {
 	}
 }
 
+func TestElection_FailedUnlockKeepsTheConnectionOutOfThePool(t *testing.T) {
+	conn := newSession()
+	conn.unlockErr = errors.New("unlock refused")
+
+	runOneTick(t, storeOf(conn))
+
+	if _, _, released, _ := conn.state(); released {
+		t.Fatal("a connection whose unlock failed went back to the pool, where it may still hold the lock")
+	}
+}
+
 func TestElection_ShutdownCancelsIssuedLeaderContexts(t *testing.T) {
 	e := newElection(t, storeOf(newSession()).locks(), testKey, fastInterval)
 	e.Start(t.Context())
