@@ -2,10 +2,13 @@ package database
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+var errLockNotHeld = errors.New("the session did not hold the lock")
 
 type advisoryLocks struct{ pool *pgxpool.Pool }
 
@@ -38,9 +41,12 @@ func (s *advisorySession) Ping(ctx context.Context) error {
 }
 
 func (s *advisorySession) AdvisoryUnlock(ctx context.Context, key int64) error {
-	_, err := s.conn.Exec(ctx, "select pg_advisory_unlock($1)", key)
-	if err != nil {
+	var unlocked bool
+	if err := s.conn.QueryRow(ctx, "select pg_advisory_unlock($1)", key).Scan(&unlocked); err != nil {
 		return fmt.Errorf("advisory unlock %d: %w", key, err)
+	}
+	if !unlocked {
+		return fmt.Errorf("advisory unlock %d: %w", key, errLockNotHeld)
 	}
 	return nil
 }
