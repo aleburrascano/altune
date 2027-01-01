@@ -8,13 +8,11 @@ import (
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
-	"time"
 )
 
 var (
@@ -42,7 +40,6 @@ type BuilderDeps struct {
 	Lane     ports.FillLane
 	Now      clock.Func
 	Logger   *slog.Logger
-	Deadline time.Duration
 	Bound    func(context.Context) (context.Context, context.CancelFunc)
 }
 
@@ -79,15 +76,14 @@ func NewBuilder(d BuilderDeps) (*Builder, error) {
 	case d.Logger == nil:
 		return nil, ErrLoggerRequired
 	}
-	d.Deadline = cmp.Or(d.Deadline, unreleased.BuildDeadline)
 	if d.Bound == nil {
-		d.Bound = d.withDeadline
+		d.Bound = withBuildDeadline
 	}
 	return &Builder{d: d}, nil
 }
 
-func (d BuilderDeps) withDeadline(ctx context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeoutCause(ctx, d.Deadline, ErrBuildEnded)
+func withBuildDeadline(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeoutCause(ctx, unreleased.BuildDeadline, ErrBuildEnded)
 }
 
 type buildRun struct {
