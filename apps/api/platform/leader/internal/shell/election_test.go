@@ -365,14 +365,14 @@ func acquireCases() []acquireCase {
 	}
 }
 
-func acquireFailures() []acquireCase {
-	var failures []acquireCase
+func acquireErrors() []acquireCase {
+	var errs []acquireCase
 	for _, c := range acquireCases() {
 		if c.stage != "" {
-			failures = append(failures, c)
+			errs = append(errs, c)
 		}
 	}
-	return failures
+	return errs
 }
 
 func TestElection_OnlyOneInstanceWins(t *testing.T) {
@@ -617,7 +617,7 @@ func TestElection_LogsToTheLoggerItIsHandedAndNotToTheDefault(t *testing.T) {
 }
 
 func TestElection_AFailedAcquireIsWarnedWithItsStageAndCauseAndCounted(t *testing.T) {
-	for _, tc := range acquireFailures() {
+	for _, tc := range acquireErrors() {
 		t.Run(tc.stage, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				logged, logTo := captureWarnings()

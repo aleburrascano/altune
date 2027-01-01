@@ -95,29 +95,29 @@ func (h *spanLog) of(event string) []trace.SpanContext {
 	return h.spans[event]
 }
 
-type loggedFailure struct {
+type loggedError struct {
 	name   string
 	store  *store
 	event  string
 	failed string
 }
 
-func loggedFailures() []loggedFailure {
-	var cases []loggedFailure
-	for _, c := range acquireFailures() {
-		cases = append(cases, loggedFailure{name: c.name, store: c.store, event: c.event, failed: c.failed})
+func loggedErrors() []loggedError {
+	var cases []loggedError
+	for _, c := range acquireErrors() {
+		cases = append(cases, loggedError{name: c.name, store: c.store, event: c.event, failed: c.failed})
 	}
 	ping, unlock := newSession(), newSession()
 	ping.pingErr = errors.New("session terminated")
 	unlock.unlockErr = errors.New("unlock refused")
 	return append(cases,
-		loggedFailure{name: "a failed ping", store: storeOf(ping), event: "leader.lost", failed: "ping"},
-		loggedFailure{name: "a failed unlock", store: storeOf(unlock), event: "leader.unlock_failed", failed: "unlock"},
+		loggedError{name: "a failed ping", store: storeOf(ping), event: "leader.lost", failed: "ping"},
+		loggedError{name: "a failed unlock", store: storeOf(unlock), event: "leader.unlock_failed", failed: "unlock"},
 	)
 }
 
-func TestElection_EachFailureIsLoggedInsideTheSpanOfTheCallThatFailed(t *testing.T) {
-	for _, tc := range loggedFailures() {
+func TestElection_EachErrorIsLoggedInsideTheSpanOfItsCall(t *testing.T) {
+	for _, tc := range loggedErrors() {
 		t.Run(tc.name, func(t *testing.T) {
 			spans := recordSpans(t)
 			synctest.Test(t, func(t *testing.T) {
@@ -135,7 +135,7 @@ func TestElection_EachFailureIsLoggedInsideTheSpanOfTheCallThatFailed(t *testing
 	}
 }
 
-func (tc loggedFailure) check(t *testing.T, logged *spanLog, spans *tracetest.SpanRecorder) {
+func (tc loggedError) check(t *testing.T, logged *spanLog, spans *tracetest.SpanRecorder) {
 	t.Helper()
 	records := logged.of(tc.event)
 	if len(records) == 0 {
