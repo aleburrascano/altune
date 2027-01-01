@@ -73,14 +73,14 @@ func creditedID(credits []Credit, name string) core.MusicBrainzID {
 	return ""
 }
 
-func FeaturedOf(slate Slate, artist, title string) []core.FeaturedArtist {
+func FeaturedOf(slate Slate, artist, title string) []FeaturedArtist {
 	for _, track := range allTracks(slate) {
 		if len(track.Artists) == 0 || !SameTitle(track.Title, title) || !SameArtist(track.Artists[0], artist) {
 			continue
 		}
-		featured := []core.FeaturedArtist{}
+		featured := []FeaturedArtist{}
 		for _, name := range track.Artists[1:] {
-			featured = append(featured, core.FeaturedArtist{Name: name, MBID: creditedID(track.Credits, name), Role: featuredRole})
+			featured = append(featured, FeaturedArtist{Name: name, MBID: creditedID(track.Credits, name), Role: featuredRole})
 		}
 		return featured
 	}

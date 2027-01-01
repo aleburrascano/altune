@@ -93,7 +93,7 @@ func TestFeaturedOf_ASongWhoseLeadIsAnotherArtistHasNoFeaturedArtist(t *testing.
 func TestFeaturedOf_TheBylineAfterTheLeadIsFeaturedWithItsStoredID(t *testing.T) {
 	got := find.FeaturedOf(workBy("Drake", "Rihanna"), "drake", "Work (feat. Rihanna)")
 
-	want := []core.FeaturedArtist{{Name: "Rihanna", MBID: rihannaMBID, Role: "featured"}}
+	want := []find.FeaturedArtist{{Name: "Rihanna", MBID: rihannaMBID, Role: "featured"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("FeaturedOf = %+v, want %+v", got, want)
 	}

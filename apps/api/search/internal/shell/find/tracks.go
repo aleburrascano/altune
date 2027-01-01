@@ -1,7 +1,6 @@
 package find
 
 import (
-	"altune/api/search/internal/core"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
 	"context"
@@ -40,7 +39,7 @@ func (t *Tracks) FindRecordings(ctx context.Context, text string, limit int) ([]
 	return recordings, nil
 }
 
-func (t *Tracks) FeaturedArtists(ctx context.Context, artist, title string) ([]core.FeaturedArtist, error) {
+func (t *Tracks) FeaturedArtists(ctx context.Context, artist, title string) ([]findcore.FeaturedArtist, error) {
 	slate, err := t.find(ctx, artist+" "+title)
 	if err != nil {
 		return nil, err

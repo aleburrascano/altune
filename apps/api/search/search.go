@@ -3,7 +3,7 @@ package search
 import (
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/persistence"
-	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/ports"
 	shellevent "altune/api/search/internal/shell/event"
 	"altune/api/search/internal/wiring"
@@ -16,7 +16,7 @@ import (
 type (
 	ClientEventSink            = handler.ClientEventSink
 	NoClientEvents             = handler.NoClientEvents
-	FeaturedArtist             = core.FeaturedArtist
+	FeaturedArtist             = find.FeaturedArtist
 	OwnedTrack                 = ports.OwnedTrack
 	OwnedTrackLister           = ports.OwnedTrackLister
 	QueryCount                 = ports.QueryCount
