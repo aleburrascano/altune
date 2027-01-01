@@ -516,12 +516,26 @@ func (e endingDetails) SaveDetail(ctx context.Context, song core.GeniusID, detai
 	return nil
 }
 
-func (rig *buildRig) builderEndingAfterOneDetail(t *testing.T, end context.CancelFunc, logs *bytes.Buffer) *shellunreleased.Builder {
+type countedSheets struct {
+	*memory.UnreleasedSources
+	asked *int
+}
+
+func (c countedSheets) SheetSongs(ctx context.Context, name string) ([]unreleased.Song, bool, error) {
+	*c.asked++
+	songs, complete, err := c.UnreleasedSources.SheetSongs(ctx, name)
+	if err != nil {
+		return nil, false, fmt.Errorf("read the sheets: %w", err)
+	}
+	return songs, complete, nil
+}
+
+func (rig *buildRig) builderEndingAfterOneDetail(t *testing.T, end context.CancelFunc, sheets ports.FanSheets) *shellunreleased.Builder {
 	t.Helper()
 	builder, err := shellunreleased.NewBuilder(shellunreleased.BuilderDeps{
 		Links: rig.facts, Released: rig.sources, Credited: rig.sources, Pages: rig.sources, Genius: rig.sources,
-		Details: endingDetails{GeniusDetails: rig.details, end: end}, Sheets: rig.sources, Lane: memory.Lane{},
-		Now: func() time.Time { return buildStart }, Logger: slog.New(slog.NewTextHandler(logs, nil)),
+		Details: endingDetails{GeniusDetails: rig.details, end: end}, Sheets: sheets, Lane: memory.Lane{},
+		Now: func() time.Time { return buildStart }, Logger: quietLogger(),
 	})
 	if err != nil {
 		t.Fatalf("NewBuilder: %v", err)
@@ -577,13 +591,15 @@ func TestBuilder_ABuildItsCallerStopsReturnsTheStopAndNoBuild(t *testing.T) {
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
 
-	built, err := rig.builderEndingAfterOneDetail(t, stop, &bytes.Buffer{}).Build(ctx, radiohead)
+	asked := 0
+
+	built, err := rig.builderEndingAfterOneDetail(t, stop, countedSheets{rig.sources, &asked}).Build(ctx, radiohead)
 
 	if !errors.Is(err, context.Canceled) || built.Name != "" || len(built.Songs) != 0 {
 		t.Errorf("Build = %q with %d songs, %v; want no build and the caller's stop", built.Name, len(built.Songs), err)
 	}
-	if got := rig.sources.Calls(memory.CallSheet); got != 0 {
-		t.Errorf("sheet calls = %d, want none after the caller stopped the build", got)
+	if asked != 0 {
+		t.Errorf("sheet reads = %d, want none after the caller stopped the build", asked)
 	}
 }
 
