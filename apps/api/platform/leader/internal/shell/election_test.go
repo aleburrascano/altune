@@ -188,9 +188,8 @@ type fakeSession struct {
 	unlockWaitsForDeadline bool
 	unlockCtxErr           error
 	unlockErr              error
-	unlockBudget           time.Duration
+	unlockDeadline         time.Time
 	unlockValue            any
-	now                    clock.Func
 	unlockAttempted        bool
 	unlocked               bool
 	released               bool
@@ -243,7 +242,7 @@ func (s *fakeSession) Unlock(ctx context.Context) error {
 	defer s.mu.Unlock()
 	s.unlockAttempted = true
 	if deadline, ok := ctx.Deadline(); ok {
-		s.unlockBudget = deadline.Sub(s.clock()())
+		s.unlockDeadline = deadline
 	}
 	s.unlockValue = ctx.Value(budgetKey{})
 	if s.unlockErr != nil {
@@ -255,13 +254,6 @@ func (s *fakeSession) Unlock(ctx context.Context) error {
 	}
 	s.unlocked = true
 	return nil
-}
-
-func (s *fakeSession) clock() clock.Func {
-	if s.now == nil {
-		return clock.Now
-	}
-	return s.now
 }
 
 func (s *fakeSession) Release() {
@@ -725,7 +717,7 @@ func TestElection_LostRaceIsCountedWithoutWarning(t *testing.T) {
 
 type budgetKey struct{}
 
-func TestElection_ShutdownReleaseKeepsItsFullBudgetAndTheCallersValues(t *testing.T) {
+func TestElection_ShutdownReleaseKeepsTheCallersValuesOnALiveContext(t *testing.T) {
 	session := newSession()
 	e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(singleTick)))
 	e.Start(t.Context())
@@ -736,13 +728,10 @@ func TestElection_ShutdownReleaseKeepsItsFullBudgetAndTheCallersValues(t *testin
 	e.Shutdown(parent)
 
 	session.mu.Lock()
-	budget, value, unlockErr := session.unlockBudget, session.unlockValue, session.unlockCtxErr
+	value, unlockErr := session.unlockValue, session.unlockCtxErr
 	session.mu.Unlock()
 	if unlockErr != nil {
 		t.Fatalf("release ran on an expired context: %v", unlockErr)
-	}
-	if budget < 4*time.Second || budget > 5*time.Second {
-		t.Fatalf("release budget = %v, want about the full 5s shutdownReleaseBudget", budget)
 	}
 	if value != "caller" {
 		t.Fatalf("release context value = %v, want the caller's value", value)
@@ -771,7 +760,6 @@ func TestElection_ShutdownReleaseBudgetRunsOnTheClockItIsHanded(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		manual := clocktest.NewManual(manualStart)
 		session := newSession()
-		session.now = manual.Func()
 		e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(time.Hour), onClock(manual)))
 		e.Start(t.Context())
 		session.locked.wait(t, "winning the lock")
@@ -779,10 +767,10 @@ func TestElection_ShutdownReleaseBudgetRunsOnTheClockItIsHanded(t *testing.T) {
 		e.Shutdown(t.Context())
 
 		session.mu.Lock()
-		budget := session.unlockBudget
+		deadline := session.unlockDeadline
 		session.mu.Unlock()
-		if budget != 5*time.Second {
-			t.Fatalf("release budget on the handed clock = %v, want exactly the 5s shutdownReleaseBudget", budget)
+		if want := manualStart.Add(5 * time.Second); !deadline.Equal(want) {
+			t.Fatalf("release deadline on the handed clock = %v, want %v: exactly the 5s shutdownReleaseBudget after shutdown began", deadline, want)
 		}
 	})
 }
