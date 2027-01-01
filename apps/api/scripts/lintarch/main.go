@@ -73,32 +73,41 @@ func say(w io.Writer, format string, a ...any) {
 	_, _ = fmt.Fprintf(w, format, a...)
 }
 
+type mode int
+
+const (
+	checkMode mode = iota
+	summaryMode
+	tablesMode
+	ownedMode
+)
+
 type options struct {
-	summary bool
-	tables  bool
-	owned   string
-	root    string
+	mode  mode
+	owned string
+	root  string
 }
 
 func parseArgs(args []string) (options, bool) {
 	o := options{root: "."}
+	modes, roots := 0, 0
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		switch {
 		case arg == "--summary":
-			o.summary = true
+			o.mode, modes = summaryMode, modes+1
 		case arg == "--tables":
-			o.tables = true
-		case arg == "--owned" && i+1 < len(args):
+			o.mode, modes = tablesMode, modes+1
+		case arg == "--owned" && i+1 < len(args) && !strings.HasPrefix(args[i+1], "-"):
 			i++
-			o.owned = args[i]
+			o.mode, o.owned, modes = ownedMode, args[i], modes+1
 		case strings.HasPrefix(arg, "-"):
 			return o, false
 		default:
-			o.root = arg
+			o.root, roots = arg, roots+1
 		}
 	}
-	return o, true
+	return o, modes <= 1 && roots <= 1
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
@@ -117,17 +126,18 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	l.collectOwners()
-	if o.tables {
+	switch o.mode {
+	case tablesMode:
 		for _, table := range sortedKeys(l.tables) {
 			say(stdout, "%s %s\n", table, l.ownerOf(table))
 		}
 		return 0
-	}
-	if o.owned != "" {
+	case ownedMode:
 		for _, table := range l.ownedBy(o.owned) {
 			say(stdout, "%s\n", table)
 		}
 		return 0
+	case checkMode, summaryMode:
 	}
 	l.check()
 	shown := l.found
@@ -137,19 +147,22 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		return shown[i].line < shown[j].line
 	})
-	switch {
-	case o.summary:
-		printSummary(stdout, shown)
-	default:
-		for _, v := range shown {
-			say(stdout, "%s:%d: %s: %s\n", v.file, v.line, v.rule, v.msg)
-		}
+	report := printViolations
+	if o.mode == summaryMode {
+		report = printSummary
 	}
+	report(stdout, shown)
 	say(stdout, "architecture violations: %d\n", len(shown))
 	if len(shown) > 0 {
 		return 1
 	}
 	return 0
+}
+
+func printViolations(w io.Writer, shown []violation) {
+	for _, v := range shown {
+		say(w, "%s:%d: %s: %s\n", v.file, v.line, v.rule, v.msg)
+	}
 }
 
 func printSummary(w io.Writer, shown []violation) {

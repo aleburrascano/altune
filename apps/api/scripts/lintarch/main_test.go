@@ -366,14 +366,33 @@ func TestSummaryCountsPerModule(t *testing.T) {
 	}
 }
 
-func TestBadInputExitsTwo(t *testing.T) {
-	if code, _, _ := lint(t, "--nope"); code != 2 {
-		t.Fatalf("unknown flag: exit = %d, want 2", code)
+func TestBadArgumentsExitTwoWithTheUsage(t *testing.T) {
+	cases := map[string]func(dir string) []string{
+		"an unknown flag":            func(dir string) []string { return []string{"--nope", dir} },
+		"--owned without a module":   func(string) []string { return []string{"--owned"} },
+		"--owned followed by a flag": func(dir string) []string { return []string{"--owned", "--tables", dir} },
+		"two folders":                func(dir string) []string { return []string{dir, dir} },
+		"--tables with --owned":      func(dir string) []string { return []string{"--tables", "--owned", "feat", dir} },
+		"--summary with --tables":    func(dir string) []string { return []string{"--summary", "--tables", dir} },
+		"--owned named twice":        func(dir string) []string { return []string{"--owned", "feat", "--owned", "other", dir} },
 	}
-	if code, _, _ := lint(t, "--owned"); code != 2 {
-		t.Fatalf("--owned without a module: exit = %d, want 2", code)
+	for name, args := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := newTree(t)
+
+			code, out, stderr := lint(t, args(dir)...)
+
+			if code != 2 || !strings.HasPrefix(stderr, "usage: ") {
+				t.Fatalf("exit = %d, want 2 with the usage, stderr %q:\n%s", code, stderr, out)
+			}
+		})
 	}
-	if code, _, stderr := lint(t, filepath.Join(t.TempDir(), "missing")); code != 2 || !strings.Contains(stderr, "lintarch:") {
+}
+
+func TestAMissingFolderExitsTwo(t *testing.T) {
+	code, _, stderr := lint(t, filepath.Join(t.TempDir(), "missing"))
+
+	if code != 2 || !strings.Contains(stderr, "lintarch:") {
 		t.Fatalf("no such folder: exit = %d, stderr %q", code, stderr)
 	}
 }
