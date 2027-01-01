@@ -358,9 +358,30 @@ func TestElection_AwaitReturnsFalseWhenNeverLeader(t *testing.T) {
 	}
 }
 
-func TestElection_ShutdownWithoutStartIsSafe(t *testing.T) {
-	e := newElection(t, (&store{}).locks(), singleTick)
+func TestElection_ShutdownWithoutStartReturnsAtOnceWithoutWarning(t *testing.T) {
+	logged := captureWarnings(t)
+	conn := newSession()
+	s := storeOf(conn)
+	timer := &fakeTimer{firesAtOnce: true}
+	e, err := leader.New(leader.Deps{Locks: s.locks(), Key: testKey, Interval: singleTick, Now: clock.Now, NewTimer: timer.start, NewTicker: clock.NewTicker})
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	e.Shutdown(t.Context())
+
+	if started, _ := timer.state(); started {
+		t.Error("Shutdown without Start waited on the loop's budget timer, though no loop ran")
+	}
+	if strings.Contains(logged.String(), "leader.release_skipped") {
+		t.Errorf("Shutdown without Start warned, got: %q", logged.String())
+	}
+	if attempted, unlocked, released, _ := conn.state(); attempted || unlocked || released || conn.wasDiscarded() {
+		t.Error("Shutdown without Start touched a connection")
+	}
+	if c := e.Counters(); c != (leader.Counters{}) {
+		t.Errorf("counters = %+v after Shutdown without Start, want all zero", c)
+	}
 }
 
 func TestElection_LockQueryFailureIsLoggedAndCounted(t *testing.T) {
@@ -775,6 +796,8 @@ func (f *fakeTicker) wasStopped() bool {
 }
 
 type fakeTimer struct {
+	firesAtOnce bool
+
 	mu      sync.Mutex
 	started bool
 	stopped bool
@@ -784,7 +807,11 @@ func (f *fakeTimer) start(time.Duration) (<-chan time.Time, func() bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.started = true
-	return make(chan time.Time), func() bool {
+	expired := make(chan time.Time, 1)
+	if f.firesAtOnce {
+		expired <- time.Time{}
+	}
+	return expired, func() bool {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		f.stopped = true
