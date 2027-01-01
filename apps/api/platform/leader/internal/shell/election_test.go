@@ -250,6 +250,13 @@ func (s *session) hang() {
 	s.lockLost = true
 }
 
+func (s *session) heal() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.pingErr = nil
+	s.lockLost = false
+}
+
 func (s *session) state() (unlockAttempted, unlocked, released bool, unlockCtxErr error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -998,5 +1005,24 @@ func TestElection_ShutdownStopsTheTickerAndTheWaitTimer(t *testing.T) {
 	}
 	if started, stopped := timer.state(); !started || !stopped {
 		t.Errorf("shutdown's wait timer: started %v, stopped %v, want both", started, stopped)
+	}
+}
+
+func TestElection_RegainsLeadershipAfterALostHold(t *testing.T) {
+	conn := newSession()
+	e := startElection(t, storeOf(conn).locks(), fastInterval)
+	if !awaitLeader(t, e, 5*time.Second) {
+		t.Fatal("election never settled into leadership")
+	}
+	conn.fail(errors.New("session terminated"))
+	conn.releasedAt.wait(t, 2*time.Second, "releasing the dead session")
+
+	conn.heal()
+
+	timingtest.Until(t, 5*time.Second, "a second term after the lock was free again", func() bool {
+		return isLeader(t, e)
+	})
+	if c := e.Counters(); c.Wins != 2 || c.HoldsLost != 1 || c.TermEnds != 1 {
+		t.Fatalf("counters = %+v, want a second win after one lost hold that ended one term", c)
 	}
 }
