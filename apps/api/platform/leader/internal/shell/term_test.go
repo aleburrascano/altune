@@ -127,6 +127,28 @@ func TestElection_ReleasedLeaderContextsLeaveNothingHeldForTheTerm(t *testing.T)
 	})
 }
 
+func TestElection_LeaderContextsWhoseParentsEndWithoutAReleaseLeaveNothingHeldForTheTerm(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const contexts = 50_000
+		const allowedGrowth = 1 << 20
+		e := startLeader(t, leadertest.Deps(storeOf(newSession()).locks(), every(fastInterval)))
+		before := heapInUse()
+
+		for range contexts {
+			parent, endParent := context.WithCancel(t.Context())
+			if _, _, ok := e.LeaderContext(parent); !ok {
+				t.Fatal("a settled leader was refused a LeaderContext")
+			}
+			endParent()
+		}
+		synctest.Wait()
+
+		if grown := int64(heapInUse()) - int64(before); grown > allowedGrowth {
+			t.Fatalf("%d leader contexts whose parents ended without a release left %d bytes held by the term, want at most %d", contexts, grown, allowedGrowth)
+		}
+	})
+}
+
 func TestElection_ARefusedLeaderContextIsAlreadyEndedAndSafeToRelease(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		standbySession := newSession()
