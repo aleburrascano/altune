@@ -1,7 +1,6 @@
 package persistence
 
 import (
-	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/unreleased"
 	"altune/api/search/internal/ports"
 	"context"
@@ -26,7 +25,7 @@ const detailsSQL = `
 	SELECT genius_id, released, album_title, album_cover, has_media, audio_links FROM genius_song_details
 	WHERE genius_id = ANY($1::bigint[]) AND fetched_at > $2`
 
-func (r *PostgresGeniusDetails) Details(ctx context.Context, songs []core.GeniusID, now time.Time) (map[core.GeniusID]unreleased.Detail, error) {
+func (r *PostgresGeniusDetails) Details(ctx context.Context, songs []unreleased.GeniusID, now time.Time) (map[unreleased.GeniusID]unreleased.Detail, error) {
 	ids := make([]int64, len(songs))
 	for i, s := range songs {
 		ids[i] = int64(s)
@@ -36,7 +35,7 @@ func (r *PostgresGeniusDetails) Details(ctx context.Context, songs []core.Genius
 		return nil, fmt.Errorf("read stored Genius details: %w", err)
 	}
 	defer rows.Close()
-	out := map[core.GeniusID]unreleased.Detail{}
+	out := map[unreleased.GeniusID]unreleased.Detail{}
 	for rows.Next() {
 		var id int64
 		var d unreleased.Detail
@@ -49,7 +48,7 @@ func (r *PostgresGeniusDetails) Details(ctx context.Context, songs []core.Genius
 			return nil, fmt.Errorf("decode a stored Genius detail: %w", err)
 		}
 		d.AudioLinks = audioLinksOf(records)
-		out[core.GeniusID(id)] = d
+		out[unreleased.GeniusID(id)] = d
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("read stored Genius details: %w", err)
@@ -64,7 +63,7 @@ const saveDetailSQL = `
 		album_cover = EXCLUDED.album_cover, has_media = EXCLUDED.has_media, audio_links = EXCLUDED.audio_links,
 		fetched_at = EXCLUDED.fetched_at`
 
-func (r *PostgresGeniusDetails) SaveDetail(ctx context.Context, song core.GeniusID, detail unreleased.Detail, now time.Time) error {
+func (r *PostgresGeniusDetails) SaveDetail(ctx context.Context, song unreleased.GeniusID, detail unreleased.Detail, now time.Time) error {
 	records := linkRecords(detail.AudioLinks)
 	if records == nil {
 		records = []linkRecord{}

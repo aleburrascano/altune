@@ -1,7 +1,6 @@
 package memory
 
 import (
-	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/unreleased"
 	"altune/api/search/internal/ports"
 	"context"
@@ -19,20 +18,20 @@ type storedDetail struct {
 type GeniusDetails struct {
 	Err     error
 	mu      sync.Mutex
-	details map[core.GeniusID]storedDetail
+	details map[unreleased.GeniusID]storedDetail
 }
 
 func NewGeniusDetails() *GeniusDetails {
-	return &GeniusDetails{details: map[core.GeniusID]storedDetail{}}
+	return &GeniusDetails{details: map[unreleased.GeniusID]storedDetail{}}
 }
 
-func (g *GeniusDetails) Details(_ context.Context, songs []core.GeniusID, now time.Time) (map[core.GeniusID]unreleased.Detail, error) {
+func (g *GeniusDetails) Details(_ context.Context, songs []unreleased.GeniusID, now time.Time) (map[unreleased.GeniusID]unreleased.Detail, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.Err != nil {
 		return nil, g.Err
 	}
-	out := map[core.GeniusID]unreleased.Detail{}
+	out := map[unreleased.GeniusID]unreleased.Detail{}
 	for _, id := range songs {
 		if stored, ok := g.details[id]; ok && now.Before(stored.fetchedAt.Add(unreleased.DetailsLast)) {
 			out[id] = stored.detail
@@ -41,7 +40,7 @@ func (g *GeniusDetails) Details(_ context.Context, songs []core.GeniusID, now ti
 	return out, nil
 }
 
-func (g *GeniusDetails) SaveDetail(_ context.Context, song core.GeniusID, detail unreleased.Detail, now time.Time) error {
+func (g *GeniusDetails) SaveDetail(_ context.Context, song unreleased.GeniusID, detail unreleased.Detail, now time.Time) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.Err != nil {

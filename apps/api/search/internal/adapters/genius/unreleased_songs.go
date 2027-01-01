@@ -139,7 +139,7 @@ func (g *UnreleasedSongs) ArtistSongs(ctx context.Context, artist unreleased.Gen
 }
 
 func (s listedSong) credited() unreleased.GeniusSong {
-	song := unreleased.Song{Genius: core.GeniusID(s.ID), Title: s.Title, GeniusURL: s.URL, CoverURL: s.cover()}
+	song := unreleased.Song{Genius: unreleased.GeniusID(s.ID), Title: s.Title, GeniusURL: s.URL, CoverURL: s.cover()}
 	if d := s.Released; d != nil {
 		song.Released = unreleased.Date{Year: d.Year, Month: d.Month, Day: d.Day}
 	}
@@ -162,7 +162,7 @@ func (s listedSong) cover() string {
 	return ""
 }
 
-func (g *UnreleasedSongs) SongDetail(ctx context.Context, song core.GeniusID) (unreleased.Detail, error) {
+func (g *UnreleasedSongs) SongDetail(ctx context.Context, song unreleased.GeniusID) (unreleased.Detail, error) {
 	var body geniusSongDetailBody
 	if err := g.get(ctx, fmt.Sprintf("/songs/%d", song), &body); err != nil {
 		return unreleased.Detail{}, err
@@ -196,8 +196,8 @@ func (b geniusSongDetailBody) detail() unreleased.Detail {
 		detail.AlbumCover = song.Album.CoverArtURL
 	}
 	for _, m := range song.Media {
-		host := core.AudioProvider(m.Provider)
-		detail.HasMedia = detail.HasMedia || host == core.AudioProviderYouTube || host == core.AudioProviderSoundCloud
+		host := unreleased.AudioProvider(m.Provider)
+		detail.HasMedia = detail.HasMedia || host == unreleased.AudioProviderYouTube || host == unreleased.AudioProviderSoundCloud
 		detail.Released = detail.Released || core.Provider(m.Provider) == core.ProviderSpotify
 		if link, ok := normalizeAudioLink(m.Provider, m.URL); ok && !slices.Contains(detail.AudioLinks, link) {
 			detail.AudioLinks = append(detail.AudioLinks, link)

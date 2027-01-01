@@ -1,7 +1,6 @@
 package unreleased_test
 
 import (
-	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/unreleased"
 	"slices"
 	"testing"
@@ -10,7 +9,7 @@ import (
 
 const carti unreleased.GeniusArtistID = 1031
 
-func listed(id core.GeniusID, title string, lead unreleased.GeniusArtistID, featured ...unreleased.GeniusArtistID) unreleased.GeniusSong {
+func listed(id unreleased.GeniusID, title string, lead unreleased.GeniusArtistID, featured ...unreleased.GeniusArtistID) unreleased.GeniusSong {
 	return unreleased.GeniusSong{Song: unreleased.Song{Genius: id, Title: title}, Lead: lead, Featured: featured}
 }
 

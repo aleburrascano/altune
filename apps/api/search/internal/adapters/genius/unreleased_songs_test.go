@@ -3,7 +3,6 @@ package genius_test
 import (
 	"altune/api/search/internal/adapters/genius"
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/store"
 	"altune/api/search/internal/core/unreleased"
 	"errors"
@@ -147,10 +146,10 @@ func TestUnreleasedSongs_SongDetailSaysReleasedByAnAppleIDOrASpotifyLinkAndKeeps
 		t.Fatalf("SongDetail: %v", err)
 	}
 	if first.Released || first.Album != "Whole Lotta Red" || first.AlbumCover != "https://images.genius.com/wlr.jpg" || !first.HasMedia ||
-		len(first.AudioLinks) != 1 || first.AudioLinks[0].Provider != core.AudioProviderYouTube {
+		len(first.AudioLinks) != 1 || first.AudioLinks[0].Provider != unreleased.AudioProviderYouTube {
 		t.Errorf("detail 1 = %+v, want the album, its cover and the YouTube link", first)
 	}
-	for _, id := range []core.GeniusID{2, 3} {
+	for _, id := range []unreleased.GeniusID{2, 3} {
 		if d, err := songs.SongDetail(t.Context(), id); err != nil || !d.Released {
 			t.Errorf("detail %d = %+v, %v; want released", id, d, err)
 		}

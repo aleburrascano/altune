@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-func youtube(id string) core.AudioLink {
-	return core.AudioLink{Provider: core.AudioProviderYouTube, ExternalID: core.ProviderExternalID(id), URL: "https://www.youtube.com/watch?v=" + id}
+func youtube(id string) unreleased.AudioLink {
+	return unreleased.AudioLink{Provider: unreleased.AudioProviderYouTube, ExternalID: core.ProviderExternalID(id), URL: "https://www.youtube.com/watch?v=" + id}
 }
 
 func TestReleased_ATitleIsReleasedByItsBaseTitleIgnoringCaseCreditsAndVersionTags(t *testing.T) {
@@ -69,7 +69,7 @@ func TestDropReleased_ASongWhoseBaseTitleIsReleasedGoesWithAllItsVersions(t *tes
 func TestDetailWanted_AsksForTheFirstFiveHundredGeniusSongsInOrder(t *testing.T) {
 	songs := []unreleased.Song{{Title: "From a sheet", Sheet: true}}
 	for i := 1; i <= 501; i++ {
-		songs = append(songs, unreleased.Song{Genius: core.GeniusID(i), Title: "Song"})
+		songs = append(songs, unreleased.Song{Genius: unreleased.GeniusID(i), Title: "Song"})
 	}
 
 	got := unreleased.DetailWanted(songs)
@@ -79,14 +79,14 @@ func TestDetailWanted_AsksForTheFirstFiveHundredGeniusSongsInOrder(t *testing.T)
 	}
 }
 
-func first(ids []core.GeniusID) core.GeniusID {
+func first(ids []unreleased.GeniusID) unreleased.GeniusID {
 	if len(ids) == 0 {
 		return 0
 	}
 	return ids[0]
 }
 
-func last(ids []core.GeniusID) core.GeniusID {
+func last(ids []unreleased.GeniusID) unreleased.GeniusID {
 	if len(ids) == 0 {
 		return 0
 	}
@@ -96,7 +96,7 @@ func last(ids []core.GeniusID) core.GeniusID {
 func TestWithDetails_ADetailWithoutMediaKeepsTheMediaTheSongHas(t *testing.T) {
 	songs := []unreleased.Song{{Genius: 1, Title: "Leaked", HasMedia: true}}
 
-	got := unreleased.WithDetails(songs, map[core.GeniusID]unreleased.Detail{1: {}}, unreleased.NewReleased(nil, nil))
+	got := unreleased.WithDetails(songs, map[unreleased.GeniusID]unreleased.Detail{1: {}}, unreleased.NewReleased(nil, nil))
 
 	if len(got) != 1 || !got[0].HasMedia {
 		t.Errorf("WithDetails = %+v, want Leaked still with media", got)
@@ -110,16 +110,16 @@ func TestWithDetails_DropsASongItsDetailReleasesFillsMediaAndCoverAndKeepsAnUnas
 		{Genius: 3, Title: "Not Asked"},
 		{Genius: 4, Title: "Own Art", CoverURL: "https://images.genius.com/own.jpg"},
 	}
-	details := map[core.GeniusID]unreleased.Detail{
+	details := map[unreleased.GeniusID]unreleased.Detail{
 		1: {Released: true, HasMedia: true},
-		2: {HasMedia: true, AudioLinks: []core.AudioLink{youtube("dQw4w9WgXcQ")}, AlbumCover: "https://images.genius.com/album.jpg", Album: "Leaks"},
+		2: {HasMedia: true, AudioLinks: []unreleased.AudioLink{youtube("dQw4w9WgXcQ")}, AlbumCover: "https://images.genius.com/album.jpg", Album: "Leaks"},
 		4: {AlbumCover: "https://images.genius.com/album.jpg"},
 	}
 
 	got := unreleased.WithDetails(songs, details, unreleased.NewReleased(nil, nil))
 
 	want := []unreleased.Song{
-		{Genius: 2, Title: "Leaked", HasMedia: true, AudioLinks: []core.AudioLink{youtube("dQw4w9WgXcQ")}, CoverURL: "https://images.genius.com/album.jpg"},
+		{Genius: 2, Title: "Leaked", HasMedia: true, AudioLinks: []unreleased.AudioLink{youtube("dQw4w9WgXcQ")}, CoverURL: "https://images.genius.com/album.jpg"},
 		{Genius: 3, Title: "Not Asked"},
 		{Genius: 4, Title: "Own Art", CoverURL: "https://images.genius.com/own.jpg"},
 	}
@@ -131,7 +131,7 @@ func TestWithDetails_DropsASongItsDetailReleasesFillsMediaAndCoverAndKeepsAnUnas
 func TestAssemble_MergesTheSourcesDropsReleasedSongsAndTakesTheCoverOfTheYouTubeVideo(t *testing.T) {
 	genius := []unreleased.Song{{Genius: 1, Title: "Lift", GeniusURL: "https://genius.com/Radiohead-lift-lyrics"}}
 	sheets := []unreleased.Song{
-		{Title: "Lift", Sheet: true, Versions: []unreleased.Version{{Title: "Lift [V1]", Label: "V1", Quality: "CD Quality", AudioLinks: []core.AudioLink{youtube("aBcDeFgHiJk")}}}},
+		{Title: "Lift", Sheet: true, Versions: []unreleased.Version{{Title: "Lift [V1]", Label: "V1", Quality: "CD Quality", AudioLinks: []unreleased.AudioLink{youtube("aBcDeFgHiJk")}}}},
 		{Title: "Creep", Sheet: true, Versions: []unreleased.Version{{Title: "Creep [V1]", Label: "V1"}}},
 	}
 
@@ -147,7 +147,7 @@ func TestAssemble_MergesTheSourcesDropsReleasedSongsAndTakesTheCoverOfTheYouTube
 	if want := "https://i.ytimg.com/vi/aBcDeFgHiJk/hqdefault.jpg"; lift.CoverURL != want {
 		t.Errorf("cover = %q, want the picture of its YouTube video %q", lift.CoverURL, want)
 	}
-	if !lift.HasMedia || !slices.Equal(lift.AudioLinks, []core.AudioLink{youtube("aBcDeFgHiJk")}) {
+	if !lift.HasMedia || !slices.Equal(lift.AudioLinks, []unreleased.AudioLink{youtube("aBcDeFgHiJk")}) {
 		t.Errorf("audio = %v %v, want the sheet's YouTube link", lift.HasMedia, lift.AudioLinks)
 	}
 }

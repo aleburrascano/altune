@@ -1,7 +1,6 @@
 package unreleased_test
 
 import (
-	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/unreleased"
 	"reflect"
 	"testing"
@@ -36,10 +35,10 @@ func TestBestVersion_TheBestQualityWinsThenTheLatestVNumber(t *testing.T) {
 }
 
 func TestBestVersion_ASongWithoutVersionsIsItsOwnVersion(t *testing.T) {
-	link := core.AudioLink{Provider: core.AudioProviderYouTube, ExternalID: "dQw4w9WgXcQ", URL: "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}
-	song := unreleased.Song{Title: "Lift", Quality: "High Quality", OpenURL: "https://pillows.su/f/1", OpenHost: "pillows.su", AudioLinks: []core.AudioLink{link}}
+	link := unreleased.AudioLink{Provider: unreleased.AudioProviderYouTube, ExternalID: "dQw4w9WgXcQ", URL: "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}
+	song := unreleased.Song{Title: "Lift", Quality: "High Quality", OpenURL: "https://pillows.su/f/1", OpenHost: "pillows.su", AudioLinks: []unreleased.AudioLink{link}}
 
-	want := unreleased.Version{Title: "Lift", Quality: "High Quality", OpenURL: "https://pillows.su/f/1", OpenHost: "pillows.su", AudioLinks: []core.AudioLink{link}}
+	want := unreleased.Version{Title: "Lift", Quality: "High Quality", OpenURL: "https://pillows.su/f/1", OpenHost: "pillows.su", AudioLinks: []unreleased.AudioLink{link}}
 	if got := song.BestVersion(); !reflect.DeepEqual(got, want) {
 		t.Errorf("BestVersion = %+v, want %+v", got, want)
 	}

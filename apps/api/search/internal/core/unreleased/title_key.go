@@ -1,4 +1,4 @@
-package core
+package unreleased
 
 import (
 	"altune/api/shared/music"

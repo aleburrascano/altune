@@ -1,7 +1,6 @@
 package contracttest
 
 import (
-	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/unreleased"
 	"altune/api/search/internal/ports"
 	"reflect"
@@ -25,7 +24,7 @@ func GeniusDetailsContract(t *testing.T, newDetails func(t *testing.T) ports.Gen
 func contractDetail() unreleased.Detail {
 	return unreleased.Detail{
 		Released: true, Album: "OK Computer", AlbumCover: "https://images.genius.com/okc.jpg", HasMedia: true,
-		AudioLinks: []core.AudioLink{{Provider: core.AudioProviderSoundCloud, ExternalID: "https://soundcloud.com/radiohead/lift", URL: "https://soundcloud.com/radiohead/lift"}},
+		AudioLinks: []unreleased.AudioLink{{Provider: unreleased.AudioProviderSoundCloud, ExternalID: "https://soundcloud.com/radiohead/lift", URL: "https://soundcloud.com/radiohead/lift"}},
 	}
 }
 
@@ -37,9 +36,9 @@ func contractDetailSaved(t *testing.T, d ports.GeniusDetails) {
 		t.Fatalf("SaveDetail: %v", err)
 	}
 
-	got, err := d.Details(t.Context(), []core.GeniusID{7, 8}, unreleasedNow.Add(time.Hour))
+	got, err := d.Details(t.Context(), []unreleased.GeniusID{7, 8}, unreleasedNow.Add(time.Hour))
 
-	want := map[core.GeniusID]unreleased.Detail{7: contractDetail(), 8: {}}
+	want := map[unreleased.GeniusID]unreleased.Detail{7: contractDetail(), 8: {}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("Details = %+v, %v; want %+v", got, err, want)
 	}
@@ -50,7 +49,7 @@ func contractDetailStale(t *testing.T, d ports.GeniusDetails) {
 		t.Fatalf("SaveDetail: %v", err)
 	}
 
-	got, err := d.Details(t.Context(), []core.GeniusID{7}, unreleasedNow.Add(unreleased.DetailsLast))
+	got, err := d.Details(t.Context(), []unreleased.GeniusID{7}, unreleasedNow.Add(unreleased.DetailsLast))
 
 	if err != nil || len(got) != 0 {
 		t.Errorf("Details = %+v, %v; want none after thirty days", got, err)
@@ -67,15 +66,15 @@ func contractDetailResaved(t *testing.T, d ports.GeniusDetails) {
 		t.Fatalf("SaveDetail again: %v", err)
 	}
 
-	got, err := d.Details(t.Context(), []core.GeniusID{7}, unreleasedNow.Add(detailReadAfterResave))
+	got, err := d.Details(t.Context(), []unreleased.GeniusID{7}, unreleasedNow.Add(detailReadAfterResave))
 
-	if err != nil || !reflect.DeepEqual(got, map[core.GeniusID]unreleased.Detail{7: {Album: "Kid A"}}) {
+	if err != nil || !reflect.DeepEqual(got, map[unreleased.GeniusID]unreleased.Detail{7: {Album: "Kid A"}}) {
 		t.Errorf("Details = %+v, %v; want the second detail", got, err)
 	}
 }
 
 func contractDetailUnknown(t *testing.T, d ports.GeniusDetails) {
-	if got, err := d.Details(t.Context(), []core.GeniusID{9}, unreleasedNow); err != nil || len(got) != 0 {
+	if got, err := d.Details(t.Context(), []unreleased.GeniusID{9}, unreleasedNow); err != nil || len(got) != 0 {
 		t.Errorf("Details = %+v, %v; want none", got, err)
 	}
 }

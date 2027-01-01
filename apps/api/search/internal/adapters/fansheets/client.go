@@ -53,17 +53,17 @@ func NewClient(liveClient *http.Client, apiKey, hubSheetID string, index ports.T
 	return &Client{http: &own, baseURL: sheetsBaseURL, apiKey: apiKey, hubID: hubSheetID, index: index}, nil
 }
 
-func (c *Client) ArtistSongs(ctx context.Context, artistName string) ([]core.UnreleasedSong, error) {
+func (c *Client) ArtistSongs(ctx context.Context, artistName string) ([]unreleasedcore.UnreleasedSong, error) {
 	index, err := c.hubIndex(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("tracker hub: %w", err)
 	}
 	sheetID, ok := index[music.ArtistIdentityKey(artistName)]
 	if !ok {
-		return []core.UnreleasedSong{}, nil
+		return []unreleasedcore.UnreleasedSong{}, nil
 	}
 	rows, err := c.artistRows(ctx, sheetID)
-	if err != nil && !errors.Is(err, core.ErrTrackerPartial) {
+	if err != nil && !errors.Is(err, unreleasedcore.ErrTrackerPartial) {
 		return nil, fmt.Errorf("tracker sheet: %w", err)
 	}
 	return songsFromRows(artistName, rows), err
@@ -71,7 +71,7 @@ func (c *Client) ArtistSongs(ctx context.Context, artistName string) ([]core.Unr
 
 func (c *Client) SheetSongs(ctx context.Context, artistName string) ([]unreleasedcore.Song, bool, error) {
 	found, err := c.ArtistSongs(ctx, artistName)
-	partial := errors.Is(err, core.ErrTrackerPartial)
+	partial := errors.Is(err, unreleasedcore.ErrTrackerPartial)
 	if err != nil && !partial {
 		return nil, false, err
 	}
@@ -82,7 +82,7 @@ func (c *Client) SheetSongs(ctx context.Context, artistName string) ([]unrelease
 	return songs, !partial, nil
 }
 
-func sheetSong(s core.UnreleasedSong) unreleasedcore.Song {
+func sheetSong(s unreleasedcore.UnreleasedSong) unreleasedcore.Song {
 	song := unreleasedcore.Song{
 		Title: s.Title, Quality: s.Quality, OffStreaming: s.OffStreaming, OpenURL: s.OpenURL, OpenHost: s.OpenHost,
 		AudioLinks: s.AudioLinks, HasMedia: len(s.AudioLinks) > 0, Sheet: true,
@@ -131,7 +131,7 @@ func (c *Client) artistRows(ctx context.Context, sheetID string) ([]trackerRow, 
 	}
 	released, err := c.tabRows(ctx, sheetID, tabs.released, parseReleased)
 	if err != nil {
-		return unreleased, fmt.Errorf("%w: released tab of sheet %s: %w", core.ErrTrackerPartial, sheetID, err)
+		return unreleased, fmt.Errorf("%w: released tab of sheet %s: %w", unreleasedcore.ErrTrackerPartial, sheetID, err)
 	}
 	return append(unreleased, released...), nil
 }

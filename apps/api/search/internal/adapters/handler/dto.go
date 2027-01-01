@@ -2,6 +2,7 @@ package handler
 
 import (
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/unreleased"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/music"
 	"encoding/json"
@@ -129,7 +130,7 @@ type AudioLinkDTO struct {
 	URL        string                  `json:"url"`
 }
 
-func audioLinkDTOs(links []core.AudioLink) []AudioLinkDTO {
+func audioLinkDTOs(links []unreleased.AudioLink) []AudioLinkDTO {
 	out := make([]AudioLinkDTO, len(links))
 	for i, l := range links {
 		out[i] = AudioLinkDTO{Provider: core.Provider(l.Provider), ExternalID: l.ExternalID, URL: l.URL}

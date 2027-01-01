@@ -93,7 +93,7 @@ type GeniusPages interface {
 type GeniusSongs interface {
 	FindArtist(ctx context.Context, name string, page store.GeniusPage) (unreleased.GeniusArtistID, bool, error)
 	ArtistSongs(ctx context.Context, artist unreleased.GeniusArtistID) ([]unreleased.GeniusSong, error)
-	SongDetail(ctx context.Context, song core.GeniusID) (unreleased.Detail, error)
+	SongDetail(ctx context.Context, song unreleased.GeniusID) (unreleased.Detail, error)
 	Budget() unreleased.Budget
 }
 
@@ -102,8 +102,8 @@ type FanSheets interface {
 }
 
 type GeniusDetails interface {
-	Details(ctx context.Context, songs []core.GeniusID, now time.Time) (map[core.GeniusID]unreleased.Detail, error)
-	SaveDetail(ctx context.Context, song core.GeniusID, detail unreleased.Detail, now time.Time) error
+	Details(ctx context.Context, songs []unreleased.GeniusID, now time.Time) (map[unreleased.GeniusID]unreleased.Detail, error)
+	SaveDetail(ctx context.Context, song unreleased.GeniusID, detail unreleased.Detail, now time.Time) error
 }
 
 type UnreleasedBuilds interface {

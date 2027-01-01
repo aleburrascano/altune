@@ -31,9 +31,9 @@ func NewInvalidEventError(reason string) *InvalidEventError {
 func (e *InvalidEventError) Error() string { return e.Reason }
 
 var (
-	ErrFavoritesFull                 = errors.New("favorites are full")
-	ErrIdentityStoreUnavailable      = errors.New("identity store unavailable")
-	ErrTrackerPartial                = errors.New("tracker sheet read in part")
+	ErrFavoritesFull            = errors.New("favorites are full")
+	ErrIdentityStoreUnavailable = errors.New("identity store unavailable")
+
 	ErrProviderRateLimitQueueTimeout = resilience.ErrQueueTimeout
 )
 

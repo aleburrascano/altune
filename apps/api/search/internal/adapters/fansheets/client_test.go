@@ -121,7 +121,7 @@ func (s *sheetsServer) httpClient() *http.Client {
 }
 
 func (s *sheetsServer) client(t *testing.T, cache *fakeIndexCache) interface {
-	ArtistSongs(context.Context, string) ([]core.UnreleasedSong, error)
+	ArtistSongs(context.Context, string) ([]unreleased.UnreleasedSong, error)
 	SheetSongs(context.Context, string) ([]unreleased.Song, bool, error)
 } {
 	t.Helper()
@@ -314,7 +314,7 @@ func TestClient_KeepsTheUnreleasedSongsWhenTheReleasedTabFails(t *testing.T) {
 	srv := newSheetsServer(t, readFixture(t, "hub_artists.json"), readFixture(t, "ken_carson_unreleased.json"))
 	srv.released, srv.releasedCode = []byte(`{}`), http.StatusInternalServerError
 	songs, err := srv.client(t, nil).ArtistSongs(t.Context(), "Ken Carson")
-	if !errors.Is(err, core.ErrTrackerPartial) || len(songs) != 4 {
+	if !errors.Is(err, unreleased.ErrTrackerPartial) || len(songs) != 4 {
 		t.Errorf("ArtistSongs = %d songs, err %v; want the 4 unreleased songs and a partial error", len(songs), err)
 	}
 }

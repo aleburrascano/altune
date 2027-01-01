@@ -1,7 +1,6 @@
 package unreleased
 
 import (
-	"altune/api/search/internal/core"
 	"altune/api/shared/music"
 	"regexp"
 	"slices"
@@ -43,12 +42,12 @@ func splitDemos(songs []Song) (others, demos []Song) {
 func joinDemoVersions(merged, demos []Song) []Song {
 	slotOf := make(map[string]int, len(merged))
 	for i := len(merged) - 1; i >= 0; i-- {
-		slotOf[core.TitleKey(merged[i].Title)] = i
+		slotOf[TitleKey(merged[i].Title)] = i
 	}
 	for _, demo := range demos {
 		i, ok := slotOf[demoBaseKey(demo.Title)]
 		if !ok {
-			slotOf[core.TitleKey(demo.Title)] = len(merged)
+			slotOf[TitleKey(demo.Title)] = len(merged)
 			merged = append(merged, demo)
 			continue
 		}
@@ -74,7 +73,7 @@ func mergeSheets(genius, sheets []Song) []Song {
 	exact, byBase := titleSlots(merged)
 	for _, sheet := range sheets {
 		sheet = sheet.filledFromBestVersion()
-		key := core.TitleKey(sheet.Title)
+		key := TitleKey(sheet.Title)
 		if slots := exact[key]; len(slots) > 0 {
 			for _, i := range slots {
 				merged[i] = withSheet(merged[i], sheet)
@@ -99,7 +98,7 @@ func titleSlots(songs []Song) (exact, byBase map[string][]int) {
 	exact = make(map[string][]int, len(songs))
 	byBase = make(map[string][]int, len(songs))
 	for i, s := range songs {
-		exact[core.TitleKey(s.Title)] = append(exact[core.TitleKey(s.Title)], i)
+		exact[TitleKey(s.Title)] = append(exact[TitleKey(s.Title)], i)
 		if base := labelFreeBaseKey(s.Title); base != "" {
 			byBase[base] = append(byBase[base], i)
 		}
@@ -179,7 +178,7 @@ func demoBaseKey(title string) string {
 	if !isDemo || len(music.RecordingLabels(base)) > 0 {
 		return ""
 	}
-	return core.TitleKey(base)
+	return TitleKey(base)
 }
 
 func looseBase(title string) (base, versionLabel string, ok bool) {
@@ -188,8 +187,8 @@ func looseBase(title string) (base, versionLabel string, ok bool) {
 }
 
 func wildcardMatch(a, b string) bool {
-	coreA, labelsA, _ := strings.Cut(core.TitleKeyWithStar(a, starMark), "|")
-	coreB, labelsB, _ := strings.Cut(core.TitleKeyWithStar(b, starMark), "|")
+	coreA, labelsA, _ := strings.Cut(TitleKeyWithStar(a, starMark), "|")
+	coreB, labelsB, _ := strings.Cut(TitleKeyWithStar(b, starMark), "|")
 	pattern, text := coreA, coreB
 	if !strings.Contains(pattern, starMark) {
 		pattern, text = coreB, coreA
@@ -205,8 +204,8 @@ func wildcardMatch(a, b string) bool {
 }
 
 func nearMatch(a, b string) bool {
-	coreA, labelsA, _ := strings.Cut(core.TitleKey(a), "|")
-	coreB, labelsB, _ := strings.Cut(core.TitleKey(b), "|")
+	coreA, labelsA, _ := strings.Cut(TitleKey(a), "|")
+	coreB, labelsB, _ := strings.Cut(TitleKey(b), "|")
 	if labelsA != labelsB || letterCount(coreA) < minKeyLetters || letterCount(coreB) < minKeyLetters {
 		return false
 	}

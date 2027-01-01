@@ -61,7 +61,7 @@ type songRecord struct {
 	Versions     []versionRecord `json:"versions,omitempty"`
 }
 
-func linkRecords(links []core.AudioLink) []linkRecord {
+func linkRecords(links []unreleased.AudioLink) []linkRecord {
 	if len(links) == 0 {
 		return nil
 	}
@@ -72,13 +72,13 @@ func linkRecords(links []core.AudioLink) []linkRecord {
 	return out
 }
 
-func audioLinksOf(records []linkRecord) []core.AudioLink {
+func audioLinksOf(records []linkRecord) []unreleased.AudioLink {
 	if len(records) == 0 {
 		return nil
 	}
-	out := make([]core.AudioLink, len(records))
+	out := make([]unreleased.AudioLink, len(records))
 	for i, r := range records {
-		out[i] = core.AudioLink{Provider: core.AudioProvider(r.Provider), ExternalID: core.ProviderExternalID(r.ExternalID), URL: r.URL}
+		out[i] = unreleased.AudioLink{Provider: unreleased.AudioProvider(r.Provider), ExternalID: core.ProviderExternalID(r.ExternalID), URL: r.URL}
 	}
 	return out
 }
@@ -99,7 +99,7 @@ func recordOf(s unreleased.Song) songRecord {
 
 func (r songRecord) song() unreleased.Song {
 	s := unreleased.Song{
-		Genius: core.GeniusID(r.Genius), Title: r.Title, GeniusURL: r.GeniusURL, CoverURL: r.CoverURL,
+		Genius: unreleased.GeniusID(r.Genius), Title: r.Title, GeniusURL: r.GeniusURL, CoverURL: r.CoverURL,
 		Released: unreleased.Date{Year: r.Year, Month: r.Month, Day: r.Day}, Quality: r.Quality, OffStreaming: r.OffStreaming,
 		OpenURL: r.OpenURL, OpenHost: r.OpenHost, AudioLinks: audioLinksOf(r.AudioLinks), HasMedia: r.HasMedia, Sheet: r.Sheet,
 	}

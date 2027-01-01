@@ -1,7 +1,6 @@
 package unreleased
 
 import (
-	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/store"
 	"altune/api/search/internal/core/unreleased"
@@ -217,11 +216,11 @@ func (b *Builder) geniusSongs(ctx context.Context, run *buildRun) ([]unreleased.
 	return unreleased.WithDetails(songs, details, run.released), nil
 }
 
-func (b *Builder) details(ctx context.Context, run *buildRun, wanted []core.GeniusID) (map[core.GeniusID]unreleased.Detail, error) {
+func (b *Builder) details(ctx context.Context, run *buildRun, wanted []unreleased.GeniusID) (map[unreleased.GeniusID]unreleased.Detail, error) {
 	details, err := b.d.Details.Details(ctx, wanted, b.d.Now())
 	if err != nil {
 		b.d.Logger.WarnContext(ctx, "search.unreleased.details_unread", slog.String(logging.KeyError, err.Error()))
-		details = map[core.GeniusID]unreleased.Detail{}
+		details = map[unreleased.GeniusID]unreleased.Detail{}
 	}
 	for _, id := range wanted {
 		if _, stored := details[id]; stored {
@@ -245,7 +244,7 @@ func stopped(ctx context.Context) error {
 	return fmt.Errorf("the build was stopped: %w", cause)
 }
 
-func (b *Builder) askDetail(ctx context.Context, run *buildRun, id core.GeniusID, details map[core.GeniusID]unreleased.Detail) error {
+func (b *Builder) askDetail(ctx context.Context, run *buildRun, id unreleased.GeniusID, details map[unreleased.GeniusID]unreleased.Detail) error {
 	if err := b.withinBudget(); err != nil {
 		return err
 	}

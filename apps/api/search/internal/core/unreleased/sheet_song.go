@@ -1,25 +1,16 @@
-package core
+package unreleased
 
 import (
-	"fmt"
+	"altune/api/search/internal/core"
 	"slices"
-	"strings"
 )
 
 type AudioProvider string
 
 const (
-	AudioProviderSoundCloud = AudioProvider(ProviderSoundCloud)
-	AudioProviderYouTube    = AudioProvider(ProviderYouTube)
+	AudioProviderSoundCloud = AudioProvider(core.ProviderSoundCloud)
+	AudioProviderYouTube    = AudioProvider(core.ProviderYouTube)
 )
-
-type GeniusSongDetail struct {
-	HasMedia        bool
-	OnStreamingSite bool
-	AlbumTitle      string
-	AlbumCoverURL   string
-	AudioLinks      []AudioLink
-}
 
 type UnreleasedSong struct {
 	GeniusID     GeniusID
@@ -45,31 +36,6 @@ type UnreleasedVersion struct {
 	AudioLinks []AudioLink
 	OpenURL    string
 	OpenHost   string
-}
-
-var qualityLadder = []string{"low quality", "recording", "high quality", "cd quality", "lossless"}
-
-func qualityRank(quality string) int {
-	return slices.Index(qualityLadder, strings.ToLower(strings.TrimSpace(quality))) + 1
-}
-
-func (s UnreleasedSong) QualityRank() int {
-	return qualityRank(s.Quality)
-}
-
-func versionNumber(label string) [2]int {
-	var major, minor int
-	if n, _ := fmt.Sscanf(label, "V%d.%d", &major, &minor); n == 0 {
-		return [2]int{}
-	}
-	return [2]int{major, minor}
-}
-
-func laterVersion(a, b [2]int) bool {
-	if a[0] != b[0] {
-		return a[0] > b[0]
-	}
-	return a[1] > b[1]
 }
 
 func isBetterVersion(candidate, current UnreleasedVersion) bool {

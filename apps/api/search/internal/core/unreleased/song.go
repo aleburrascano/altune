@@ -1,7 +1,6 @@
 package unreleased
 
 import (
-	"altune/api/search/internal/core"
 	"cmp"
 	"fmt"
 	"slices"
@@ -32,11 +31,11 @@ type Version struct {
 	Quality    string
 	OpenURL    string
 	OpenHost   string
-	AudioLinks []core.AudioLink
+	AudioLinks []AudioLink
 }
 
 type Song struct {
-	Genius       core.GeniusID
+	Genius       GeniusID
 	Title        string
 	GeniusURL    string
 	CoverURL     string
@@ -45,7 +44,7 @@ type Song struct {
 	OffStreaming bool
 	OpenURL      string
 	OpenHost     string
-	AudioLinks   []core.AudioLink
+	AudioLinks   []AudioLink
 	HasMedia     bool
 	Sheet        bool
 	Versions     []Version
@@ -103,7 +102,10 @@ func better(candidate, current Version) bool {
 	if c, b := qualityRank(candidate.Quality), qualityRank(current.Quality); c != b {
 		return c > b
 	}
-	a, b := versionNumber(candidate.Label), versionNumber(current.Label)
+	return laterVersion(versionNumber(candidate.Label), versionNumber(current.Label))
+}
+
+func laterVersion(a, b [2]int) bool {
 	if a[0] != b[0] {
 		return a[0] > b[0]
 	}

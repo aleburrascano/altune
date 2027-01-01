@@ -1,7 +1,6 @@
 package contracttest
 
 import (
-	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/unreleased"
 	"altune/api/search/internal/ports"
@@ -79,13 +78,13 @@ func mustWantBuild(t *testing.T, b ports.UnreleasedBuilds, channel artist.Channe
 }
 
 func contractSongs() []unreleased.Song {
-	link := core.AudioLink{Provider: core.AudioProviderYouTube, ExternalID: "aBcDeFgHiJk", URL: "https://www.youtube.com/watch?v=aBcDeFgHiJk"}
+	link := unreleased.AudioLink{Provider: unreleased.AudioProviderYouTube, ExternalID: "aBcDeFgHiJk", URL: "https://www.youtube.com/watch?v=aBcDeFgHiJk"}
 	return []unreleased.Song{
 		{
 			Genius: 7, Title: "Lift", GeniusURL: "https://genius.com/Radiohead-lift-lyrics", CoverURL: "https://images.genius.com/lift.jpg",
 			Released: unreleased.Date{Year: 1996, Month: 5}, Quality: "CD Quality", OffStreaming: true, OpenURL: "https://pillows.su/f/1", OpenHost: "pillows.su",
-			AudioLinks: []core.AudioLink{link}, HasMedia: true, Sheet: true,
-			Versions: []unreleased.Version{{Title: "Lift [V1]", Label: "V1", Quality: "CD Quality", OpenURL: "https://pillows.su/f/1", OpenHost: "pillows.su", AudioLinks: []core.AudioLink{link}}},
+			AudioLinks: []unreleased.AudioLink{link}, HasMedia: true, Sheet: true,
+			Versions: []unreleased.Version{{Title: "Lift [V1]", Label: "V1", Quality: "CD Quality", OpenURL: "https://pillows.su/f/1", OpenHost: "pillows.su", AudioLinks: []unreleased.AudioLink{link}}},
 		},
 		{Title: "Big Boots"},
 	}

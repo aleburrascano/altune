@@ -1,7 +1,6 @@
 package unreleased
 
 import (
-	"altune/api/search/internal/core"
 	"regexp"
 	"slices"
 	"strings"
@@ -31,7 +30,7 @@ var (
 )
 
 func CreditedSongs(listed []GeniusSong, artist GeniusArtistID) []Song {
-	seen := map[core.GeniusID]bool{}
+	seen := map[GeniusID]bool{}
 	var songs []Song
 	for _, g := range listed {
 		credited := g.Lead == artist || slices.Contains(g.Featured, artist)
@@ -60,7 +59,7 @@ type Detail struct {
 	Album      string
 	AlbumCover string
 	HasMedia   bool
-	AudioLinks []core.AudioLink
+	AudioLinks []AudioLink
 }
 
 type Budget struct {
@@ -75,3 +74,5 @@ func PauseOf(b Budget, now time.Time) (time.Time, bool) {
 	}
 	return b.ResetAt, true
 }
+
+type GeniusID int

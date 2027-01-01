@@ -47,8 +47,8 @@ func mustChannel(text string) artist.Channel {
 	return c
 }
 
-func youtube(id string) core.AudioLink {
-	return core.AudioLink{Provider: core.AudioProviderYouTube, ExternalID: core.ProviderExternalID(id), URL: "https://www.youtube.com/watch?v=" + id}
+func youtube(id string) unreleased.AudioLink {
+	return unreleased.AudioLink{Provider: unreleased.AudioProviderYouTube, ExternalID: core.ProviderExternalID(id), URL: "https://www.youtube.com/watch?v=" + id}
 }
 
 type buildRig struct {
@@ -77,8 +77,8 @@ func newBuildRigAt(t *testing.T, now func() time.Time) *buildRig {
 			{Song: unreleased.Song{Genius: 5, Title: "Bishop's Robes (Collab)"}, Lead: 77, Featured: []unreleased.GeniusArtistID{radioheadID}},
 			{Song: unreleased.Song{Genius: 6, Title: "Not Theirs"}, Lead: 77},
 		}},
-		Details: map[core.GeniusID]unreleased.Detail{
-			1: {HasMedia: true, AudioLinks: []core.AudioLink{youtube("aBcDeFgHiJk")}},
+		Details: map[unreleased.GeniusID]unreleased.Detail{
+			1: {HasMedia: true, AudioLinks: []unreleased.AudioLink{youtube("aBcDeFgHiJk")}},
 			4: {Album: "OK Computer"},
 			5: {},
 		},
@@ -179,7 +179,7 @@ func TestBuilder_AStoredDetailIsReadInsteadOfAskedAndANewOneIsStored(t *testing.
 	if got := rig.sources.Calls(memory.CallDetail); got != 2 {
 		t.Errorf("detail calls = %d, want 2: Lucky's detail is stored", got)
 	}
-	stored, err := rig.details.Details(t.Context(), []core.GeniusID{1, 5}, buildStart)
+	stored, err := rig.details.Details(t.Context(), []unreleased.GeniusID{1, 5}, buildStart)
 	if err != nil || len(stored) != 2 {
 		t.Errorf("stored details = %v, %v; want the two details just asked", stored, err)
 	}
@@ -341,7 +341,7 @@ func TestBuilder_AnAppleFailureBuildsWithoutTheFeaturesAsPartial(t *testing.T) {
 func TestBuilder_AFailedSongDetailKeepsTheSongUnfilteredAsPartial(t *testing.T) {
 	rig := newBuildRig(t)
 	rig.linked(t, fullArtist())
-	rig.sources.DetailErrs = map[core.GeniusID]error{4: errors.New("genius answered 500")}
+	rig.sources.DetailErrs = map[unreleased.GeniusID]error{4: errors.New("genius answered 500")}
 
 	built, err := rig.builder.Build(t.Context(), radiohead)
 	if err != nil {
@@ -508,7 +508,7 @@ type endingDetails struct {
 	end context.CancelFunc
 }
 
-func (e endingDetails) SaveDetail(ctx context.Context, song core.GeniusID, detail unreleased.Detail, now time.Time) error {
+func (e endingDetails) SaveDetail(ctx context.Context, song unreleased.GeniusID, detail unreleased.Detail, now time.Time) error {
 	e.end()
 	if err := e.GeniusDetails.SaveDetail(ctx, song, detail, now); err != nil {
 		return fmt.Errorf("save the detail: %w", err)
@@ -547,7 +547,7 @@ type outOfTimeDetails struct {
 	*memory.GeniusDetails
 }
 
-func (o outOfTimeDetails) SaveDetail(ctx context.Context, song core.GeniusID, detail unreleased.Detail, now time.Time) error {
+func (o outOfTimeDetails) SaveDetail(ctx context.Context, song unreleased.GeniusID, detail unreleased.Detail, now time.Time) error {
 	if err := o.GeniusDetails.SaveDetail(ctx, song, detail, now); err != nil {
 		return fmt.Errorf("save the detail: %w", err)
 	}
@@ -673,7 +673,7 @@ func TestBuilder_ABuildItsCallerStopsInTheSheetsStepReturnsTheStopAndNoBuild(t *
 func TestBuilder_AFailedDetailWhileTheBuildRunsStillAsksTheDetailsAfterIt(t *testing.T) {
 	rig := newBuildRig(t)
 	rig.linked(t, fullArtist())
-	rig.sources.DetailErrs = map[core.GeniusID]error{1: errors.New("genius answered 500")}
+	rig.sources.DetailErrs = map[unreleased.GeniusID]error{1: errors.New("genius answered 500")}
 
 	built, err := rig.builder.Build(t.Context(), radiohead)
 	if err != nil {

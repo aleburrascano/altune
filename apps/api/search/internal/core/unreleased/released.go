@@ -1,7 +1,6 @@
 package unreleased
 
 import (
-	"altune/api/search/internal/core"
 	"altune/api/shared/music"
 	"slices"
 )
@@ -25,7 +24,7 @@ func NewReleased(titles, albums []string) Released {
 		r.titles[baseKey(t)] = true
 	}
 	for _, a := range albums {
-		if key := core.TitleKey(a); key != "|" && key != unreleasedAlbumKey {
+		if key := TitleKey(a); key != "|" && key != unreleasedAlbumKey {
 			r.albums[key] = true
 		}
 	}
@@ -34,13 +33,13 @@ func NewReleased(titles, albums []string) Released {
 
 func baseKey(title string) string {
 	base, _ := music.BaseTitle(title)
-	return core.TitleKey(base)
+	return TitleKey(base)
 }
 
 func (r Released) Title(title string) bool { return r.titles[baseKey(title)] }
 
 func (r Released) Detail(d Detail) bool {
-	return d.Released || d.Album != "" && r.albums[core.TitleKey(d.Album)]
+	return d.Released || d.Album != "" && r.albums[TitleKey(d.Album)]
 }
 
 func DropReleased(songs []Song, r Released) []Song {
@@ -53,8 +52,8 @@ func DropReleased(songs []Song, r Released) []Song {
 	return kept
 }
 
-func DetailWanted(songs []Song) []core.GeniusID {
-	var ids []core.GeniusID
+func DetailWanted(songs []Song) []GeniusID {
+	var ids []GeniusID
 	for _, s := range songs {
 		if s.Genius == 0 || slices.Contains(ids, s.Genius) {
 			continue
@@ -66,7 +65,7 @@ func DetailWanted(songs []Song) []core.GeniusID {
 	return ids
 }
 
-func WithDetails(songs []Song, details map[core.GeniusID]Detail, r Released) []Song {
+func WithDetails(songs []Song, details map[GeniusID]Detail, r Released) []Song {
 	kept := make([]Song, 0, len(songs))
 	for _, s := range songs {
 		d, asked := details[s.Genius]
@@ -97,16 +96,16 @@ func Assemble(genius, sheets []Song, r Released) []Song {
 	return songs
 }
 
-func videoCover(links []core.AudioLink) string {
+func videoCover(links []AudioLink) string {
 	for _, l := range links {
-		if l.Provider == core.AudioProviderYouTube && l.ExternalID != "" {
+		if l.Provider == AudioProviderYouTube && l.ExternalID != "" {
 			return "https://i.ytimg.com/vi/" + string(l.ExternalID) + "/hqdefault.jpg"
 		}
 	}
 	return ""
 }
 
-func appendNewLinks(have, more []core.AudioLink) []core.AudioLink {
+func appendNewLinks(have, more []AudioLink) []AudioLink {
 	for _, link := range more {
 		if !slices.Contains(have, link) {
 			have = append(have, link)

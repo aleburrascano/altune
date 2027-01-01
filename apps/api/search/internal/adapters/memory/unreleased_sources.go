@@ -1,7 +1,6 @@
 package memory
 
 import (
-	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/album"
 	"altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/store"
@@ -39,8 +38,8 @@ type UnreleasedSources struct {
 	PagesErr      error
 	GeniusArtists map[store.GeniusPage]unreleased.GeniusArtistID
 	GeniusLists   map[unreleased.GeniusArtistID][]unreleased.GeniusSong
-	Details       map[core.GeniusID]unreleased.Detail
-	DetailErrs    map[core.GeniusID]error
+	Details       map[unreleased.GeniusID]unreleased.Detail
+	DetailErrs    map[unreleased.GeniusID]error
 	GeniusErr     error
 	Left          unreleased.Budget
 	Sheets        map[string][]unreleased.Song
@@ -139,7 +138,7 @@ func (u *UnreleasedSources) ArtistSongs(ctx context.Context, id unreleased.Geniu
 	return slices.Clone(u.GeniusLists[id]), nil
 }
 
-func (u *UnreleasedSources) SongDetail(ctx context.Context, song core.GeniusID) (unreleased.Detail, error) {
+func (u *UnreleasedSources) SongDetail(ctx context.Context, song unreleased.GeniusID) (unreleased.Detail, error) {
 	if err := u.call(ctx, CallDetail); err != nil {
 		return unreleased.Detail{}, err
 	}
