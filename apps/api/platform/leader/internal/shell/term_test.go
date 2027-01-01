@@ -294,12 +294,5 @@ func mustExec(t *testing.T, pool *pgxpool.Pool, sql string) {
 
 func terminateLockHolder(t *testing.T, admin *pgxpool.Pool) {
 	t.Helper()
-	var killed bool
-	err := admin.QueryRow(t.Context(), `
-		select coalesce(bool_or(pg_terminate_backend(pid, 5000)), false) from pg_locks
-		where locktype = 'advisory' and granted and objsubid = 1
-		  and ((classid::bigint << 32) | objid::bigint) = $1`, int64(databaseKey(t))).Scan(&killed)
-	if err != nil || !killed {
-		t.Fatalf("could not terminate the session that holds this run's lock (killed=%v): %v", killed, err)
-	}
+	dbtest.TerminateLockHolder(t, admin, int64(databaseKey(t)))
 }
