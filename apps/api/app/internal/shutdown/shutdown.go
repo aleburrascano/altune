@@ -151,19 +151,19 @@ func runStep(ctx context.Context, step Step, completed map[string]bool) Outcome 
 	if stop == nil {
 		return Outcome{Component: step.Component, Status: Completed, Budget: step.Timeout}
 	}
-	return stopWithin(ctx, step.Component, step.Timeout, stop)
+	return stopWithin(ctx, step, stop)
 }
 
-func stopWithin(parent context.Context, component string, timeout time.Duration, stop func(context.Context) Status) Outcome {
-	ctx, cancel := context.WithTimeout(parent, timeout)
+func stopWithin(parent context.Context, step Step, stop func(context.Context) Status) Outcome {
+	ctx, cancel := context.WithTimeout(parent, step.Timeout)
 	defer cancel()
 	var status Status
 	if background.WaitWithin(ctx, func() { status = stop(ctx) }) {
-		return Outcome{Component: component, Status: status, Budget: timeout}
+		return Outcome{Component: step.Component, Status: status, Budget: step.Timeout}
 	}
 	slog.WarnContext(ctx, "component shutdown exceeded its budget",
-		"component", component, "timeout", timeout.String())
-	return Outcome{Component: component, Status: TimedOut, Budget: timeout}
+		"component", step.Component, "timeout", step.Timeout.String())
+	return Outcome{Component: step.Component, Status: TimedOut, Budget: step.Timeout}
 }
 
 func unfinished(outcomes []Outcome) []string {

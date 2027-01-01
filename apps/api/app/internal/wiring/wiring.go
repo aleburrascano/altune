@@ -279,7 +279,12 @@ func (a *Module) backgroundElection() (jobs.Election, error) {
 	if a.election != nil {
 		return a.election, nil
 	}
-	election, err := jobs.NewElection(leaderfromdatabase.NewLockStore(database.NewAdvisoryLocks(a.pool)), jobs.BackgroundLockKey, slog.Default(), a.metrics)
+	election, err := jobs.NewElection(jobs.ElectionDeps{
+		Locks:   leaderfromdatabase.NewLockStore(database.NewAdvisoryLocks(a.pool)),
+		Key:     jobs.BackgroundLockKey,
+		Logger:  slog.Default(),
+		Metrics: a.metrics,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("background election: %w", err)
 	}

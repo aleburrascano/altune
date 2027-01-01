@@ -29,16 +29,21 @@ func TestLockStore_KeepsTheLockStoreContract(t *testing.T) {
 	})
 }
 
-func checkNoDriverError(t *testing.T, call string, err error, says string) {
+type storeFailure struct {
+	call string
+	says string
+}
+
+func checkNoDriverError(t *testing.T, err error, want storeFailure) {
 	t.Helper()
 	if err == nil {
-		t.Fatalf("%s = nil, want an error", call)
+		t.Fatalf("%s = nil, want an error", want.call)
 	}
 	if errors.As(err, new(*pgconn.PgError)) {
-		t.Errorf("%s = %v, a *pgconn.PgError the leader can reach, want the store's own error", call, err)
+		t.Errorf("%s = %v, a *pgconn.PgError the leader can reach, want the store's own error", want.call, err)
 	}
-	if !strings.Contains(err.Error(), says) {
-		t.Errorf("%s = %v, want it to say %q", call, err, says)
+	if !strings.Contains(err.Error(), want.says) {
+		t.Errorf("%s = %v, want it to say %q", want.call, err, want.says)
 	}
 }
 
@@ -61,7 +66,7 @@ func TestLockStore_NoDriverErrorLeavesTheStoreAndEachErrorNamesItsCallAndKey(t *
 		if session != nil {
 			t.Errorf("Acquire on a database that does not exist handed back a session %v, want none", session)
 		}
-		checkNoDriverError(t, "Acquire on a database that does not exist", err, fmt.Sprintf("lock store: acquire key %d: ", key))
+		checkNoDriverError(t, err, storeFailure{call: "Acquire on a database that does not exist", says: fmt.Sprintf("lock store: acquire key %d: ", key)})
 	})
 
 	calls := []struct {
@@ -88,7 +93,7 @@ func TestLockStore_NoDriverErrorLeavesTheStoreAndEachErrorNamesItsCallAndKey(t *
 
 			err = c.call(t.Context(), session)
 
-			checkNoDriverError(t, c.name+" on a session the server ended", err, fmt.Sprintf(c.says, key))
+			checkNoDriverError(t, err, storeFailure{call: c.name + " on a session the server ended", says: fmt.Sprintf(c.says, key)})
 		})
 	}
 }

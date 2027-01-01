@@ -103,16 +103,23 @@ type Election interface {
 	Counters() leader.Counters
 }
 
-func NewElection(locks leader.LockStore, key leader.LockKey, logger *slog.Logger, metrics *telemetry.Registry) (*leader.Election, error) {
+type ElectionDeps struct {
+	Locks   leader.LockStore
+	Key     leader.LockKey
+	Logger  *slog.Logger
+	Metrics *telemetry.Registry
+}
+
+func NewElection(d ElectionDeps) (*leader.Election, error) {
 	r0, err := leader.New(leader.Deps{
-		Locks:     locks,
-		Key:       key,
+		Locks:     d.Locks,
+		Key:       d.Key,
 		Interval:  backgroundLockInterval,
 		Now:       clock.Now,
 		NewTicker: clock.NewTicker,
 		Timeout:   clock.NewTimeout,
-		Logger:    logger,
-		Metrics:   metrics,
+		Logger:    d.Logger,
+		Metrics:   d.Metrics,
 	})
 	if err != nil {
 		return r0, fmt.Errorf("new election: %w", err)

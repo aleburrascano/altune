@@ -706,7 +706,12 @@ func TestNewElection_WinsTheKeyItIsGivenAndAnnouncesATwentyFiveSecondSettle(t *t
 	won := make(lockWonRecords, 1)
 
 	r := jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker}
-	election, err := jobs.NewElection(leaderfromdatabase.NewLockStore(database.NewAdvisoryLocks(pool)), leader.LockKey(dbtest.LockKey(t)), slog.New(won), telemetry.NewRegistry())
+	election, err := jobs.NewElection(jobs.ElectionDeps{
+		Locks:   leaderfromdatabase.NewLockStore(database.NewAdvisoryLocks(pool)),
+		Key:     leader.LockKey(dbtest.LockKey(t)),
+		Logger:  slog.New(won),
+		Metrics: telemetry.NewRegistry(),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
