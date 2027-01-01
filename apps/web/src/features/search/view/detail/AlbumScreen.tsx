@@ -119,9 +119,7 @@ interface AlbumBodyProps {
   backTo: string;
 }
 
-function noRetry(): void {
-  return undefined;
-}
+function noRetry(): void {}
 
 function tracksView(tracks: readonly Hit[]): ListView {
   return tracks.length === 0 ? NO_TRACKS : groupView(tracks);
