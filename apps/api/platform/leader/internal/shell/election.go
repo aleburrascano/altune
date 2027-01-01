@@ -28,15 +28,15 @@ type Election struct {
 	newTimer  clock.TimerFunc
 	newTicker clock.TickerFunc
 
-	mu    sync.RWMutex
-	state core.Leadership
-	conn  ports.LockSession
-	term  *term
+	mu      sync.RWMutex
+	state   core.Leadership
+	session ports.LockSession
+	term    *term
 
 	counters electionCounters
 
-	won  chan struct{}
-	once sync.Once
+	firstTerm     chan struct{}
+	firstTermOnce sync.Once
 
 	lifecycle sync.Mutex
 	stopped   bool
@@ -80,7 +80,7 @@ func NewElection(d Deps) (*Election, error) {
 		now:       d.Now,
 		newTimer:  d.NewTimer,
 		newTicker: d.NewTicker,
-		won:       make(chan struct{}),
+		firstTerm: make(chan struct{}),
 	}, nil
 }
 
@@ -99,7 +99,7 @@ func (e *Election) LeaderContext(parent context.Context) (ctx context.Context, r
 
 func (e *Election) Await(ctx context.Context) bool {
 	select {
-	case <-e.won:
+	case <-e.firstTerm:
 		return true
 	case <-ctx.Done():
 		return false
@@ -156,35 +156,35 @@ func (e *Election) acquire(base context.Context) {
 	ctx, cancel := e.operationContext(base)
 	defer cancel()
 	e.counters.add(attempt)
-	conn, won := e.lockedConn(base, ctx)
+	session, won := e.lockedSession(base, ctx)
 	if !won {
 		return
 	}
-	e.move(core.Won, conn)
+	e.move(core.Won, session)
 	e.counters.add(win)
 	slog.InfoContext(ctx, "leader.lock_won", "key", e.key, "settle", e.interval.Settle().String())
 }
 
-func (e *Election) lockedConn(base, ctx context.Context) (ports.LockSession, bool) {
-	conn, err := e.locks.Acquire(ctx, e.key)
+func (e *Election) lockedSession(base, ctx context.Context) (ports.LockSession, bool) {
+	session, err := e.locks.Acquire(ctx, e.key)
 	if err != nil {
-		e.acquireFailed(base, "pool_acquire", err)
+		e.reportAcquireError(base, "pool_acquire", err)
 		return nil, false
 	}
-	switch won, err := conn.TryLock(ctx); {
+	switch won, err := session.TryLock(ctx); {
 	case err != nil:
-		e.acquireFailed(base, "advisory_lock", err)
+		e.reportAcquireError(base, "advisory_lock", err)
 	case !won:
 		e.counters.add(contention)
 		slog.DebugContext(ctx, "leader.lock_contended", "key", e.key)
 	default:
-		return conn, true
+		return session, true
 	}
-	conn.Release()
+	session.Release()
 	return nil, false
 }
 
-func (e *Election) acquireFailed(base context.Context, stage string, err error) {
+func (e *Election) reportAcquireError(base context.Context, stage string, err error) {
 	if base.Err() != nil {
 		return
 	}
@@ -204,7 +204,7 @@ func (e *Election) move(ev core.Event, won ports.LockSession) moved {
 	e.state = core.Next(from, ev, e.now(), e.interval)
 	var m moved
 	if !from.Holding() && e.state.Holding() {
-		e.conn = won
+		e.session = won
 	}
 	if from.Phase() != core.Leading && e.state.Phase() == core.Leading {
 		e.term = newTerm()
@@ -216,8 +216,8 @@ func (e *Election) move(ev core.Event, won ports.LockSession) moved {
 		e.counters.add(termEnd)
 	}
 	if from.Holding() && !e.state.Holding() {
-		m.detached = e.conn
-		e.conn = nil
+		m.detached = e.session
+		e.session = nil
 	}
 	return m
 }
@@ -226,17 +226,17 @@ func (e *Election) settle(ctx context.Context) {
 	if !e.move(core.Verified, nil).began {
 		return
 	}
-	e.once.Do(func() { close(e.won) })
+	e.firstTermOnce.Do(func() { close(e.firstTerm) })
 	slog.InfoContext(ctx, "leader.term_started", "key", e.key)
 }
 
 func (e *Election) verify(base context.Context) {
 	e.mu.RLock()
-	conn := e.conn
+	session := e.session
 	e.mu.RUnlock()
 	ctx, cancel := e.operationContext(base)
 	defer cancel()
-	err := conn.Ping(ctx)
+	err := session.Ping(ctx)
 	if err == nil {
 		e.settle(base)
 		return
@@ -250,18 +250,18 @@ func (e *Election) verify(base context.Context) {
 }
 
 func (e *Election) release(base context.Context) {
-	conn := e.move(core.Lost, nil).detached
-	if conn == nil {
+	session := e.move(core.Lost, nil).detached
+	if session == nil {
 		return
 	}
 	ctx, cancel := e.operationContext(base)
 	defer cancel()
-	if err := conn.Unlock(ctx); err != nil {
-		err = errors.Join(err, conn.Discard(ctx))
+	if err := session.Unlock(ctx); err != nil {
+		err = errors.Join(err, session.Discard(ctx))
 		slog.WarnContext(ctx, "leader.unlock_failed", "key", e.key, logging.KeyError, err)
 		return
 	}
-	conn.Release()
+	session.Release()
 }
 
 func (e *Election) Shutdown(ctx context.Context) {
