@@ -21,6 +21,7 @@ func LockStoreContract(t *testing.T, newStore func(t *testing.T) LockStoreUnderT
 		{"a second session loses while the key is held and wins once it is unlocked", contractASecondSessionWaitsForTheUnlock},
 		{"unlocking a key the session does not hold is an error", contractUnlockingAKeyNotHeldIsAnError},
 		{"once the session has ended, the check of the hold and the unlock fail and the key is free", contractAnEndedSessionFailsAndFreesTheKey},
+		{"discarding a holding session frees the key for a rival", contractDiscardingAHoldingSessionFreesTheKey},
 	}
 	for _, c := range contracts {
 		t.Run(c.name, func(t *testing.T) { c.check(t, newStore(t)) })
@@ -104,9 +105,27 @@ func contractAnEndedSessionFailsAndFreesTheKey(t *testing.T, s LockStoreUnderTes
 	if err := holder.Unlock(t.Context()); err == nil {
 		t.Errorf("Unlock(%d) after the session ended = nil, want an error", s.Key)
 	}
-	_ = holder.Discard(t.Context())
+	if err := holder.Discard(t.Context()); err != nil {
+		t.Errorf("Discard after the session ended = %v, want nil: closing a session that is already gone must not fail", err)
+	}
 	rival := acquired(t, s)
 	defer rival.Release()
 	mustWin(t, rival, "a rival after the holder's session ended")
+	mustUnlock(t, rival, "the rival")
+}
+
+func contractDiscardingAHoldingSessionFreesTheKey(t *testing.T, s LockStoreUnderTest) {
+	holder := acquired(t, s)
+	mustWin(t, holder, "the holder")
+
+	if err := holder.Discard(t.Context()); err != nil {
+		t.Fatalf("Discard of the holding session = %v, want nil", err)
+	}
+
+	rival := acquired(t, s)
+	defer rival.Release()
+	if won, err := rival.TryLock(t.Context()); err != nil || !won {
+		t.Fatalf("a rival's TryLock after the holder was discarded = %v, %v, want true, nil: the discarded session kept key %d", won, err, s.Key)
+	}
 	mustUnlock(t, rival, "the rival")
 }
