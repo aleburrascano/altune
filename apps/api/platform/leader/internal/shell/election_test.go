@@ -830,3 +830,40 @@ func TestElection_RegainsLeadershipAfterALostHold(t *testing.T) {
 		t.Fatalf("counters = %+v, want a second win after one lost hold that ended one term", c)
 	}
 }
+
+func TestElection_StartTwiceStillReleasesTheLockAtShutdown(t *testing.T) {
+	logged := captureWarnings(t)
+	conn := newSession()
+	e := newElection(t, storeOf(conn).locks(), singleTick)
+	e.Start(t.Context())
+	conn.locked.wait(t, 2*time.Second, "winning the lock")
+
+	e.Start(t.Context())
+	e.Shutdown(t.Context())
+
+	if _, unlocked, released, _ := conn.state(); !unlocked || !released {
+		t.Errorf("after a second Start, shutdown left the lock held: unlocked %v, released %v", unlocked, released)
+	}
+	if strings.Contains(logged.String(), "leader.release_skipped") {
+		t.Errorf("a second Start made shutdown skip the release, got: %q", logged.String())
+	}
+}
+
+func TestElection_StartAfterShutdownStartsNoLoop(t *testing.T) {
+	logged := captureWarnings(t)
+	conn := newSession()
+	e := newElection(t, storeOf(conn).locks(), singleTick)
+	e.Start(t.Context())
+	conn.locked.wait(t, 2*time.Second, "winning the lock")
+	e.Shutdown(t.Context())
+
+	e.Start(t.Context())
+	e.Shutdown(t.Context())
+
+	if c := e.Counters(); c.Attempts != 1 {
+		t.Errorf("attempts = %d after Start following Shutdown, want 1: a shut-down election must not try again", c.Attempts)
+	}
+	if strings.Contains(logged.String(), "leader.release_skipped") {
+		t.Errorf("Start after Shutdown made the next shutdown warn, got: %q", logged.String())
+	}
+}
