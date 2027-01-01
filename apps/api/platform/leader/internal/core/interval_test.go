@@ -9,13 +9,19 @@ import (
 	"time"
 )
 
-func TestNewInterval_RefusesZeroAndLessAndMoreThanAnHour(t *testing.T) {
+const (
+	longestInterval = 3_689_348_814_741_910_322 * time.Nanosecond
+
+	longestSettle = 9_223_372_036_854_775_805 * time.Nanosecond
+)
+
+func TestNewInterval_RefusesZeroAndLessAndMoreThanTheSettleWindowCanHold(t *testing.T) {
 	cases := map[time.Duration]error{
-		0:                                  core.ErrIntervalTooLow,
-		-time.Nanosecond:                   core.ErrIntervalTooLow,
-		-time.Hour:                         core.ErrIntervalTooLow,
-		core.MaxInterval + time.Nanosecond: core.ErrIntervalTooHigh,
-		math.MaxInt64:                      core.ErrIntervalTooHigh,
+		0:                                 core.ErrIntervalTooLow,
+		-time.Nanosecond:                  core.ErrIntervalTooLow,
+		-time.Hour:                        core.ErrIntervalTooLow,
+		longestInterval + time.Nanosecond: core.ErrIntervalTooHigh,
+		math.MaxInt64:                     core.ErrIntervalTooHigh,
 	}
 	for length, bound := range cases {
 		if _, err := core.NewInterval(length); !errors.Is(err, bound) {
@@ -32,6 +38,14 @@ func TestNewInterval_KeepsTheLengthItAccepts(t *testing.T) {
 	}
 }
 
+func TestNewInterval_AcceptsTheLongestIntervalWhoseSettleWindowFitsADuration(t *testing.T) {
+	i, err := core.NewInterval(longestInterval)
+
+	if err != nil || i.Settle() != longestSettle {
+		t.Fatalf("NewInterval(%v) settles for %v (refused with %v), want it accepted with a settle window of %v", longestInterval, i.Settle(), err, longestSettle)
+	}
+}
+
 func settleOutlastsTwoIntervals(length time.Duration) bool {
 	i, err := core.NewInterval(length)
 	if err != nil {
@@ -41,7 +55,7 @@ func settleOutlastsTwoIntervals(length time.Duration) bool {
 }
 
 func TestInterval_EveryAcceptedIntervalSettlesLongerThanTwoIntervals(t *testing.T) {
-	edges := []time.Duration{time.Nanosecond, 2 * time.Nanosecond, 3 * time.Nanosecond, time.Microsecond + 1, time.Hour, math.MaxInt64 / 2, math.MaxInt64}
+	edges := []time.Duration{time.Nanosecond, 2 * time.Nanosecond, 3 * time.Nanosecond, time.Microsecond + 1, time.Hour, longestInterval, longestInterval + 1, math.MaxInt64 / 2, math.MaxInt64}
 	for _, length := range edges {
 		if !settleOutlastsTwoIntervals(length) {
 			i, _ := core.NewInterval(length)
@@ -62,7 +76,8 @@ func TestInterval_SettlesForTwoAndAHalfIntervalsRoundedUp(t *testing.T) {
 		time.Nanosecond:        3 * time.Nanosecond,
 		2 * time.Nanosecond:    5 * time.Nanosecond,
 		10 * time.Second:       25 * time.Second,
-		core.MaxInterval:       150 * time.Minute,
+		time.Hour:              150 * time.Minute,
+		longestInterval:        longestSettle,
 		100 * time.Millisecond: 250 * time.Millisecond,
 	}
 	for length, want := range cases {
