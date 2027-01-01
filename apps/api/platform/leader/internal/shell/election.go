@@ -27,6 +27,7 @@ type Election struct {
 	now       clock.Func
 	newTimer  clock.TimerFunc
 	newTicker clock.TickerFunc
+	logger    *slog.Logger
 
 	mu       sync.RWMutex
 	standing standing
@@ -53,6 +54,7 @@ type Deps struct {
 	Now       clock.Func
 	NewTimer  clock.TimerFunc
 	NewTicker clock.TickerFunc
+	Logger    *slog.Logger
 }
 
 func NewElection(d Deps) (*Election, error) {
@@ -75,6 +77,9 @@ func NewElection(d Deps) (*Election, error) {
 	if d.NewTicker == nil {
 		return nil, core.ErrTickerRequired
 	}
+	if d.Logger == nil {
+		return nil, core.ErrLoggerRequired
+	}
 	return &Election{
 		locks:     d.Locks,
 		key:       d.Key,
@@ -82,6 +87,7 @@ func NewElection(d Deps) (*Election, error) {
 		now:       d.Now,
 		newTimer:  d.NewTimer,
 		newTicker: d.NewTicker,
+		logger:    d.Logger,
 		standing:  standing{termRuns: make(chan struct{})},
 	}, nil
 }
@@ -167,7 +173,7 @@ func (e *Election) acquire(base context.Context) {
 	}
 	e.move(core.Won, session)
 	e.counters.add(win)
-	slog.InfoContext(ctx, "leader.lock_won", "key", e.key, "settle", e.interval.Settle().String())
+	e.logger.InfoContext(ctx, "leader.lock_won", "key", e.key, "settle", e.interval.Settle().String())
 }
 
 func (e *Election) lockedSession(base, ctx context.Context) (ports.LockSession, bool) {
@@ -181,7 +187,7 @@ func (e *Election) lockedSession(base, ctx context.Context) (ports.LockSession, 
 		e.reportAcquireError(base, "advisory_lock", err)
 	case !won:
 		e.counters.add(contention)
-		slog.DebugContext(ctx, "leader.lock_contended", "key", e.key)
+		e.logger.DebugContext(ctx, "leader.lock_contended", "key", e.key)
 	default:
 		return session, true
 	}
@@ -194,7 +200,7 @@ func (e *Election) reportAcquireError(base context.Context, stage string, err er
 		return
 	}
 	e.counters.add(acquireError)
-	slog.WarnContext(base, "leader.acquire_failed", "key", e.key, "stage", stage, logging.KeyError, err)
+	e.logger.WarnContext(base, "leader.acquire_failed", "key", e.key, "stage", stage, logging.KeyError, err)
 }
 
 type moved struct {
@@ -235,7 +241,7 @@ func (e *Election) settle(ctx context.Context) {
 	if !e.move(core.Verified, nil).began {
 		return
 	}
-	slog.InfoContext(ctx, "leader.term_started", "key", e.key)
+	e.logger.InfoContext(ctx, "leader.term_started", "key", e.key)
 }
 
 func (e *Election) verify(base context.Context) {
@@ -252,7 +258,7 @@ func (e *Election) verify(base context.Context) {
 	if base.Err() != nil {
 		return
 	}
-	slog.WarnContext(base, "leader.lost", "key", e.key, logging.KeyError, err)
+	e.logger.WarnContext(base, "leader.lost", "key", e.key, logging.KeyError, err)
 	e.counters.add(holdLoss)
 	e.release(base)
 }
@@ -266,7 +272,7 @@ func (e *Election) release(base context.Context) {
 	defer cancel()
 	if err := session.Unlock(ctx); err != nil {
 		err = errors.Join(err, session.Discard(ctx))
-		slog.WarnContext(ctx, "leader.unlock_failed", "key", e.key, logging.KeyError, err)
+		e.logger.WarnContext(ctx, "leader.unlock_failed", "key", e.key, logging.KeyError, err)
 		return
 	}
 	session.Release()
@@ -279,7 +285,7 @@ func (e *Election) Shutdown(ctx context.Context) {
 	e.lifecycle.Unlock()
 	e.cancelLoop(ctx)
 	if !e.loopExited(loopDone, shutdownLoopBudget) {
-		slog.WarnContext(ctx, "leader.release_skipped", "key", e.key, "waited", shutdownLoopBudget.String())
+		e.logger.WarnContext(ctx, "leader.release_skipped", "key", e.key, "waited", shutdownLoopBudget.String())
 		return
 	}
 	releaseCtx, cancel := background.Detach(ctx, shutdownReleaseBudget)

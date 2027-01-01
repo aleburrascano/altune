@@ -5,6 +5,7 @@ import (
 	"altune/api/shared/clock"
 	"context"
 	"errors"
+	"log/slog"
 	"testing"
 	"time"
 )
@@ -16,7 +17,7 @@ func (noLocks) Acquire(context.Context, leader.LockKey) (leader.LockSession, err
 }
 
 func completeDeps() leader.Deps {
-	return leader.Deps{Locks: noLocks{}, Key: 1, Interval: time.Second, Now: clock.Now, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker}
+	return leader.Deps{Locks: noLocks{}, Key: 1, Interval: time.Second, Now: clock.Now, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker, Logger: slog.New(slog.DiscardHandler)}
 }
 
 func TestNew_RefusesEachMissingPartWithOneMessageThatNamesTheModuleOnce(t *testing.T) {
@@ -31,6 +32,7 @@ func TestNew_RefusesEachMissingPartWithOneMessageThatNamesTheModuleOnce(t *testi
 		{"no clock", func(d *leader.Deps) { d.Now = nil }, "leader: an election needs a clock"},
 		{"no timer", func(d *leader.Deps) { d.NewTimer = nil }, "leader: an election needs a timer"},
 		{"no ticker", func(d *leader.Deps) { d.NewTicker = nil }, "leader: an election needs a ticker"},
+		{"no logger", func(d *leader.Deps) { d.Logger = nil }, "leader: an election needs a logger"},
 		{"an interval above an hour", func(d *leader.Deps) { d.Interval = time.Hour + time.Nanosecond }, "leader: an election needs an interval of at most 1h0m0s (got 1h0m0.000000001s)"},
 	}
 	for _, c := range cases {

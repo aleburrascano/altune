@@ -17,4 +17,5 @@ var (
 	ErrClockRequired   = errors.New("an election needs a clock")
 	ErrTimerRequired   = errors.New("an election needs a timer")
 	ErrTickerRequired  = errors.New("an election needs a ticker")
+	ErrLoggerRequired  = errors.New("an election needs a logger")
 )
