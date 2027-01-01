@@ -2,10 +2,13 @@ package shell_test
 
 import (
 	"altune/api/platform/leader/internal/core"
+	"altune/api/platform/leader/internal/shell"
+	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -96,7 +99,7 @@ func TestElection_SessionKilledMidJob_StaleWriteNotApplied(t *testing.T) {
 		_, _ = admin.Exec(timingtest.CleanupContextOf(ctx, t), "drop table if exists leader_fencing_1016")
 	})
 
-	a := fastElection(t, dbtest.Pool(t), databaseInterval)
+	a := startElection(t, shell.AdaptLocks(firstAcquireOnly(database.NewAdvisoryLocks(dbtest.Pool(t)).Acquire)), databaseInterval)
 	if !awaitLeader(t, a, 5*time.Second) {
 		t.Fatal("instance A never became leader")
 	}
@@ -167,4 +170,20 @@ func terminateLockHolder(t *testing.T, admin *pgxpool.Pool) {
 			  and ((classid::bigint << 32) | objid::bigint) = $1)`, testKey).Scan(&held)
 		return err == nil && !held
 	})
+}
+
+func firstAcquireOnly[S any](acquire func(context.Context) (S, error)) func(context.Context) (S, error) {
+	var mu sync.Mutex
+	used := false
+	return func(ctx context.Context) (S, error) {
+		mu.Lock()
+		again := used
+		used = true
+		mu.Unlock()
+		if again {
+			var none S
+			return none, errors.New("this instance may win the lock only once")
+		}
+		return acquire(ctx)
+	}
 }
