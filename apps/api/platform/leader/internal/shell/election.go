@@ -27,6 +27,7 @@ type Election struct {
 	now       clock.Func
 	newTimer  clock.TimerFunc
 	newTicker clock.TickerFunc
+	timeout   clock.TimeoutFunc
 	logger    *slog.Logger
 
 	mu       sync.RWMutex
@@ -54,6 +55,7 @@ type Deps struct {
 	Now       clock.Func
 	NewTimer  clock.TimerFunc
 	NewTicker clock.TickerFunc
+	Timeout   clock.TimeoutFunc
 	Logger    *slog.Logger
 }
 
@@ -77,6 +79,9 @@ func NewElection(d Deps) (*Election, error) {
 	if d.NewTicker == nil {
 		return nil, core.ErrTickerRequired
 	}
+	if d.Timeout == nil {
+		return nil, core.ErrTimeoutRequired
+	}
 	if d.Logger == nil {
 		return nil, core.ErrLoggerRequired
 	}
@@ -87,6 +92,7 @@ func NewElection(d Deps) (*Election, error) {
 		now:       d.Now,
 		newTimer:  d.NewTimer,
 		newTicker: d.NewTicker,
+		timeout:   d.Timeout,
 		logger:    d.Logger,
 		standing:  standing{termRuns: make(chan struct{})},
 	}, nil
@@ -160,7 +166,7 @@ func (e *Election) holding() bool {
 }
 
 func (e *Election) operationContext(base context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(base, e.interval.Duration())
+	return e.timeout(base, e.interval.Duration(), nil)
 }
 
 func (e *Election) acquire(base context.Context) {
@@ -288,7 +294,7 @@ func (e *Election) Shutdown(ctx context.Context) {
 		e.logger.WarnContext(ctx, "leader.release_skipped", "key", e.key, "waited", shutdownLoopBudget.String())
 		return
 	}
-	releaseCtx, cancel := background.Detach(ctx, shutdownReleaseBudget)
+	releaseCtx, cancel := background.DetachWith(ctx, e.timeout, shutdownReleaseBudget)
 	defer cancel()
 	e.release(releaseCtx)
 }

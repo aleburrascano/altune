@@ -110,6 +110,7 @@ func NewElection(locks leader.LockStore) (*leader.Election, error) {
 		Now:       clock.Now,
 		NewTimer:  clock.NewTimer,
 		NewTicker: clock.NewTicker,
+		Timeout:   clock.NewTimeout,
 		Logger:    slog.Default(),
 	})
 	if err != nil {
