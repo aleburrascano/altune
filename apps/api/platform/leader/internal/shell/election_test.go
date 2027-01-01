@@ -1074,3 +1074,19 @@ func TestElection_StuckAcquireIsCutAtTheIntervalAndCounted(t *testing.T) {
 		t.Errorf("the cut acquire was not warned as a pool_acquire deadline, got: %q", logged.String())
 	}
 }
+
+func TestElection_LogsTheStartOfATermAsTermStartedNotAsAcquired(t *testing.T) {
+	logged := captureLogs(t, slog.LevelInfo)
+	e := startElection(t, storeOf(newSession()).locks(), fastInterval)
+	if !awaitLeader(t, e, 5*time.Second) {
+		t.Fatal("election never settled into leadership")
+	}
+
+	timingtest.Until(t, 2*time.Second, "the start of the term to be logged", func() bool {
+		return strings.Contains(logged.String(), "msg=leader.term_started key=8246113907441099") || strings.Contains(logged.String(), "msg=leader.acquired")
+	})
+
+	if !strings.Contains(logged.String(), "msg=leader.term_started key=8246113907441099") || strings.Contains(logged.String(), "msg=leader.acquired") {
+		t.Errorf("the start of the term was logged as %q, want leader.term_started with the key, since leader.lock_won already names the win", logged.String())
+	}
+}
