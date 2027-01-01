@@ -93,6 +93,17 @@ type buildRun struct {
 func (b *Builder) Build(ctx context.Context, channel artist.Channel) (Built, error) {
 	ctx, cancel := context.WithTimeoutCause(ctx, b.d.Deadline, errBuildEnded)
 	defer cancel()
+	built, err := b.build(ctx, channel)
+	if err != nil {
+		return Built{}, err
+	}
+	if err := stopped(ctx); err != nil {
+		return Built{}, err
+	}
+	return built, nil
+}
+
+func (b *Builder) build(ctx context.Context, channel artist.Channel) (Built, error) {
 	links, linked, err := b.readLinks(ctx, channel)
 	if err != nil {
 		return Built{}, err
@@ -233,10 +244,10 @@ func (b *Builder) details(ctx context.Context, run *buildRun, wanted []core.Geni
 
 func stopped(ctx context.Context) error {
 	cause := context.Cause(ctx)
-	if errors.Is(cause, errBuildEnded) {
+	if cause == nil || errors.Is(cause, errBuildEnded) {
 		return nil
 	}
-	return fmt.Errorf("ask Genius: the build was stopped: %w", cause)
+	return fmt.Errorf("the build was stopped: %w", cause)
 }
 
 func (b *Builder) askDetail(ctx context.Context, run *buildRun, id core.GeniusID, details map[core.GeniusID]unreleased.Detail) error {
