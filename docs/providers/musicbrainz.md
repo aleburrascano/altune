@@ -122,9 +122,8 @@ search-path `enrich()` already upgrades it to HD CAA art on the list; (2) a cach
 gets CAA/Fanart art too — zero MB calls on the search path. **Still deferred:** the background MBID-warm
 worker for cold/never-opened entities (cap 5 graduation `b`).
 
-### 6. Fanart.tv (HD artist images / album art) — ✅ BUILT + LIVE-VERIFIED (2026-06-21)
-MBID-keyed, in `buildArtworkChain` behind `cfg.HasFanartTV()`. **Live-probed this session** with the
-configured key: artist art is top-level on `/v3/music/{mbid}` (`artistthumb` → `artistbackground`);
+### 6. Fanart.tv (HD artist images / album art) — removed in #4481 (slice 8b)
+What the deleted adapter found, kept as a record: artist art is top-level on `/v3/music/{mbid}` (`artistthumb` → `artistbackground`);
 album art is on the **dedicated** `/v3/music/albums/{mbid}` endpoint, nested under
 `albums[mbid].albumcover`. Fixed a real bug — the adapter called the artist endpoint for albums and
 read a non-existent top-level `albumcover` key (the prior album test fixture was fabricated; corrected
@@ -179,8 +178,8 @@ Remaining:
 2. **Search-path enrichment (cap. 5 list-wide). — ✅ DONE (`MBIDIndex` warm).**
    The cache-only `MBIDIndex` attaches an MBID to search results for HD CAA art. Covered by the same eval pass. Deferred: the
    background MBID-warm worker for cold entities (`b`).
-3. **Fanart.tv (cap. 6). — ✅ DONE.** Live-probed with `FANARTTV_API_KEY`; fixed the album
-   endpoint/nesting bug; tests now encode the real shape. Display-only, no eval gate.
+3. **Fanart.tv (cap. 6). — removed.** The Fanart.tv adapter and its key setting were deleted with
+   the old search in #4481 (slice 8b); no artwork tier calls Fanart.tv.
 
 **Not verifiable in this dev environment:** the real-world
 MBID-coverage / artwork-upgrade lift on live traffic (needs the running pipeline + eval set + a device).
