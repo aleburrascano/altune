@@ -8,11 +8,13 @@ import (
 	"altune/api/search/searchtest"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
+	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -625,10 +627,63 @@ func TestPlan_TheLeaderStepOutlastsTheElectionsSlowestShutdown(t *testing.T) {
 				outcomes := shutdown.Run(t.Context(), shutdown.Plan(shutdown.Components{LeaderElection: e}, shutdown.Budgets{}))
 				time.Sleep(time.Minute)
 
-				if o := outcomeOf(t, outcomes, shutdown.LeaderElection); o.Status != shutdown.Completed {
-					t.Fatalf("with a check of the hold of %v in flight and an unlock that uses its whole budget, the leader step = %+v, want Completed: the app closes the pool while the election still holds a connection", checkTakes, o)
+				want, wantName := shutdown.Completed, "Completed"
+				if checkTakes == wedged {
+					want, wantName = shutdown.Skipped, "Skipped, as the loop never stopped and the lock is kept"
+				}
+				if o := outcomeOf(t, outcomes, shutdown.LeaderElection); o.Status != want {
+					t.Fatalf("with a check of the hold of %v in flight and an unlock that uses its whole budget, the leader step has status %d, want %d (%s): the app must not close the pool while the election still holds a connection", checkTakes, o.Status, want, wantName)
 				}
 			})
 		})
+	}
+}
+
+type wedgedLockStore struct {
+	pool      *pgxpool.Pool
+	acquired  chan struct{}
+	testEnded chan struct{}
+}
+
+func (s *wedgedLockStore) Acquire(ctx context.Context, _ leader.LockKey) (leader.LockSession, error) {
+	conn, err := s.pool.Acquire(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("check out the wedged connection: %w", err)
+	}
+	defer conn.Release()
+	close(s.acquired)
+	<-s.testEnded
+	return nil, errors.New("the test ended")
+}
+
+func TestCloseDatastores_ReturnsWhenTheElectionLoopNeverStopsAndKeepsItsConnection(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	captureLogsAt(t, slog.LevelDebug)
+	pool := dbtest.Pool(t)
+	store := &wedgedLockStore{pool: pool, acquired: make(chan struct{}), testEnded: make(chan struct{})}
+	t.Cleanup(func() { close(store.testEnded) })
+	e, err := leader.New(leadertest.Deps(store, func(d *leader.Deps) { d.Key = leader.LockKey(dbtest.LockKey(t)) }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Start(t.Context())
+	select {
+	case <-store.acquired:
+	case <-timingtest.After(10 * time.Second):
+		t.Fatal("the election loop never took a pool connection")
+	}
+
+	returned := make(chan struct{})
+	go func() {
+		defer close(returned)
+		outcomes := shutdown.Run(t.Context(), shutdown.Plan(shutdown.Components{LeaderElection: e}, shutdown.Budgets{}))
+		shutdown.CloseDatastores(t.Context(), outcomes, shutdown.Datastores{Pool: pool})
+	}()
+
+	const patience = 15 * time.Second
+	select {
+	case <-returned:
+	case <-timingtest.After(patience):
+		t.Fatalf("shutdown still waits after %v for the pool to close, with the election loop wedged on a checked-out connection: the process never exits, so the lock never frees", patience)
 	}
 }
