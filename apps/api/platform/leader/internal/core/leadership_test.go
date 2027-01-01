@@ -20,11 +20,11 @@ func mustInterval(length time.Duration) core.Interval {
 }
 
 func settling() core.Leadership {
-	return core.Next(core.Leadership{}, core.Won, wonAt, interval)
+	return core.NewLeadership(interval).Next(core.Won, wonAt)
 }
 
 func leading() core.Leadership {
-	return core.Next(settling(), core.Verified, wonAt.Add(interval.Settle()), interval)
+	return settling().Next(core.Verified, wonAt.Add(interval.Settle()))
 }
 
 func TestNext_AWonLockSettlesBeforeItLeads(t *testing.T) {
@@ -48,7 +48,7 @@ func TestNext_AVerifiedHoldLeadsOnlyOnceTheSettleWindowHasPassed(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := core.Next(settling(), core.Verified, wonAt.Add(tc.after), interval)
+			got := settling().Next(core.Verified, wonAt.Add(tc.after))
 
 			if got.Phase() != tc.want {
 				t.Fatalf("phase after a verify %v after the win = %v, want %v", tc.after, got.Phase(), tc.want)
@@ -58,9 +58,9 @@ func TestNext_AVerifiedHoldLeadsOnlyOnceTheSettleWindowHasPassed(t *testing.T) {
 }
 
 func TestNext_LosingTheHoldReturnsToStandbyFromEveryPhase(t *testing.T) {
-	for name, from := range map[string]core.Leadership{"standby": {}, "settling": settling(), "leading": leading()} {
+	for name, from := range map[string]core.Leadership{"standby": core.NewLeadership(interval), "settling": settling(), "leading": leading()} {
 		t.Run(name, func(t *testing.T) {
-			got := core.Next(from, core.Lost, wonAt.Add(time.Hour), interval)
+			got := from.Next(core.Lost, wonAt.Add(time.Hour))
 
 			if got.Phase() != core.Standby || got.Holding() {
 				t.Fatalf("phase after Lost from %s = %v (holding %v), want Standby", name, got.Phase(), got.Holding())
@@ -75,14 +75,14 @@ func TestNext_AWinOrAVerifyOutOfTurnChangesNothing(t *testing.T) {
 		from core.Leadership
 		ev   core.Event
 	}{
-		{"a verify in standby", core.Leadership{}, core.Verified},
+		{"a verify in standby", core.NewLeadership(interval), core.Verified},
 		{"a second win while settling", settling(), core.Won},
 		{"a win while leading", leading(), core.Won},
 		{"a verify while leading", leading(), core.Verified},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := core.Next(tc.from, tc.ev, wonAt.Add(time.Hour), interval)
+			got := tc.from.Next(tc.ev, wonAt.Add(time.Hour))
 
 			if got != tc.from {
 				t.Fatalf("Next = %+v, want %+v unchanged", got, tc.from)

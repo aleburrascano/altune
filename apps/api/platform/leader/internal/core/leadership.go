@@ -19,36 +19,39 @@ const (
 )
 
 type Leadership struct {
+	interval  Interval
 	phase     Phase
 	heldSince time.Time
 }
+
+func NewLeadership(interval Interval) Leadership { return Leadership{interval: interval} }
 
 func (l Leadership) Phase() Phase { return l.phase }
 
 func (l Leadership) Holding() bool { return l.phase != Standby }
 
-func Next(l Leadership, ev Event, at time.Time, interval Interval) Leadership {
+func (l Leadership) Next(ev Event, at time.Time) Leadership {
 	switch ev {
 	case Won:
-		return won(l, at)
+		return l.won(at)
 	case Verified:
-		return verified(l, at, interval)
+		return l.verified(at)
 	case Lost:
-		return Leadership{}
+		return NewLeadership(l.interval)
 	}
 	return l
 }
 
-func won(l Leadership, at time.Time) Leadership {
+func (l Leadership) won(at time.Time) Leadership {
 	if l.phase != Standby {
 		return l
 	}
-	return Leadership{phase: Settling, heldSince: at}
+	return Leadership{interval: l.interval, phase: Settling, heldSince: at}
 }
 
-func verified(l Leadership, at time.Time, interval Interval) Leadership {
-	if l.phase != Settling || at.Sub(l.heldSince) < interval.Settle() {
+func (l Leadership) verified(at time.Time) Leadership {
+	if l.phase != Settling || at.Sub(l.heldSince) < l.interval.Settle() {
 		return l
 	}
-	return Leadership{phase: Leading, heldSince: l.heldSince}
+	return Leadership{interval: l.interval, phase: Leading, heldSince: l.heldSince}
 }
