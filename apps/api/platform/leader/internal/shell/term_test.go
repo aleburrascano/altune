@@ -12,6 +12,7 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+	"weak"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -99,53 +100,72 @@ func TestElection_ReleasingALeaderContextTwiceOrAfterItsTermEndedEndsNoOtherCont
 	})
 }
 
-func heapInUse() uint64 {
+const heldContexts = 100
+
+type parentMark struct{ _ [16]byte }
+
+type parentMarkKey struct{}
+
+func markedParent(base context.Context) (context.Context, weak.Pointer[parentMark]) {
+	mark := &parentMark{}
+	return context.WithValue(base, parentMarkKey{}, mark), weak.Make(mark)
+}
+
+func issueOn(t *testing.T, e *leader.Election, parent context.Context) context.CancelFunc {
+	t.Helper()
+	_, release, ok := e.LeaderContext(parent)
+	if !ok {
+		t.Fatal("a settled leader was refused a LeaderContext")
+	}
+	return release
+}
+
+func stillHeld(marks []weak.Pointer[parentMark]) int {
 	runtime.GC()
-	var m runtime.MemStats
-	runtime.ReadMemStats(&m)
-	return m.HeapAlloc
+	runtime.GC()
+	held := 0
+	for _, m := range marks {
+		if m.Value() != nil {
+			held++
+		}
+	}
+	return held
 }
 
 func TestElection_ReleasedLeaderContextsLeaveNothingHeldForTheTerm(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		const contexts = 50_000
-		const allowedGrowth = 1 << 20
 		e := startLeader(t, leadertest.Deps(storeOf(newSession()).locks(), every(fastInterval)))
-		before := heapInUse()
-
-		for range contexts {
-			_, release, ok := e.LeaderContext(t.Context())
-			if !ok {
-				t.Fatal("a settled leader was refused a LeaderContext")
-			}
-			release()
+		marks := make([]weak.Pointer[parentMark], 0, heldContexts)
+		for range heldContexts {
+			parent, mark := markedParent(t.Context())
+			issueOn(t, e, parent)()
+			marks = append(marks, mark)
 		}
 
-		if grown := int64(heapInUse()) - int64(before); grown > allowedGrowth {
-			t.Fatalf("issuing and releasing %d leader contexts left %d bytes held by the term, want at most %d", contexts, grown, allowedGrowth)
+		if held := stillHeld(marks); held != 0 {
+			t.Fatalf("%d of %d released leader contexts are still held by the term", held, heldContexts)
 		}
+		runtime.KeepAlive(e)
 	})
 }
 
 func TestElection_LeaderContextsWhoseParentsEndWithoutAReleaseLeaveNothingHeldForTheTerm(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		const contexts = 50_000
-		const allowedGrowth = 1 << 20
 		e := startLeader(t, leadertest.Deps(storeOf(newSession()).locks(), every(fastInterval)))
-		before := heapInUse()
-
-		for range contexts {
-			parent, endParent := context.WithCancel(t.Context())
-			if _, _, ok := e.LeaderContext(parent); !ok {
-				t.Fatal("a settled leader was refused a LeaderContext")
-			}
-			endParent()
+		marks := make([]weak.Pointer[parentMark], 0, heldContexts)
+		for range heldContexts {
+			base, endBase := context.WithCancel(t.Context())
+			parent, mark := markedParent(base)
+			issueOn(t, e, parent)
+			marks = append(marks, mark)
+			endBase()
 		}
 		synctest.Wait()
 
-		if grown := int64(heapInUse()) - int64(before); grown > allowedGrowth {
-			t.Fatalf("%d leader contexts whose parents ended without a release left %d bytes held by the term, want at most %d", contexts, grown, allowedGrowth)
+		if held := stillHeld(marks); held != 0 {
+			t.Fatalf("%d of %d leader contexts whose parents ended without a release are still held by the term", held, heldContexts)
 		}
+		runtime.KeepAlive(e)
 	})
 }
 
