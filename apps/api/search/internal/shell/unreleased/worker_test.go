@@ -210,3 +210,18 @@ func TestWorker_AnArtistTheStoreHasNotLinkedYetWaitsAnHourWithoutATry(t *testing
 		t.Errorf("build = %+v, want wanted again in an hour with no try", b)
 	}
 }
+
+func TestWorker_ABuildItsCallerStopsChargesNoTryAndStaysDue(t *testing.T) {
+	rig := newWorkRig(t, func(artist.Channel) (shellunreleased.Built, error) {
+		return shellunreleased.Built{}, fmt.Errorf("the build was stopped: %w", context.Canceled)
+	})
+	if err := rig.builds.Want(t.Context(), radiohead, rig.now); err != nil {
+		t.Fatal(err)
+	}
+
+	rig.work(t)
+
+	if b := rig.build(t, radiohead); b.Tries != 0 || !b.NextAt.Equal(rig.now) || b.State != unreleased.StateWanted {
+		t.Errorf("build = %+v, want still wanted now with no try, as nothing failed", b)
+	}
+}
