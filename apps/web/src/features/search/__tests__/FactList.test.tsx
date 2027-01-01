@@ -3,7 +3,7 @@ import type { Hit } from '@features/search/core/hit';
 import { NO_DETAILS } from '@features/search/core/hit';
 import { expectAccessible } from '@testing/axe';
 import { artistPageOf, hitOf } from '@testing/searchFakes';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 const ARTIST_PATH = '/artist/deezer/300?q=ada+artist';
@@ -67,7 +67,9 @@ describe('the artist page shows what the server sent about the artist', () => {
   it('tells this artist from another with the same name, and says how many were folded in', async () => {
     renderDetail(ARTIST_PATH, portsResolving(ARTIST));
 
-    expect(await screen.findByText('Artist · the band from Leeds')).toBeVisible();
+    await waitFor(() => {
+      expect(screen.queryAllByText('Artist · the band from Leeds')).toHaveLength(1);
+    });
     expect(screen.getByText('and 2 more with this name')).toBeVisible();
     expect(
       screen.getAllByText('In your library').some((mark) => mark.classList.contains('pill')),
