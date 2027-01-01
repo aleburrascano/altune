@@ -145,8 +145,8 @@ const manualInterval = time.Hour
 
 func startOnAManualClock(t *testing.T, locks leader.LockStore) (*leader.Election, *clocktest.Manual) {
 	t.Helper()
-	manual := clocktest.NewManual(time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC))
-	e := newElection(t, locks, manualInterval, func(d *leader.Deps) { d.Now, d.NewTimer, d.NewTicker = manual.Func(), manual.Timer(), manual.Ticker() })
+	manual := clocktest.NewManual(manualStart)
+	e := newElection(t, locks, manualInterval, onClock(manual))
 	e.Start(t.Context())
 	t.Cleanup(func() { e.Shutdown(timingtest.CleanupContext(t)) })
 	manual.BlockUntil(t, 1)

@@ -3,6 +3,7 @@ package shell_test
 import (
 	"altune/api/platform/leader"
 	"altune/api/shared/clock"
+	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/logging"
@@ -53,11 +54,17 @@ func isLeader(t *testing.T, e *leader.Election) bool {
 }
 
 func testDeps(locks leader.LockStore, interval time.Duration, changes ...func(*leader.Deps)) leader.Deps {
-	d := leader.Deps{Locks: locks, Key: testKey, Interval: interval, Now: clock.Now, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker, Logger: slog.New(slog.DiscardHandler)}
+	d := leader.Deps{Locks: locks, Key: testKey, Interval: interval, Now: clock.Now, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker, Timeout: clock.NewTimeout, Logger: slog.New(slog.DiscardHandler)}
 	for _, change := range changes {
 		change(&d)
 	}
 	return d
+}
+
+func onClock(manual *clocktest.Manual) func(*leader.Deps) {
+	return func(d *leader.Deps) {
+		d.Now, d.NewTimer, d.NewTicker, d.Timeout = manual.Func(), manual.Timer(), manual.Ticker(), manual.Timeout()
+	}
 }
 
 func newElection(t *testing.T, locks leader.LockStore, interval time.Duration, changes ...func(*leader.Deps)) *leader.Election {
@@ -165,6 +172,7 @@ type session struct {
 	unlockErr              error
 	unlockBudget           time.Duration
 	unlockValue            any
+	now                    clock.Func
 	unlockAttempted        bool
 	unlocked               bool
 	released               bool
@@ -217,7 +225,11 @@ func (s *session) Unlock(ctx context.Context) error {
 	defer s.mu.Unlock()
 	s.unlockAttempted = true
 	if deadline, ok := ctx.Deadline(); ok {
-		s.unlockBudget = deadline.Sub(clock.Now())
+		now := s.now
+		if now == nil {
+			now = clock.Now
+		}
+		s.unlockBudget = deadline.Sub(now())
 	}
 	s.unlockValue = ctx.Value(budgetKey{})
 	if s.unlockErr != nil {
@@ -649,6 +661,44 @@ func TestElection_ShutdownReleaseKeepsItsFullBudgetAndTheCallersValues(t *testin
 		}
 		if value != "caller" {
 			t.Fatalf("release context value = %v, want the caller's value", value)
+		}
+	})
+}
+
+var manualStart = time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
+
+func TestElection_AnOperationDeadlineRunsOnTheClockItIsHanded(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		manual := clocktest.NewManual(manualStart)
+		logged, logTo := captureWarnings()
+		e := startElection(t, acquireFunc(hangingStore{}.acquire), time.Hour, logTo, onClock(manual))
+		synctest.Wait()
+
+		manual.Advance(time.Hour)
+		synctest.Wait()
+
+		if c := e.Counters(); c.Failures != 1 || !strings.Contains(logged.String(), "deadline exceeded") {
+			t.Fatalf("after the handed clock moved one interval: counters %+v, log %q, want the hung acquire cut and warned", c, logged.String())
+		}
+	})
+}
+
+func TestElection_ShutdownReleaseBudgetRunsOnTheClockItIsHanded(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		manual := clocktest.NewManual(manualStart)
+		conn := newSession()
+		conn.now = manual.Func()
+		e := newElection(t, storeOf(conn).locks(), time.Hour, onClock(manual))
+		e.Start(t.Context())
+		conn.locked.wait(t, 2*time.Second, "winning the lock")
+
+		e.Shutdown(t.Context())
+
+		conn.mu.Lock()
+		budget := conn.unlockBudget
+		conn.mu.Unlock()
+		if budget != 5*time.Second {
+			t.Fatalf("release budget on the handed clock = %v, want exactly the 5s shutdownReleaseBudget", budget)
 		}
 	})
 }
