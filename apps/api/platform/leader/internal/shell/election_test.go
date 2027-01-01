@@ -100,6 +100,14 @@ func TestNewElection_RefusesAnIntervalOfZero(t *testing.T) {
 	}
 }
 
+func TestNewElection_RefusesAnIntervalAboveAnHour(t *testing.T) {
+	e, err := leader.New(leader.Deps{Locks: (&store{}).locks(), Key: testKey, Interval: time.Hour + time.Nanosecond, Now: clock.Now, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker})
+
+	if e != nil || err == nil || !strings.Contains(err.Error(), "an election needs an interval of at most 1h0m0s") || !strings.Contains(err.Error(), "1h0m0.000000001s") {
+		t.Fatalf("got (%v, %v), want a nil election and an error naming the 1h limit and the interval given", e, err)
+	}
+}
+
 func TestNewElection_AcceptsTheSmallestInterval(t *testing.T) {
 	e, err := leader.New(leader.Deps{Locks: (&store{}).locks(), Key: testKey, Interval: time.Nanosecond, Now: clock.Now, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker})
 
