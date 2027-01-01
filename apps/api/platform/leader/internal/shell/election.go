@@ -23,7 +23,7 @@ const (
 )
 
 type Election struct {
-	db        ports.LockStore
+	locks     ports.LockStore
 	key       int64
 	interval  time.Duration
 	now       clock.Func
@@ -78,7 +78,7 @@ func NewElection(d Deps) (*Election, error) {
 		return nil, fmt.Errorf("NewElection: %w", errTickerRequired)
 	}
 	return &Election{
-		db:        d.Locks,
+		locks:     d.Locks,
 		key:       d.Key,
 		interval:  d.Interval,
 		now:       d.Now,
@@ -148,12 +148,12 @@ func (e *Election) holding() bool {
 	return e.conn != nil
 }
 
-func (e *Election) opCtx(base context.Context) (context.Context, context.CancelFunc) {
+func (e *Election) operationContext(base context.Context) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(base, e.interval)
 }
 
 func (e *Election) acquire(base context.Context) {
-	ctx, cancel := e.opCtx(base)
+	ctx, cancel := e.operationContext(base)
 	defer cancel()
 	e.counters.attempts.Add(1)
 	conn, won := e.lockedConn(ctx)
@@ -166,7 +166,7 @@ func (e *Election) acquire(base context.Context) {
 }
 
 func (e *Election) lockedConn(ctx context.Context) (ports.LockSession, bool) {
-	conn, err := e.db.Acquire(ctx)
+	conn, err := e.locks.Acquire(ctx)
 	if err != nil {
 		e.acquireFailed(ctx, "pool_acquire", err)
 		return nil, false
@@ -216,7 +216,7 @@ func (e *Election) verify(base context.Context) {
 	e.mu.RLock()
 	conn := e.conn
 	e.mu.RUnlock()
-	ctx, cancel := e.opCtx(base)
+	ctx, cancel := e.operationContext(base)
 	defer cancel()
 	err := conn.Ping(ctx)
 	if err == nil {
@@ -236,7 +236,7 @@ func (e *Election) release(base context.Context) {
 	if conn == nil {
 		return
 	}
-	ctx, cancel := e.opCtx(base)
+	ctx, cancel := e.operationContext(base)
 	defer cancel()
 	if err := conn.AdvisoryUnlock(ctx, e.key); err != nil {
 		err = errors.Join(err, conn.Discard(ctx))
