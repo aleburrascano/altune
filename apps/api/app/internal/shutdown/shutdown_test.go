@@ -564,7 +564,7 @@ type slowLockSession struct {
 	once      sync.Once
 }
 
-func (s *slowLockSession) TryAdvisoryLock(context.Context, int64) (bool, error) { return true, nil }
+func (s *slowLockSession) TryLock(context.Context) (bool, error) { return true, nil }
 
 func (s *slowLockSession) Ping(context.Context) error {
 	s.once.Do(func() { close(s.pinging) })
@@ -575,7 +575,7 @@ func (s *slowLockSession) Ping(context.Context) error {
 	return nil
 }
 
-func (s *slowLockSession) AdvisoryUnlock(ctx context.Context, _ int64) error {
+func (s *slowLockSession) Unlock(ctx context.Context) error {
 	<-ctx.Done()
 	return ctx.Err()
 }
@@ -586,7 +586,9 @@ func (s *slowLockSession) Discard(context.Context) error { return nil }
 
 type slowLockStore struct{ conn *slowLockSession }
 
-func (s slowLockStore) Acquire(context.Context) (leader.LockSession, error) { return s.conn, nil }
+func (s slowLockStore) Acquire(context.Context, int64) (leader.LockSession, error) {
+	return s.conn, nil
+}
 
 func TestPlan_TheLeaderStepOutlastsTheElectionsSlowestShutdown(t *testing.T) {
 	const wedged = 24 * time.Hour

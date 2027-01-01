@@ -11,7 +11,9 @@ import (
 
 type noLocks struct{}
 
-func (noLocks) Acquire(context.Context) (leader.LockSession, error) { return nil, errors.New("unused") }
+func (noLocks) Acquire(context.Context, int64) (leader.LockSession, error) {
+	return nil, errors.New("unused")
+}
 
 func completeDeps() leader.Deps {
 	return leader.Deps{Locks: noLocks{}, Key: 1, Interval: time.Second, Now: clock.Now, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker}

@@ -83,14 +83,16 @@ func fastElection(t *testing.T, pool *pgxpool.Pool, interval time.Duration) *lea
 	return startElection(t, databaseLocks(pool), interval)
 }
 
-type acquireFunc func(context.Context) (leader.LockSession, error)
+type acquireFunc func(ctx context.Context, key int64) (leader.LockSession, error)
 
-func (f acquireFunc) Acquire(ctx context.Context) (leader.LockSession, error) { return f(ctx) }
+func (f acquireFunc) Acquire(ctx context.Context, key int64) (leader.LockSession, error) {
+	return f(ctx, key)
+}
 
 func databaseLocks(pool *pgxpool.Pool) acquireFunc {
 	locks := database.NewAdvisoryLocks(pool)
-	return func(ctx context.Context) (leader.LockSession, error) {
-		session, err := locks.Acquire(ctx)
+	return func(ctx context.Context, key int64) (leader.LockSession, error) {
+		session, err := locks.Acquire(ctx, key)
 		if err != nil {
 			return nil, fmt.Errorf("database locks: %w", err)
 		}
@@ -126,7 +128,7 @@ func storeOf(session leader.LockSession) *store {
 	return &store{session: session, acquired: newSignal()}
 }
 
-func (s *store) acquire(context.Context) (leader.LockSession, error) {
+func (s *store) acquire(context.Context, int64) (leader.LockSession, error) {
 	defer s.acquired.fire()
 	if s.err != nil {
 		return nil, s.err
@@ -162,7 +164,7 @@ func newSession() *session {
 	return &session{locked: newSignal(), pinged: newSignal(), releasedAt: newSignal()}
 }
 
-func (s *session) TryAdvisoryLock(ctx context.Context, _ int64) (bool, error) {
+func (s *session) TryLock(ctx context.Context) (bool, error) {
 	s.mu.Lock()
 	waits := s.lockWaitsForDeadline
 	s.mu.Unlock()
@@ -189,7 +191,7 @@ func (s *session) Ping(ctx context.Context) error {
 	return err
 }
 
-func (s *session) AdvisoryUnlock(ctx context.Context, _ int64) error {
+func (s *session) Unlock(ctx context.Context) error {
 	s.mu.Lock()
 	waits := s.unlockWaitsForDeadline
 	s.mu.Unlock()
@@ -320,14 +322,14 @@ func TestElection_SuccessorTakesOverAfterShutdown(t *testing.T) {
 
 type failingLockQuery struct{ leader.LockSession }
 
-func (failingLockQuery) TryAdvisoryLock(context.Context, int64) (bool, error) {
+func (failingLockQuery) TryLock(context.Context) (bool, error) {
 	return false, errors.New("lock query failed")
 }
 
 func failFirstLockQueries(n int, acquire acquireFunc) acquireFunc {
 	var failed atomic.Int64
-	return func(ctx context.Context) (leader.LockSession, error) {
-		session, err := acquire(ctx)
+	return func(ctx context.Context, key int64) (leader.LockSession, error) {
+		session, err := acquire(ctx, key)
 		if err != nil {
 			return nil, err
 		}
@@ -443,7 +445,7 @@ func TestElection_LockQueryFailureIsLoggedAndCounted(t *testing.T) {
 
 type hungStore struct{ acquiring *signal }
 
-func (s *hungStore) acquire(ctx context.Context) (leader.LockSession, error) {
+func (s *hungStore) acquire(ctx context.Context, _ int64) (leader.LockSession, error) {
 	s.acquiring.fire()
 	<-ctx.Done()
 	return nil, ctx.Err()
@@ -622,7 +624,7 @@ func newBlockingPingConn() *blockingPingConn {
 	return &blockingPingConn{pinging: newSignal(), unblock: make(chan struct{})}
 }
 
-func (c *blockingPingConn) TryAdvisoryLock(context.Context, int64) (bool, error) { return true, nil }
+func (c *blockingPingConn) TryLock(context.Context) (bool, error) { return true, nil }
 
 func (c *blockingPingConn) Ping(context.Context) error {
 	c.setMidPing(true)
@@ -632,7 +634,7 @@ func (c *blockingPingConn) Ping(context.Context) error {
 	return nil
 }
 
-func (c *blockingPingConn) AdvisoryUnlock(context.Context, int64) error {
+func (c *blockingPingConn) Unlock(context.Context) error {
 	c.touch(&c.unlocked)
 	return nil
 }
@@ -720,7 +722,7 @@ type lateStore struct {
 	unblock   chan struct{}
 }
 
-func (s *lateStore) acquire(context.Context) (leader.LockSession, error) {
+func (s *lateStore) acquire(context.Context, int64) (leader.LockSession, error) {
 	s.acquiring.fire()
 	<-s.unblock
 	return s.conn, nil
@@ -1036,7 +1038,7 @@ func TestElection_StartAfterShutdownStartsNoLoop(t *testing.T) {
 
 type hangingStore struct{}
 
-func (hangingStore) acquire(ctx context.Context) (leader.LockSession, error) {
+func (hangingStore) acquire(ctx context.Context, _ int64) (leader.LockSession, error) {
 	<-ctx.Done()
 	return nil, ctx.Err()
 }

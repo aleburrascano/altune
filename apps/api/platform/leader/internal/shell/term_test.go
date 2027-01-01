@@ -264,7 +264,7 @@ func terminateLockHolder(t *testing.T, admin *pgxpool.Pool) {
 func firstAcquireOnly(acquire acquireFunc) acquireFunc {
 	var mu sync.Mutex
 	used := false
-	return func(ctx context.Context) (leader.LockSession, error) {
+	return func(ctx context.Context, key int64) (leader.LockSession, error) {
 		mu.Lock()
 		again := used
 		used = true
@@ -272,6 +272,6 @@ func firstAcquireOnly(acquire acquireFunc) acquireFunc {
 		if again {
 			return nil, errors.New("this instance may win the lock only once")
 		}
-		return acquire(ctx)
+		return acquire(ctx, key)
 	}
 }

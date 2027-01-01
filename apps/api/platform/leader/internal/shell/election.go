@@ -166,12 +166,12 @@ func (e *Election) acquire(base context.Context) {
 }
 
 func (e *Election) lockedConn(base, ctx context.Context) (ports.LockSession, bool) {
-	conn, err := e.locks.Acquire(ctx)
+	conn, err := e.locks.Acquire(ctx, e.key)
 	if err != nil {
 		e.acquireFailed(base, "pool_acquire", err)
 		return nil, false
 	}
-	switch won, err := conn.TryAdvisoryLock(ctx, e.key); {
+	switch won, err := conn.TryLock(ctx); {
 	case err != nil:
 		e.acquireFailed(base, "advisory_lock", err)
 	case !won:
@@ -256,7 +256,7 @@ func (e *Election) release(base context.Context) {
 	}
 	ctx, cancel := e.operationContext(base)
 	defer cancel()
-	if err := conn.AdvisoryUnlock(ctx, e.key); err != nil {
+	if err := conn.Unlock(ctx); err != nil {
 		err = errors.Join(err, conn.Discard(ctx))
 		slog.WarnContext(ctx, "leader.unlock_failed", "key", e.key, logging.KeyError, err)
 		return

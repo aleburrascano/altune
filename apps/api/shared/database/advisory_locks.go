@@ -14,21 +14,24 @@ type AdvisoryLocks struct{ pool *pgxpool.Pool }
 
 func NewAdvisoryLocks(pool *pgxpool.Pool) *AdvisoryLocks { return &AdvisoryLocks{pool: pool} }
 
-func (l *AdvisoryLocks) Acquire(ctx context.Context) (*advisorySession, error) {
+func (l *AdvisoryLocks) Acquire(ctx context.Context, key int64) (*advisorySession, error) {
 	conn, err := l.pool.Acquire(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("acquire a connection for the advisory lock: %w", err)
 	}
-	return &advisorySession{conn: conn}, nil
+	return &advisorySession{conn: conn, key: key}, nil
 }
 
-type advisorySession struct{ conn *pgxpool.Conn }
+type advisorySession struct {
+	conn *pgxpool.Conn
+	key  int64
+}
 
-func (s *advisorySession) TryAdvisoryLock(ctx context.Context, key int64) (bool, error) {
+func (s *advisorySession) TryLock(ctx context.Context) (bool, error) {
 	var won bool
-	err := s.conn.QueryRow(ctx, "select pg_try_advisory_lock($1)", key).Scan(&won)
+	err := s.conn.QueryRow(ctx, "select pg_try_advisory_lock($1)", s.key).Scan(&won)
 	if err != nil {
-		return won, fmt.Errorf("try advisory lock %d: %w", key, err)
+		return won, fmt.Errorf("try advisory lock %d: %w", s.key, err)
 	}
 	return won, nil
 }
@@ -40,13 +43,13 @@ func (s *advisorySession) Ping(ctx context.Context) error {
 	return nil
 }
 
-func (s *advisorySession) AdvisoryUnlock(ctx context.Context, key int64) error {
+func (s *advisorySession) Unlock(ctx context.Context) error {
 	var unlocked bool
-	if err := s.conn.QueryRow(ctx, "select pg_advisory_unlock($1)", key).Scan(&unlocked); err != nil {
-		return fmt.Errorf("advisory unlock %d: %w", key, err)
+	if err := s.conn.QueryRow(ctx, "select pg_advisory_unlock($1)", s.key).Scan(&unlocked); err != nil {
+		return fmt.Errorf("advisory unlock %d: %w", s.key, err)
 	}
 	if !unlocked {
-		return fmt.Errorf("advisory unlock %d: %w", key, errLockNotHeld)
+		return fmt.Errorf("advisory unlock %d: %w", s.key, errLockNotHeld)
 	}
 	return nil
 }

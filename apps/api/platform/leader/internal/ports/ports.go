@@ -3,13 +3,13 @@ package ports
 import "context"
 
 type LockStore interface {
-	Acquire(ctx context.Context) (LockSession, error)
+	Acquire(ctx context.Context, key int64) (LockSession, error)
 }
 
 type LockSession interface {
-	TryAdvisoryLock(ctx context.Context, key int64) (bool, error)
+	TryLock(ctx context.Context) (bool, error)
 	Ping(ctx context.Context) error
-	AdvisoryUnlock(ctx context.Context, key int64) error
+	Unlock(ctx context.Context) error
 	Release()
 	Discard(ctx context.Context) error
 }
