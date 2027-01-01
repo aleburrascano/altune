@@ -41,7 +41,7 @@ type Election struct {
 	once sync.Once
 
 	loopDone chan struct{}
-	background.Background
+	runner   background.Background
 }
 
 var (
@@ -105,7 +105,7 @@ func (e *Election) Await(ctx context.Context) bool {
 func (e *Election) Start(ctx context.Context) {
 	done := make(chan struct{})
 	e.loopDone = done
-	e.Spawn(ctx, func(loopCtx context.Context) {
+	e.runner.Spawn(ctx, func(loopCtx context.Context) {
 		defer close(done)
 		e.loop(loopCtx)
 	})
@@ -251,7 +251,7 @@ func (e *Election) detach() ports.LockSession {
 }
 
 func (e *Election) Shutdown(ctx context.Context) {
-	e.Background.Shutdown(ctx)
+	e.runner.Shutdown(ctx)
 	if !e.loopExited(shutdownLoopBudget) {
 		slog.WarnContext(ctx, "leader.release_skipped", "key", e.key, "waited", shutdownLoopBudget.String())
 		return
