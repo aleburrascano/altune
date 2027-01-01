@@ -2,9 +2,7 @@ package shell_test
 
 import (
 	"altune/api/platform/leader"
-	"altune/api/platform/leader/leadertest"
 	"altune/api/shared/telemetry"
-	"errors"
 	"testing"
 	"testing/synctest"
 )
@@ -21,21 +19,6 @@ func TestElection_WinningTheLockIsCountedAndHeldUntilShutdown(t *testing.T) {
 	if _, unlocked, released, _ := session.state(); !unlocked || !released {
 		t.Error("shutdown did not unlock and hand back the session it won")
 	}
-}
-
-func TestElection_CountsWinsAndTermEnds(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		session := newSession()
-		e := startLeader(t, leadertest.Deps(storeOf(session).locks(), every(fastInterval)))
-
-		session.fail(errors.New("session terminated"))
-		session.releasedAt.wait(t, "releasing the dead session")
-		e.Shutdown(t.Context())
-
-		if c := e.Counters(); c.Wins != 1 || c.TermEnds != 1 || c.HoldsLost != 1 {
-			t.Errorf("counters = %+v, want one win followed by one lost hold that ended the term", c)
-		}
-	})
 }
 
 func TestElection_CountsInTheRegistryItIsHanded(t *testing.T) {

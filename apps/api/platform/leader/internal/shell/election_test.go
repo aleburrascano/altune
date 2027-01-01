@@ -787,22 +787,29 @@ func TestElection_LostRaceIsCountedWithoutWarning(t *testing.T) {
 
 type budgetKey struct{}
 
-func TestElection_ShutdownReleaseKeepsTheCallersValuesOnALiveContext(t *testing.T) {
+func TestElection_ShutdownReleasesOnAFreshDeadlineThatKeepsTheCallersValuesThoughTheCallerGaveUp(t *testing.T) {
 	session := newSession()
 	e, hand := startOnAManualClock(t, storeOf(session).locks())
-	parent, cancel := context.WithCancel(context.WithValue(t.Context(), budgetKey{}, "caller"))
+	gaveUp, cancel := context.WithCancel(context.WithValue(t.Context(), budgetKey{}, "caller"))
 	cancel()
 
-	hand.shutdown(t, e, parent)
+	hand.shutdown(t, e, gaveUp)
 
-	session.mu.Lock()
-	value, unlockErr := session.unlockValue, session.unlockCtxErr
-	session.mu.Unlock()
-	if unlockErr != nil {
-		t.Fatalf("release ran on an expired context: %v", unlockErr)
+	attempted, unlocked, released, unlockErr := session.state()
+	if !attempted {
+		t.Fatal("shutdown never attempted to release the advisory lock")
 	}
+	if unlockErr != nil || !unlocked {
+		t.Fatalf("unlock ran on the caller's cancelled context (unlocked %v, error %v), want a fresh deadline", unlocked, unlockErr)
+	}
+	if !released {
+		t.Fatal("the session was not handed back to the pool after the unlock")
+	}
+	session.mu.Lock()
+	value := session.unlockValue
+	session.mu.Unlock()
 	if value != "caller" {
-		t.Fatalf("release context value = %v, want the caller's value", value)
+		t.Fatalf("release context value = %v, want the caller's value %q", value, "caller")
 	}
 }
 
@@ -839,34 +846,6 @@ func TestElection_ShutdownReleaseBudgetRunsOnTheClockItIsHanded(t *testing.T) {
 		session.mu.Unlock()
 		if want := manualStart.Add(5 * time.Second); !deadline.Equal(want) {
 			t.Fatalf("release deadline on the handed clock = %v, want %v: exactly the 5s shutdownReleaseBudget after shutdown began", deadline, want)
-		}
-	})
-}
-
-func TestElection_ShutdownReleasesLockWithFreshDeadline(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		session := newSession()
-		s := storeOf(session)
-		e := newElection(t, leadertest.Deps(s.locks(), every(singleTick)))
-		e.Start(t.Context())
-		session.locked.wait(t, "winning the lock")
-
-		expired, cancel := context.WithCancel(t.Context())
-		cancel()
-		e.Shutdown(expired)
-
-		attempted, unlocked, released, unlockErr := session.state()
-		if !attempted {
-			t.Fatal("shutdown never attempted to release the advisory lock")
-		}
-		if unlockErr != nil {
-			t.Fatalf("unlock ran on an already-expired context: %v", unlockErr)
-		}
-		if !unlocked {
-			t.Fatal("advisory lock not released before the session went back to the pool")
-		}
-		if !released {
-			t.Fatal("the session was not handed back to the pool")
 		}
 	})
 }
@@ -1140,25 +1119,19 @@ func jsonRecord(t *testing.T, lines, event string) map[string]any {
 	return nil
 }
 
-func TestElection_SettleWindowOutlastsPredecessorDetection(t *testing.T) {
+func TestElection_LogsTheWinWithItsLockKeyAndItsSettleWindowInMilliseconds(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		logged := &logging.Capture{}
 		logger := slog.New(slog.NewJSONHandler(logged, &slog.HandlerOptions{Level: slog.LevelInfo}))
-		e := newElection(t, leadertest.Deps(storeOf(newSession()).locks(), every(fastInterval), func(d *leader.Deps) { d.Logger = logger }))
-		e.Start(t.Context())
-		if !awaitLeader(t, e, 5*time.Second) {
-			t.Fatal("election never settled into leadership")
-		}
-		e.Shutdown(t.Context())
+
+		runOneTick(t, storeOf(newSession()), func(d *leader.Deps) { d.Logger = logger })
 
 		won := jsonRecord(t, logged.String(), "leader.lock_won")
 		if won["lock_key"] != json.Number("8246113907441099") {
 			t.Errorf("the leader.lock_won record names lock_key %v, want the election's lock key 8246113907441099", won["lock_key"])
 		}
-		settleMs, ok := won["settle_ms"].(json.Number)
-		settle, err := settleMs.Int64()
-		if detection := predecessorDetectionIntervals * fastInterval; !ok || err != nil || time.Duration(settle)*time.Millisecond <= detection {
-			t.Fatalf("settle_ms = %v (%v), want a number of milliseconds longer than the predecessor's %v detection window", won["settle_ms"], err, detection)
+		if won["settle_ms"] != json.Number("9000000") {
+			t.Errorf("the leader.lock_won record has settle_ms %#v, want the number 9000000: 2.5 intervals of one hour in milliseconds", won["settle_ms"])
 		}
 	})
 }
