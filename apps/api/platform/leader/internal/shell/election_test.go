@@ -151,6 +151,7 @@ type session struct {
 	pingErr              error
 	pingWaitsForDeadline bool
 	unlockCtxErr         error
+	unlockErr            error
 	unlockBudget         time.Duration
 	unlockValue          any
 	unlockAttempted      bool
@@ -193,6 +194,9 @@ func (s *session) AdvisoryUnlock(ctx context.Context, _ int64) error {
 		s.unlockBudget = deadline.Sub(clock.Now())
 	}
 	s.unlockValue = ctx.Value(budgetKey{})
+	if s.unlockErr != nil {
+		return s.unlockErr
+	}
 	if err := ctx.Err(); err != nil {
 		s.unlockCtxErr = err
 		return err
@@ -321,6 +325,9 @@ func TestElection_PoolFailureIsLoggedAndCounted(t *testing.T) {
 	if !strings.Contains(logged.String(), "pool exhausted") {
 		t.Errorf("the acquire warning did not carry the cause, got: %q", logged.String())
 	}
+	if !strings.Contains(logged.String(), "stage=pool_acquire") || !strings.Contains(logged.String(), "key=8246113907441099") {
+		t.Errorf("the acquire warning did not name the pool_acquire stage and the key, got: %q", logged.String())
+	}
 	if c := e.Counters(); c.Attempts != 1 || c.Failures != 1 || c.Contended != 0 || c.Wins != 0 {
 		t.Errorf("counters = %+v, want one attempt counted as a failure, not as contention", c)
 	}
@@ -335,6 +342,9 @@ func TestElection_LockQueryFailureIsLoggedAndCounted(t *testing.T) {
 
 	if !strings.Contains(logged.String(), "leader.acquire_failed") {
 		t.Errorf("a failed lock query emitted no warning, got: %q", logged.String())
+	}
+	if !strings.Contains(logged.String(), "stage=advisory_lock") || !strings.Contains(logged.String(), "connection reset by peer") || !strings.Contains(logged.String(), "key=8246113907441099") {
+		t.Errorf("the acquire warning did not name the advisory_lock stage, the cause and the key, got: %q", logged.String())
 	}
 	if c := e.Counters(); c.Attempts != 1 || c.Failures != 1 || c.Contended != 0 || c.Wins != 0 {
 		t.Errorf("counters = %+v, want the failed lock query counted as a failure", c)
@@ -850,5 +860,119 @@ func TestElection_ShutdownDuringVerifyReleasesLockWithoutLostWarning(t *testing.
 	}
 	if got := e.Counters().HoldsLost; got != 0 {
 		t.Fatalf("HoldsLost = %d, want 0: shutting down is not losing the lease", got)
+	}
+}
+
+type hangingStore struct{}
+
+func (hangingStore) acquire(ctx context.Context) (lockConn, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func TestElection_StuckAcquireIsCutAtTheIntervalAndCounted(t *testing.T) {
+	logged := captureWarnings(t)
+	e := startElection(t, shell.AdaptLocks(hangingStore{}.acquire), fastInterval)
+
+	timingtest.Until(t, 2*time.Second, "a hung pool acquire to be cut at its deadline", func() bool {
+		return e.Counters().Failures >= 1
+	})
+
+	if !strings.Contains(logged.String(), "stage=pool_acquire") || !strings.Contains(logged.String(), "deadline exceeded") {
+		t.Errorf("the cut acquire was not warned as a pool_acquire deadline, got: %q", logged.String())
+	}
+}
+
+func TestElection_FailedUnlockIsLogged(t *testing.T) {
+	logged := captureWarnings(t)
+	conn := newSession()
+	conn.unlockErr = errors.New("unlock refused")
+
+	runOneTick(t, storeOf(conn))
+
+	if !strings.Contains(logged.String(), "leader.unlock_failed") || !strings.Contains(logged.String(), "unlock refused") {
+		t.Errorf("a failed unlock at shutdown was not warned with its cause, got: %q", logged.String())
+	}
+}
+
+func TestElection_ShutdownCancelsIssuedLeaderContexts(t *testing.T) {
+	e := newElection(t, storeOf(newSession()).locks(), testKey, fastInterval)
+	e.Start(t.Context())
+	if !awaitLeader(t, e, 5*time.Second) {
+		t.Fatal("election never settled into leadership")
+	}
+	jobCtx, release, ok := e.LeaderContext(t.Context())
+	if !ok {
+		t.Fatal("settled leader was refused a LeaderContext")
+	}
+	defer release()
+
+	e.Shutdown(t.Context())
+
+	if cause := context.Cause(jobCtx); !errors.Is(cause, core.ErrLeadershipLost) {
+		t.Fatalf("job context cause after shutdown = %v, want ErrLeadershipLost", cause)
+	}
+}
+
+type fakeTicker struct {
+	mu      sync.Mutex
+	stopped bool
+}
+
+func (f *fakeTicker) start(time.Duration) (<-chan time.Time, func()) {
+	return make(chan time.Time), func() {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.stopped = true
+	}
+}
+
+func (f *fakeTicker) wasStopped() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.stopped
+}
+
+type fakeTimer struct {
+	mu      sync.Mutex
+	started bool
+	stopped bool
+}
+
+func (f *fakeTimer) start(time.Duration) (<-chan time.Time, func() bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.started = true
+	return make(chan time.Time), func() bool {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.stopped = true
+		return true
+	}
+}
+
+func (f *fakeTimer) state() (started, stopped bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.started, f.stopped
+}
+
+func TestElection_ShutdownStopsTheTickerAndTheWaitTimer(t *testing.T) {
+	ticker, timer := &fakeTicker{}, &fakeTimer{}
+	conn := newSession()
+	e, err := shell.NewElection(storeOf(conn).locks(), testKey, fastInterval, clock.Now, timer.start, ticker.start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Start(t.Context())
+	conn.locked.wait(t, 2*time.Second, "the first lock attempt")
+
+	e.Shutdown(t.Context())
+
+	if !ticker.wasStopped() {
+		t.Error("shutdown left the election's ticker running")
+	}
+	if started, stopped := timer.state(); !started || !stopped {
+		t.Errorf("shutdown's wait timer: started %v, stopped %v, want both", started, stopped)
 	}
 }
