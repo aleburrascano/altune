@@ -40,8 +40,10 @@ type Election struct {
 	won  chan struct{}
 	once sync.Once
 
-	loopDone chan struct{}
-	runner   background.Background
+	lifecycle sync.Mutex
+	stopped   bool
+	loopDone  chan struct{}
+	runner    background.Background
 }
 
 var (
@@ -112,6 +114,11 @@ func (e *Election) Await(ctx context.Context) bool {
 }
 
 func (e *Election) Start(ctx context.Context) {
+	e.lifecycle.Lock()
+	defer e.lifecycle.Unlock()
+	if e.stopped || e.loopDone != nil {
+		return
+	}
 	done := make(chan struct{})
 	e.loopDone = done
 	e.runner.Spawn(ctx, func(loopCtx context.Context) {
@@ -260,8 +267,12 @@ func (e *Election) detach() ports.LockSession {
 }
 
 func (e *Election) Shutdown(ctx context.Context) {
+	e.lifecycle.Lock()
+	e.stopped = true
+	loopDone := e.loopDone
+	e.lifecycle.Unlock()
 	e.runner.Shutdown(ctx)
-	if !e.loopExited(shutdownLoopBudget) {
+	if !e.loopExited(loopDone, shutdownLoopBudget) {
 		slog.WarnContext(ctx, "leader.release_skipped", "key", e.key, "waited", shutdownLoopBudget.String())
 		return
 	}
@@ -270,14 +281,14 @@ func (e *Election) Shutdown(ctx context.Context) {
 	e.release(releaseCtx)
 }
 
-func (e *Election) loopExited(within time.Duration) bool {
-	if e.loopDone == nil {
+func (e *Election) loopExited(loopDone <-chan struct{}, within time.Duration) bool {
+	if loopDone == nil {
 		return true
 	}
 	expired, stop := e.newTimer(within)
 	defer stop()
 	select {
-	case <-e.loopDone:
+	case <-loopDone:
 		return true
 	case <-expired:
 		return false
