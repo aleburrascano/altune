@@ -86,7 +86,7 @@ func NewElection(d Deps) (*Election, error) {
 		return nil, core.ErrMetricsRequired
 	}
 	return &Election{
-		locks:     d.Locks,
+		locks:     measuredLocks{store: d.Locks, metrics: newLockMetrics(d.Metrics, d.Now)},
 		key:       d.Key,
 		interval:  interval,
 		now:       d.Now,
