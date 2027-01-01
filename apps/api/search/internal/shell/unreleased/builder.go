@@ -28,8 +28,7 @@ var (
 	ErrLaneRequired     = errors.New("unreleased builder: a lane is required")
 	ErrClockRequired    = errors.New("unreleased: a clock is required")
 	ErrLoggerRequired   = errors.New("unreleased: a logger is required")
-
-	errBuildEnded = errors.New("unreleased builder: the build's deadline ended it")
+	ErrBuildEnded       = errors.New("unreleased builder: the build's deadline ended it")
 )
 
 type BuilderDeps struct {
@@ -44,6 +43,7 @@ type BuilderDeps struct {
 	Now      clock.Func
 	Logger   *slog.Logger
 	Deadline time.Duration
+	Bound    func(context.Context) (context.Context, context.CancelFunc)
 }
 
 type Built struct {
@@ -80,7 +80,14 @@ func NewBuilder(d BuilderDeps) (*Builder, error) {
 		return nil, ErrLoggerRequired
 	}
 	d.Deadline = cmp.Or(d.Deadline, unreleased.BuildDeadline)
+	if d.Bound == nil {
+		d.Bound = d.withDeadline
+	}
 	return &Builder{d: d}, nil
+}
+
+func (d BuilderDeps) withDeadline(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeoutCause(ctx, d.Deadline, ErrBuildEnded)
 }
 
 type buildRun struct {
@@ -91,7 +98,7 @@ type buildRun struct {
 }
 
 func (b *Builder) Build(ctx context.Context, channel artist.Channel) (Built, error) {
-	ctx, cancel := context.WithTimeoutCause(ctx, b.d.Deadline, errBuildEnded)
+	ctx, cancel := b.d.Bound(ctx)
 	defer cancel()
 	built, err := b.build(ctx, channel)
 	if err != nil {
@@ -244,7 +251,7 @@ func (b *Builder) details(ctx context.Context, run *buildRun, wanted []core.Geni
 
 func stopped(ctx context.Context) error {
 	cause := context.Cause(ctx)
-	if cause == nil || errors.Is(cause, errBuildEnded) {
+	if cause == nil || errors.Is(cause, ErrBuildEnded) {
 		return nil
 	}
 	return fmt.Errorf("the build was stopped: %w", cause)
