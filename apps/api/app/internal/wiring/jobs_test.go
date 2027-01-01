@@ -4,6 +4,7 @@ import (
 	"altune/api/app/internal/jobs"
 	"altune/api/app/internal/wiring"
 	"altune/api/platform/leader"
+	"altune/api/search/searchtest"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/config"
@@ -208,6 +209,16 @@ func TestAcquisitionUpgrade_NoSchedulerStartsNoUpgrade(t *testing.T) {
 
 	if logged := assembleLogging(t, cfg).logs.String(); strings.Contains(logged, "acquisition upgrade started") {
 		t.Errorf("the acquisition upgrade started without a scheduler to upgrade through:\n%s", logged)
+	}
+}
+
+const unreleasedSaveRoom = 10 * time.Second
+
+func TestSearchUnreleasedBuild_TheBuildEndsWithRoomToSaveBeforeTheRunBudget(t *testing.T) {
+	budget := background.RunBudget(wiring.SearchUnreleasedBuildInterval)
+
+	if end := searchtest.UnreleasedBuildDeadline + unreleasedSaveRoom; end > budget {
+		t.Errorf("the build's own deadline %v plus %v to save ends at %v, past the job's run budget %v: the budget would throw every slow build away", searchtest.UnreleasedBuildDeadline, unreleasedSaveRoom, end, budget)
 	}
 }
 
