@@ -44,15 +44,6 @@ type Election struct {
 	runner    background.Background
 }
 
-var (
-	errClockRequired   = errors.New("leader: an election needs a clock")
-	errTimerRequired   = errors.New("leader: an election needs a timer")
-	errTickerRequired  = errors.New("leader: an election needs a ticker")
-	errLocksRequired   = errors.New("leader: an election needs a lock store")
-	errIntervalTooLow  = errors.New("leader: an election needs an interval above zero")
-	errIntervalTooHigh = fmt.Errorf("leader: an election needs an interval of at most %v", core.MaxInterval)
-)
-
 type Deps struct {
 	Locks     ports.LockStore
 	Key       int64
@@ -64,23 +55,23 @@ type Deps struct {
 
 func NewElection(d Deps) (*Election, error) {
 	if d.Locks == nil {
-		return nil, fmt.Errorf("NewElection: %w", errLocksRequired)
+		return nil, core.ErrLocksRequired
 	}
 	if d.Interval <= 0 {
-		return nil, fmt.Errorf("NewElection: %w (got %v)", errIntervalTooLow, d.Interval)
+		return nil, fmt.Errorf("%w (got %v)", core.ErrIntervalTooLow, d.Interval)
 	}
 	interval, ok := core.NewInterval(d.Interval)
 	if !ok {
-		return nil, fmt.Errorf("NewElection: %w (got %v)", errIntervalTooHigh, d.Interval)
+		return nil, fmt.Errorf("%w (got %v)", core.ErrIntervalTooHigh, d.Interval)
 	}
 	if d.Now == nil {
-		return nil, fmt.Errorf("NewElection: %w", errClockRequired)
+		return nil, core.ErrClockRequired
 	}
 	if d.NewTimer == nil {
-		return nil, fmt.Errorf("NewElection: %w", errTimerRequired)
+		return nil, core.ErrTimerRequired
 	}
 	if d.NewTicker == nil {
-		return nil, fmt.Errorf("NewElection: %w", errTickerRequired)
+		return nil, core.ErrTickerRequired
 	}
 	return &Election{
 		locks:     d.Locks,
