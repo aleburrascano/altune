@@ -8,9 +8,11 @@ import (
 	"go/token"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -170,12 +172,7 @@ func printSummary(w io.Writer, shown []violation) {
 	for _, v := range shown {
 		counts[v.module]++
 	}
-	keys := make([]string, 0, len(counts))
-	for k := range counts {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	for _, k := range keys {
+	for _, k := range sortedKeys(counts) {
 		say(w, "%6d  %s\n", counts[k], k)
 	}
 }
@@ -741,11 +738,6 @@ func (l *linter) check() {
 	}
 }
 
-func sortedKeys(set map[string]bool) []string {
-	keys := make([]string, 0, len(set))
-	for k := range set {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
+func sortedKeys[V any](set map[string]V) []string {
+	return slices.Sorted(maps.Keys(set))
 }
