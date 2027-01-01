@@ -178,6 +178,8 @@ func (s *store) acquire(ctx context.Context, _ leader.LockKey) (leader.LockSessi
 
 func (s *store) locks() leader.LockStore { return acquireFunc(s.acquire) }
 
+type sessionCalls struct{ unlocks, releases, discards int }
+
 type fakeSession struct {
 	mu                     sync.Mutex
 	lockLost               bool
@@ -190,10 +192,8 @@ type fakeSession struct {
 	unlockErr              error
 	unlockDeadline         time.Time
 	unlockValue            any
-	unlockAttempted        bool
+	calls                  sessionCalls
 	unlocked               bool
-	released               bool
-	discarded              bool
 
 	locked     *signal
 	pinged     *signal
@@ -240,7 +240,7 @@ func (s *fakeSession) Unlock(ctx context.Context) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.unlockAttempted = true
+	s.calls.unlocks++
 	if deadline, ok := ctx.Deadline(); ok {
 		s.unlockDeadline = deadline
 	}
@@ -258,14 +258,14 @@ func (s *fakeSession) Unlock(ctx context.Context) error {
 
 func (s *fakeSession) Release() {
 	s.mu.Lock()
-	s.released = true
+	s.calls.releases++
 	s.mu.Unlock()
 	s.releasedAt.fire()
 }
 
 func (s *fakeSession) Discard(context.Context) error {
 	s.mu.Lock()
-	s.discarded = true
+	s.calls.discards++
 	s.mu.Unlock()
 	s.releasedAt.fire()
 	return nil
@@ -274,13 +274,13 @@ func (s *fakeSession) Discard(context.Context) error {
 func (s *fakeSession) wasReleased() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.released
+	return s.calls.releases > 0
 }
 
 func (s *fakeSession) wasDiscarded() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.discarded
+	return s.calls.discards > 0
 }
 
 func (s *fakeSession) fail(err error) {
@@ -307,7 +307,13 @@ func (s *fakeSession) heal() {
 func (s *fakeSession) state() (unlockAttempted, unlocked, released bool, unlockCtxErr error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.unlockAttempted, s.unlocked, s.released, s.unlockCtxErr
+	return s.calls.unlocks > 0, s.unlocked, s.calls.releases > 0, s.unlockCtxErr
+}
+
+func (s *fakeSession) callsMade() sessionCalls {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.calls
 }
 
 func captureWarnings() (*logging.Capture, func(*leader.Deps)) {
@@ -1260,6 +1266,22 @@ func TestElection_StartTwiceStillReleasesTheLockAtShutdown(t *testing.T) {
 		}
 		if strings.Contains(logged.String(), "leader.release_skipped") {
 			t.Errorf("a second Start made shutdown skip the release, got: %q", logged.String())
+		}
+	})
+}
+
+func TestElection_ASecondShutdownMakesNoSecondUnlockReleaseOrDiscard(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		session := newSession()
+		e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(singleTick)))
+		e.Start(t.Context())
+		session.locked.wait(t, "winning the lock")
+		e.Shutdown(t.Context())
+
+		e.Shutdown(t.Context())
+
+		if got, want := session.callsMade(), (sessionCalls{unlocks: 1, releases: 1}); got != want {
+			t.Errorf("after two Shutdowns the session saw %+v, want %+v: the second Shutdown must touch it no more", got, want)
 		}
 	})
 }

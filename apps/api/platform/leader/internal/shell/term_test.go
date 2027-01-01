@@ -67,6 +67,39 @@ func TestElection_ReleasedLeaderContextEndsOnlyThatJob(t *testing.T) {
 	})
 }
 
+func TestElection_ReleasingALeaderContextTwiceOrAfterItsTermEndedEndsNoOtherContext(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		session := newSession()
+		e := startLeader(t, leadertest.Deps(storeOf(session).locks(), every(fastInterval)))
+		_, releaseTwice, _ := e.LeaderContext(t.Context())
+		lastTermCtx, releaseLate, _ := e.LeaderContext(t.Context())
+		releaseTwice()
+		releaseTwice()
+		session.fail(errors.New("session terminated"))
+		waitFor(t, lastTermCtx.Done(), "the end of the term")
+		session.heal()
+		if !awaitLeader(t, e, 5*time.Second) {
+			t.Fatal("no second term after the lock was free again")
+		}
+		nextTermCtx, releaseNext, ok := e.LeaderContext(t.Context())
+		if !ok {
+			t.Fatal("the second term refused a LeaderContext")
+		}
+		defer releaseNext()
+
+		releaseLate()
+		releaseLate()
+		releaseTwice()
+
+		if cause := context.Cause(lastTermCtx); !errors.Is(cause, leadertest.ErrLeadershipLost) {
+			t.Errorf("a release after the term ended changed its cause to %v, want ErrLeadershipLost", cause)
+		}
+		if nextTermCtx.Err() != nil {
+			t.Errorf("releasing contexts of the last term twice ended a context of the next term: %v", context.Cause(nextTermCtx))
+		}
+	})
+}
+
 func heapInUse() uint64 {
 	runtime.GC()
 	var m runtime.MemStats
