@@ -217,7 +217,7 @@ func TestViolationsAreOrderedByFileThenLine(t *testing.T) {
 	var places []string
 	for line := range strings.Lines(out) {
 		if place, _, found := strings.Cut(line, ": table:"); found {
-			places = append(places, place)
+			places = append(places, strings.TrimPrefix(place, dir+"/"))
 		}
 	}
 	if got := strings.Join(places, " "); got != "migrations/004.sql:1 migrations/004.sql:2 migrations/005.sql:1" {
@@ -445,6 +445,40 @@ func TestARootFolderNamedLikeASkippedFolderIsStillRead(t *testing.T) {
 
 	if code != 1 || !strings.Contains(out, "other writes table tracks, which module feat owns") {
 		t.Fatalf("exit = %d, want 1 naming the write:\n%s", code, out)
+	}
+}
+
+func TestEveryPlaceIsPrintedUnderTheFolderGiven(t *testing.T) {
+	dir := newTree(t)
+	writeFile(t, dir, "migrations/004.sql", "CREATE TABLE orphans (id int);\n")
+	writeFile(t, dir, retiringPath, "old_stuff #4481\n")
+	writeFile(t, dir, "other/s.go", "package other\n\nconst q = `UPDATE tracks SET x = 1`\n")
+
+	_, out, _ := lint(t, dir)
+
+	for _, place := range []string{"migrations/004.sql:1: table:", retiringPath + ":1: retiring:", "other/s.go:3: table:"} {
+		if !strings.Contains(out, filepath.Join(dir, place)) {
+			t.Errorf("no %s under %s:\n%s", place, dir, out)
+		}
+	}
+}
+
+func TestAFolderItCannotListExitsTwoNamingIt(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a folder whatever its mode")
+	}
+	dir := newTree(t)
+	locked := filepath.Join(dir, "locked")
+	writeFile(t, dir, "locked/locked.go", "package locked\n")
+	if err := os.Chmod(locked, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o750) })
+
+	code, _, stderr := lint(t, dir)
+
+	if code != 2 || !strings.Contains(stderr, "lintarch: read dir "+locked) {
+		t.Fatalf("exit = %d, stderr %q", code, stderr)
 	}
 }
 

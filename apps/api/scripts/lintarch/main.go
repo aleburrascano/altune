@@ -237,13 +237,18 @@ func (l *linter) isRetiring(table string) bool {
 func discoverGroups(root string) (map[string]bool, error) {
 	top, err := os.ReadDir(root)
 	if err != nil {
-		return nil, fmt.Errorf("read dir: %w", err)
+		return nil, fmt.Errorf("read dir %s: %w", root, err)
 	}
 	groups := map[string]bool{}
 	for _, e := range top {
-		if e.IsDir() && isModuleDir(e.Name()) && isGroup(filepath.Join(root, e.Name())) {
-			groups[e.Name()] = true
+		if !e.IsDir() || !isModuleDir(e.Name()) {
+			continue
 		}
+		group, err := isGroup(filepath.Join(root, e.Name()))
+		if err != nil {
+			return nil, err
+		}
+		groups[e.Name()] = group
 	}
 	return groups, nil
 }
@@ -254,17 +259,17 @@ func isModuleDir(name string) bool {
 	return !programDirs[name] && !strings.HasPrefix(name, ".") && !strings.HasPrefix(name, "_")
 }
 
-func isGroup(dir string) bool {
+func isGroup(dir string) (bool, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return false
+		return false, fmt.Errorf("read dir %s: %w", dir, err)
 	}
 	for _, e := range entries {
 		if e.IsDir() && e.Name() == "internal" || !e.IsDir() && strings.HasSuffix(e.Name(), ".go") {
-			return false
+			return false, nil
 		}
 	}
-	return true
+	return true, nil
 }
 
 var sqlComment = regexp.MustCompile(`(?s)--[^\n]*|/\*.*?\*/`)
@@ -704,27 +709,20 @@ func (l *linter) checkCreatedTables() {
 			continue
 		}
 		at := l.created[table]
-		l.add(l.relative(at.file), at.line, "table", "migrations", fmt.Sprintf("a migration creates table %s, but no module has an adapters/persistence/*_repo.go that writes it; give the module that owns the table a repo file there, or drop the table", table))
+		l.add(at.file, at.line, "table", "migrations", fmt.Sprintf("a migration creates table %s, but no module has an adapters/persistence/*_repo.go that writes it; give the module that owns the table a repo file there, or drop the table", table))
 	}
-}
-
-func (l *linter) relative(file string) string {
-	rel, err := filepath.Rel(l.root, file)
-	if err != nil {
-		return file
-	}
-	return filepath.ToSlash(rel)
 }
 
 func (l *linter) checkRetiring() {
+	file := filepath.Join(l.root, retiringList)
 	for _, entry := range l.retiring {
 		switch writers := sortedKeys(l.owners[entry.table]); {
 		case entry.table == "":
-			l.add(retiringList, entry.line, "retiring", "scripts", "a line is a table and the ticket that stops its writes, such as `search_models #4481`")
+			l.add(file, entry.line, "retiring", "scripts", "a line is a table and the ticket that stops its writes, such as `search_models #4481`")
 		case !l.tables[entry.table]:
-			l.add(retiringList, entry.line, "retiring", "scripts", fmt.Sprintf("%s is listed as kept for a rollback, but no migration leaves it; remove the line", entry.table))
+			l.add(file, entry.line, "retiring", "scripts", fmt.Sprintf("%s is listed as kept for a rollback, but no migration leaves it; remove the line", entry.table))
 		case len(writers) > 0:
-			l.add(retiringList, entry.line, "retiring", "scripts", fmt.Sprintf("%s is listed as kept for a rollback, but %s writes it; remove the line", entry.table, strings.Join(writers, ", ")))
+			l.add(file, entry.line, "retiring", "scripts", fmt.Sprintf("%s is listed as kept for a rollback, but %s writes it; remove the line", entry.table, strings.Join(writers, ", ")))
 		}
 	}
 }
