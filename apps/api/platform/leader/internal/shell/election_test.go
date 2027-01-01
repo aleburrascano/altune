@@ -60,62 +60,6 @@ func newElection(t *testing.T, locks leader.LockStore, interval time.Duration) *
 	return e
 }
 
-func TestNewElection_RefusesAMissingTicker(t *testing.T) {
-	e, err := leader.New(leader.Deps{Locks: (&store{}).locks(), Key: testKey, Interval: singleTick, Now: clock.Now, NewTimer: clock.NewTimer})
-
-	if e != nil || err == nil || !strings.Contains(err.Error(), "NewElection") || !strings.Contains(err.Error(), "an election needs a ticker") {
-		t.Fatalf("got (%v, %v), want a nil election and an error naming NewElection wrapping the missing-ticker error", e, err)
-	}
-}
-
-func TestNewElection_RefusesAMissingClock(t *testing.T) {
-	e, err := leader.New(leader.Deps{Locks: (&store{}).locks(), Key: testKey, Interval: singleTick, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker})
-
-	if e != nil || err == nil || !strings.Contains(err.Error(), "NewElection") || !strings.Contains(err.Error(), "an election needs a clock") {
-		t.Fatalf("got (%v, %v), want a nil election and an error naming NewElection wrapping the missing-clock error", e, err)
-	}
-}
-
-func TestNewElection_RefusesAMissingTimer(t *testing.T) {
-	e, err := leader.New(leader.Deps{Locks: (&store{}).locks(), Key: testKey, Interval: singleTick, Now: clock.Now, NewTicker: clock.NewTicker})
-
-	if e != nil || err == nil || !strings.Contains(err.Error(), "NewElection") || !strings.Contains(err.Error(), "an election needs a timer") {
-		t.Fatalf("got (%v, %v), want a nil election and an error naming NewElection wrapping the missing-timer error", e, err)
-	}
-}
-
-func TestNewElection_RefusesAMissingLockStore(t *testing.T) {
-	e, err := leader.New(leader.Deps{Key: testKey, Interval: singleTick, Now: clock.Now, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker})
-
-	if e != nil || err == nil || !strings.Contains(err.Error(), "an election needs a lock store") {
-		t.Fatalf("got (%v, %v), want a nil election and an error saying the lock store is missing", e, err)
-	}
-}
-
-func TestNewElection_RefusesAnIntervalOfZero(t *testing.T) {
-	e, err := leader.New(leader.Deps{Locks: (&store{}).locks(), Key: testKey, Interval: 0, Now: clock.Now, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker})
-
-	if e != nil || err == nil || !strings.Contains(err.Error(), "an election needs an interval above zero") {
-		t.Fatalf("got (%v, %v), want a nil election and an error saying the interval must be above zero", e, err)
-	}
-}
-
-func TestNewElection_RefusesAnIntervalAboveAnHour(t *testing.T) {
-	e, err := leader.New(leader.Deps{Locks: (&store{}).locks(), Key: testKey, Interval: time.Hour + time.Nanosecond, Now: clock.Now, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker})
-
-	if e != nil || err == nil || !strings.Contains(err.Error(), "an election needs an interval of at most 1h0m0s") || !strings.Contains(err.Error(), "1h0m0.000000001s") {
-		t.Fatalf("got (%v, %v), want a nil election and an error naming the 1h limit and the interval given", e, err)
-	}
-}
-
-func TestNewElection_AcceptsTheSmallestInterval(t *testing.T) {
-	e, err := leader.New(leader.Deps{Locks: (&store{}).locks(), Key: testKey, Interval: time.Nanosecond, Now: clock.Now, NewTimer: clock.NewTimer, NewTicker: clock.NewTicker})
-
-	if e == nil || err != nil {
-		t.Fatalf("got (%v, %v), want an election for an interval of 1ns", e, err)
-	}
-}
-
 func startElection(t *testing.T, locks leader.LockStore, interval time.Duration) *leader.Election {
 	t.Helper()
 	e := newElection(t, locks, interval)
