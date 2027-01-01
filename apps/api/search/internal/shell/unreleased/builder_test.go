@@ -518,11 +518,13 @@ func (e endingDetails) SaveDetail(ctx context.Context, song unreleased.GeniusID,
 
 type countedSheets struct {
 	*memory.UnreleasedSources
-	asked *int
+	afterStop *int
 }
 
 func (c countedSheets) SheetSongs(ctx context.Context, name string) ([]unreleased.Song, bool, error) {
-	*c.asked++
+	if ctx.Err() != nil {
+		*c.afterStop++
+	}
 	songs, complete, err := c.UnreleasedSources.SheetSongs(ctx, name)
 	if err != nil {
 		return nil, false, fmt.Errorf("read the sheets: %w", err)
@@ -585,21 +587,48 @@ func TestBuilder_TheDetailsStopAtTheBuildsEndAndLogItOnce(t *testing.T) {
 	})
 }
 
+func TestBuilder_ABuildItsOwnDeadlineEndsStillHasItsSheetSongs(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		rig := newBuildRig(t)
+		rig.linked(t, fullArtist())
+		start := clock.Now()
+
+		built, err := rig.builderOutOfTimeAfterOneDetail(t, &bytes.Buffer{}).Build(t.Context(), radiohead)
+		if err != nil {
+			t.Fatalf("Build: %v; want the partial build its own deadline ended", err)
+		}
+
+		var sheetSongs []string
+		for _, s := range built.Songs {
+			if s.Sheet {
+				sheetSongs = append(sheetSongs, s.Title)
+			}
+		}
+		slices.Sort(sheetSongs)
+		if ended := clock.Now().Sub(start); ended != unreleased.BuildDeadline || built.Complete {
+			t.Errorf("the build ended after %v, complete %v; want its own %v deadline to end it partial", ended, built.Complete, unreleased.BuildDeadline)
+		}
+		if want := []string{"Big Boots", "Lift"}; !slices.Equal(sheetSongs, want) {
+			t.Errorf("sheet songs = %q, want %q, so a partial build still shows the fan-sheet songs", sheetSongs, want)
+		}
+	})
+}
+
 func TestBuilder_ABuildItsCallerStopsReturnsTheStopAndNoBuild(t *testing.T) {
 	rig := newBuildRig(t)
 	rig.linked(t, fullArtist())
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
 
-	asked := 0
+	afterStop := 0
 
-	built, err := rig.builderEndingAfterOneDetail(t, stop, countedSheets{rig.sources, &asked}).Build(ctx, radiohead)
+	built, err := rig.builderEndingAfterOneDetail(t, stop, countedSheets{rig.sources, &afterStop}).Build(ctx, radiohead)
 
 	if !errors.Is(err, context.Canceled) || built.Name != "" || len(built.Songs) != 0 {
 		t.Errorf("Build = %q with %d songs, %v; want no build and the caller's stop", built.Name, len(built.Songs), err)
 	}
-	if asked != 0 {
-		t.Errorf("sheet reads = %d, want none after the caller stopped the build", asked)
+	if afterStop != 0 {
+		t.Errorf("sheet reads after the stop = %d, want none after the caller stopped the build", afterStop)
 	}
 }
 

@@ -110,18 +110,19 @@ func (b *Builder) build(ctx context.Context, channel artist.Channel) (Built, err
 	run := &buildRun{links: links, name: catalog.Name, complete: true}
 	if !linked {
 		run.released = unreleased.NewReleased(slices.Clone(catalog.Titles), catalog.Albums)
-		return b.withSheets(outside, run, nil), nil
+		return assembled(run, nil, b.sheetSongs(outside, run)), nil
 	}
 	credited, err := b.creditedTitles(outside, run)
 	if err != nil {
 		return Built{}, err
 	}
 	run.released = unreleased.NewReleased(append(slices.Clone(catalog.Titles), credited...), catalog.Albums)
+	sheets := b.sheetSongs(outside, run)
 	genius, err := b.geniusSongs(outside, run)
 	if err != nil {
 		return Built{}, err
 	}
-	return b.withSheets(outside, run, genius), nil
+	return assembled(run, genius, sheets), nil
 }
 
 func (b *Builder) readLinks(ctx context.Context, channel artist.Channel) (store.ArtistFacts, bool, error) {
@@ -141,7 +142,7 @@ func (b *Builder) readLinks(ctx context.Context, channel artist.Channel) (store.
 	return links, linked, nil
 }
 
-func (b *Builder) withSheets(ctx context.Context, run *buildRun, genius []unreleased.Song) Built {
+func (b *Builder) sheetSongs(ctx context.Context, run *buildRun) []unreleased.Song {
 	sheets, complete, err := b.d.Sheets.SheetSongs(ctx, run.name)
 	if err != nil {
 		b.partial(ctx, run, "sheet_songs", err)
@@ -149,6 +150,10 @@ func (b *Builder) withSheets(ctx context.Context, run *buildRun, genius []unrele
 	if !complete {
 		run.complete = false
 	}
+	return sheets
+}
+
+func assembled(run *buildRun, genius, sheets []unreleased.Song) Built {
 	return Built{Name: run.name, Songs: unreleased.Assemble(genius, sheets, run.released), Complete: run.complete}
 }
 
