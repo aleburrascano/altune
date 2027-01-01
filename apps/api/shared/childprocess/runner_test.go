@@ -5,6 +5,7 @@ import (
 	"altune/api/shared/clock"
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -23,6 +24,76 @@ func TestRunWithEnv_GivesTheChildExactlyTheEnvironmentItWasHanded(t *testing.T) 
 
 	if err != nil || stdout != "yes|" {
 		t.Fatalf("got %q err %v, want the given variable and none of the parent's", stdout, err)
+	}
+}
+
+func childEnvironment(t *testing.T) map[string]string {
+	t.Helper()
+	stdout, _, err := childprocess.Run(boundedContext(t), "env")
+	if err != nil {
+		t.Fatalf("env failed: %v", err)
+	}
+	vars := map[string]string{}
+	for _, line := range strings.Split(stdout, "\n") {
+		if name, value, ok := strings.Cut(line, "="); ok {
+			vars[name] = value
+		}
+	}
+	return vars
+}
+
+func TestRun_KeepsTheServersSecretsFromTheChild(t *testing.T) {
+	t.Setenv("ACOUSTID_API_KEY", "made-up-acoustid-key")
+	t.Setenv("DATABASE_URL", "postgres://made-up-user:made-up-password@made-up-host/made-up-db")
+	t.Setenv("AUTH_JWKS_URL", "https://made-up.example/jwks")
+
+	vars := childEnvironment(t)
+
+	for _, name := range []string{"ACOUSTID_API_KEY", "DATABASE_URL", "AUTH_JWKS_URL"} {
+		if _, leaked := vars[name]; leaked {
+			t.Errorf("the child saw %q, want only the allowed variables", name)
+		}
+	}
+}
+
+func TestRun_PassesTheChildTheVariablesItsToolsNeed(t *testing.T) {
+	want := map[string]string{
+		"PATH":           "/usr/local/bin:/usr/bin:/bin",
+		"HOME":           "/made-up/home",
+		"TMPDIR":         "/made-up/tmp",
+		"LANG":           "C.UTF-8",
+		"LC_ALL":         "C.UTF-8",
+		"LC_CTYPE":       "C.UTF-8",
+		"XDG_CACHE_HOME": "/made-up/cache",
+		"HTTP_PROXY":     "http://made-up-proxy:3128",
+		"HTTPS_PROXY":    "http://made-up-proxy:3128",
+		"NO_PROXY":       "localhost",
+		"http_proxy":     "http://made-up-proxy:3128",
+		"https_proxy":    "http://made-up-proxy:3128",
+		"no_proxy":       "localhost",
+		"ALL_PROXY":      "socks5://made-up-proxy:1080",
+		"all_proxy":      "socks5://made-up-proxy:1080",
+	}
+	for name, value := range want {
+		t.Setenv(name, value)
+	}
+
+	vars := childEnvironment(t)
+
+	for name, value := range want {
+		if vars[name] != value {
+			t.Errorf("the child saw %s=%q, want %q", name, vars[name], value)
+		}
+	}
+}
+
+func TestRunWithEnv_GivesTheChildNothingWhenHandedNil(t *testing.T) {
+	t.Setenv("CHILDPROCESS_INHERITED", "leaked")
+
+	stdout, _, err := childprocess.RunWithEnv(boundedContext(t), nil, "/bin/sh", "-c", `printf '%s' "$CHILDPROCESS_INHERITED"`)
+
+	if err != nil || stdout != "" {
+		t.Fatalf("got %q err %v, want none of the parent's variables", stdout, err)
 	}
 }
 

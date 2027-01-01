@@ -328,6 +328,10 @@ linters:
         linters:
           - forbidigo
         text: 'use of `exec\.'
+      - path: ^shared/childprocess/runner\.go$
+        linters:
+          - forbidigo
+        text: 'use of `os\.Environ`'
       - path: ^shared/logging/|/[^/]*test/
         linters:
           - forbidigo

@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os"
 	"os/exec"
+	"strings"
 	"time"
 )
 
@@ -29,7 +31,7 @@ func Run(ctx context.Context, name string, args ...string) (stdout, stderr strin
 }
 
 func RunCapture(ctx context.Context, name string, args ...string) (stdout, stderr string, stdoutTruncated bool, err error) {
-	return runCapture(ctx, nil, name, args...)
+	return runCapture(ctx, allowedEnvironment(os.Environ()), name, args...)
 }
 
 func RunWithEnv(ctx context.Context, env []string, name string, args ...string) (stdout, stderr string, err error) {
@@ -41,7 +43,7 @@ func runCapture(ctx context.Context, env []string, name string, args ...string) 
 	boundedCtx, cancel := withDefaultTimeout(ctx)
 	defer cancel()
 	cmd := exec.CommandContext(boundedCtx, name, args...)
-	cmd.Env = env
+	cmd.Env = exactly(env)
 	setProcessGroup(cmd)
 	cmd.WaitDelay = orphanWaitDelay
 	stdoutBuf := &capWriter{limit: MaxCaptureBytes}
@@ -52,6 +54,33 @@ func runCapture(ctx context.Context, env []string, name string, args ...string) 
 	err = cmd.Run()
 	killProcessGroup(cmd)
 	return stdoutBuf.String(), stderrBuf.String(), stdoutBuf.dropped, err
+}
+
+func allowedEnvironment(parent []string) []string {
+	kept := []string{}
+	for _, pair := range parent {
+		if name, _, _ := strings.Cut(pair, "="); inherited(name) {
+			kept = append(kept, pair)
+		}
+	}
+	return kept
+}
+
+func inherited(name string) bool {
+	switch name {
+	case "PATH", "HOME", "TMPDIR", "LANG", "XDG_CACHE_HOME",
+		"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
+		"http_proxy", "https_proxy", "all_proxy", "no_proxy":
+		return true
+	}
+	return strings.HasPrefix(name, "LC_")
+}
+
+func exactly(env []string) []string {
+	if env == nil {
+		return []string{}
+	}
+	return env
 }
 
 func RunWithTimeout(ctx context.Context, timeout time.Duration, name string, args ...string) (stdout, stderr string, err error) {
