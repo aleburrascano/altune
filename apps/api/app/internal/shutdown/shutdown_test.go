@@ -9,6 +9,7 @@ import (
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
+	"altune/api/shared/telemetry"
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
@@ -602,8 +603,10 @@ func TestPlan_TheLeaderStepOutlastsTheElectionsSlowestShutdown(t *testing.T) {
 					Key:       1,
 					Interval:  10 * time.Second,
 					Now:       clock.Now,
-					NewTimer:  clock.NewTimer,
 					NewTicker: clock.NewTicker,
+					Timeout:   clock.NewTimeout,
+					Logger:    slog.New(slog.DiscardHandler),
+					Metrics:   telemetry.NewRegistry(),
 				})
 				if err != nil {
 					t.Fatal(err)
