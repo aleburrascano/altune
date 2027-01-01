@@ -33,6 +33,13 @@ func (m lockMetrics) measure(ctx context.Context, call string, do func(context.C
 	return err
 }
 
+func (m lockMetrics) measureErr(ctx context.Context, call string, do func(context.Context) error) error {
+	return m.measure(ctx, call, func(ctx context.Context) (string, error) {
+		err := do(ctx)
+		return resultOf(err), err
+	})
+}
+
 func resultOf(err error) string {
 	if err != nil {
 		return "error"
@@ -47,10 +54,10 @@ type measuredLocks struct {
 
 func (l measuredLocks) Acquire(ctx context.Context, key core.LockKey) (ports.LockSession, error) {
 	var session ports.LockSession
-	err := l.metrics.measure(ctx, "acquire", func(ctx context.Context) (string, error) {
+	err := l.metrics.measureErr(ctx, "acquire", func(ctx context.Context) error {
 		var err error
 		session, err = l.store.Acquire(ctx, key)
-		return resultOf(err), err
+		return err
 	})
 	if err != nil {
 		return nil, err
@@ -77,24 +84,15 @@ func (s measuredSession) TryLock(ctx context.Context) (bool, error) {
 }
 
 func (s measuredSession) Ping(ctx context.Context) error {
-	return s.metrics.measure(ctx, "ping", func(ctx context.Context) (string, error) {
-		err := s.session.Ping(ctx)
-		return resultOf(err), err
-	})
+	return s.metrics.measureErr(ctx, "ping", s.session.Ping)
 }
 
 func (s measuredSession) Unlock(ctx context.Context) error {
-	return s.metrics.measure(ctx, "unlock", func(ctx context.Context) (string, error) {
-		err := s.session.Unlock(ctx)
-		return resultOf(err), err
-	})
+	return s.metrics.measureErr(ctx, "unlock", s.session.Unlock)
 }
 
 func (s measuredSession) Discard(ctx context.Context) error {
-	return s.metrics.measure(ctx, "discard", func(ctx context.Context) (string, error) {
-		err := s.session.Discard(ctx)
-		return resultOf(err), err
-	})
+	return s.metrics.measureErr(ctx, "discard", s.session.Discard)
 }
 
 func (s measuredSession) Release() { s.session.Release() }
