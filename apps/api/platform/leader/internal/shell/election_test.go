@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -354,6 +355,50 @@ func TestElection_SuccessorTakesOverAfterShutdown(t *testing.T) {
 
 	if !awaitLeader(t, incoming, 5*time.Second) {
 		t.Fatal("incoming election never took over after the outgoing one released")
+	}
+}
+
+type failingLockQuery struct{ lockConn }
+
+func (failingLockQuery) TryAdvisoryLock(context.Context, int64) (bool, error) {
+	return false, errors.New("lock query failed")
+}
+
+func failFirstLockQueries[S lockConn](n int, acquire func(context.Context) (S, error)) func(context.Context) (lockConn, error) {
+	var failed atomic.Int64
+	return func(ctx context.Context) (lockConn, error) {
+		session, err := acquire(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if failed.Add(1) <= int64(n) {
+			return failingLockQuery{session}, nil
+		}
+		return session, nil
+	}
+}
+
+func TestElection_LosingAndFailingMoreTimesThanThePoolHoldsLeaksNoConnection(t *testing.T) {
+	const poolSize = 2
+	holder := fastElection(t, dbtest.Pool(t), databaseInterval)
+	if !awaitLeader(t, holder, 5*time.Second) {
+		t.Fatal("the holder never acquired the lock")
+	}
+	small, err := database.NewPool(t.Context(), dbtest.DatabaseURL(t), poolSize)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(small.Close)
+	contender := startElection(t, leader.AdaptLocks(failFirstLockQueries(poolSize+1, database.NewAdvisoryLocks(small).Acquire)), databaseInterval)
+
+	timingtest.Until(t, 10*time.Second, "more failed and lost lock attempts than the pool holds", func() bool {
+		c := contender.Counters()
+		return c.Failures > poolSize && c.Contended > poolSize
+	})
+	holder.Shutdown(t.Context())
+
+	if !awaitLeader(t, contender, 5*time.Second) {
+		t.Fatalf("after %+v the contender never won the freed lock: its pool of %d ran out of connections", contender.Counters(), poolSize)
 	}
 }
 
