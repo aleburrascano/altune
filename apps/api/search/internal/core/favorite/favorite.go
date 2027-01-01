@@ -56,7 +56,7 @@ func checkImageURL(imageURL string) error {
 	if len(imageURL) > MaxImageURLBytes {
 		return NewInvalidFavoriteError(fmt.Sprintf("image_url must be at most %d bytes", MaxImageURLBytes))
 	}
-	if SafeImageURL(imageURL) == "" {
+	if safeImageURL(imageURL) == "" {
 		return NewInvalidFavoriteError(unsafeImageRefusal)
 	}
 	return nil
@@ -78,7 +78,7 @@ func checkSource(provider core.Provider, externalID core.ProviderExternalID) err
 	return nil
 }
 
-func SafeImageURL(raw string) string {
+func safeImageURL(raw string) string {
 	parsed, err := url.Parse(raw)
 	if err != nil || parsed.Scheme != "https" || parsed.Host == "" {
 		return ""

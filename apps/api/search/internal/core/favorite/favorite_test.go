@@ -1,12 +1,19 @@
 package favorite_test
 
 import (
+	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/favorite"
+	"errors"
 	"testing"
 )
 
-func TestSafeImageURL(t *testing.T) {
+func withImage(raw string) favorite.Favorite {
+	return favorite.Favorite{Kind: core.ResultKindAlbum, Title: "DAMN.", ImageURL: raw}
+}
+
+func TestCheck_KeepsAnHTTPSImageOrNone(t *testing.T) {
 	allowed := []string{
+		"",
 		"https://img.example/a.jpg",
 		"https://img.example/a.jpg?w=300#x",
 		"HTTPS://img.example/a.jpg",
@@ -14,14 +21,16 @@ func TestSafeImageURL(t *testing.T) {
 	}
 	for _, raw := range allowed {
 		t.Run("allowed "+raw, func(t *testing.T) {
-			if got := favorite.SafeImageURL(raw); got != raw {
-				t.Errorf("SafeImageURL(%q) = %q, want it unchanged", raw, got)
+			got, err := favorite.Check(withImage(raw))
+			if err != nil || got.ImageURL != raw {
+				t.Errorf("Check(image %q) = %q, %v, want it unchanged", raw, got.ImageURL, err)
 			}
 		})
 	}
+}
 
+func TestCheck_RefusesAnImageThatIsNotHTTPS(t *testing.T) {
 	refused := map[string]string{
-		"empty":           "",
 		"scheme only":     "https://",
 		"scheme-relative": "//img.example/a.jpg",
 		"opaque":          "https:img.example/a.jpg",
@@ -32,8 +41,10 @@ func TestSafeImageURL(t *testing.T) {
 	}
 	for name, raw := range refused {
 		t.Run("refused "+name, func(t *testing.T) {
-			if got := favorite.SafeImageURL(raw); got != "" {
-				t.Errorf("SafeImageURL(%q) = %q, want empty", raw, got)
+			_, err := favorite.Check(withImage(raw))
+			var invalid *favorite.InvalidFavoriteError
+			if !errors.As(err, &invalid) {
+				t.Errorf("Check(image %q) error = %v, want an invalid favourite", raw, err)
 			}
 		})
 	}
