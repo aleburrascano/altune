@@ -92,6 +92,59 @@ func TestElection_ReleasedLeaderContextsLeaveNothingHeldForTheTerm(t *testing.T)
 	}
 }
 
+type issuedContext struct {
+	cause   func() error
+	release context.CancelFunc
+}
+
+func issueUntil(e *leader.Election, parent context.Context, stop <-chan struct{}, keep int) []issuedContext {
+	var last []issuedContext
+	for {
+		select {
+		case <-stop:
+			return last
+		default:
+		}
+		ctx, release, ok := e.LeaderContext(parent)
+		if !ok {
+			continue
+		}
+		if len(last) == keep {
+			last[0].release()
+			last = last[1:]
+		}
+		last = append(last, issuedContext{cause: func() error { return context.Cause(ctx) }, release: release})
+	}
+}
+
+func TestElection_LeaderContextsIssuedWhileTheTermEndsAreAllEnded(t *testing.T) {
+	const callers, keptByEach = 8, 64
+	conn := newSession()
+	e := startLeader(t, storeOf(conn).locks(), fastInterval)
+	stop := make(chan struct{})
+	kept := make(chan []issuedContext, callers)
+	for range callers {
+		go func() { kept <- issueUntil(e, t.Context(), stop, keptByEach) }()
+	}
+
+	conn.fail(errors.New("session terminated"))
+	conn.releasedAt.wait(t, 2*time.Second, "releasing the dead session")
+	close(stop)
+
+	var all []issuedContext
+	for range callers {
+		all = append(all, <-kept...)
+	}
+	for _, issued := range all {
+		if cause := issued.cause(); !errors.Is(cause, leadertest.ErrLeadershipLost) {
+			t.Errorf("a leader context issued while the term ended has cause %v, want ErrLeadershipLost", cause)
+		}
+	}
+	for _, issued := range all {
+		issued.release()
+	}
+}
+
 func TestElection_ShutdownCancelsIssuedLeaderContexts(t *testing.T) {
 	e := newElection(t, storeOf(newSession()).locks(), fastInterval)
 	e.Start(t.Context())
