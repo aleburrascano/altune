@@ -46,3 +46,10 @@ func (s *advisorySession) AdvisoryUnlock(ctx context.Context, key int64) error {
 }
 
 func (s *advisorySession) Release() { s.conn.Release() }
+
+func (s *advisorySession) Discard(ctx context.Context) error {
+	if err := s.conn.Hijack().Close(ctx); err != nil {
+		return fmt.Errorf("close the lock connection: %w", err)
+	}
+	return nil
+}

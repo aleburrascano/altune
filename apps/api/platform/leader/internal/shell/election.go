@@ -230,7 +230,9 @@ func (e *Election) release(base context.Context) {
 	ctx, cancel := e.opCtx(base)
 	defer cancel()
 	if err := conn.AdvisoryUnlock(ctx, e.key); err != nil {
+		err = errors.Join(err, conn.Discard(ctx))
 		slog.WarnContext(ctx, "leader.unlock_failed", "key", e.key, logging.KeyError, err)
+		return
 	}
 	conn.Release()
 }

@@ -146,6 +146,7 @@ type lockConn interface {
 	Ping(ctx context.Context) error
 	AdvisoryUnlock(ctx context.Context, key int64) error
 	Release()
+	Discard(ctx context.Context) error
 }
 
 type store struct {
@@ -181,6 +182,7 @@ type session struct {
 	unlockAttempted      bool
 	unlocked             bool
 	released             bool
+	discarded            bool
 
 	locked     *signal
 	pinged     *signal
@@ -234,6 +236,20 @@ func (s *session) Release() {
 	s.released = true
 	s.mu.Unlock()
 	s.releasedAt.fire()
+}
+
+func (s *session) Discard(context.Context) error {
+	s.mu.Lock()
+	s.discarded = true
+	s.mu.Unlock()
+	s.releasedAt.fire()
+	return nil
+}
+
+func (s *session) wasDiscarded() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.discarded
 }
 
 func (s *session) fail(err error) {
@@ -529,6 +545,11 @@ func (c *blockingPingConn) AdvisoryUnlock(context.Context, int64) error {
 }
 
 func (c *blockingPingConn) Release() { c.touch(&c.released) }
+
+func (c *blockingPingConn) Discard(context.Context) error {
+	c.touch(&c.released)
+	return nil
+}
 
 func (c *blockingPingConn) setMidPing(inFlight bool) {
 	c.mu.Lock()
@@ -930,6 +951,9 @@ func TestElection_FailedUnlockKeepsTheConnectionOutOfThePool(t *testing.T) {
 
 	if _, _, released, _ := conn.state(); released {
 		t.Fatal("a connection whose unlock failed went back to the pool, where it may still hold the lock")
+	}
+	if !conn.wasDiscarded() {
+		t.Fatal("a connection whose unlock failed was not closed, so its session may keep the lock")
 	}
 }
 

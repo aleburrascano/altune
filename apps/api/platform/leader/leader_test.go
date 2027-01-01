@@ -16,6 +16,7 @@ func (noSession) TryAdvisoryLock(context.Context, int64) (bool, error) { return 
 func (noSession) Ping(context.Context) error                           { return nil }
 func (noSession) AdvisoryUnlock(context.Context, int64) error          { return nil }
 func (noSession) Release()                                             {}
+func (noSession) Discard(context.Context) error                        { return nil }
 
 func TestNew_NamesTheModuleWhenItRefuses(t *testing.T) {
 	locks := leader.AdaptLocks(func(context.Context) (noSession, error) { return noSession{}, errors.New("unused") })

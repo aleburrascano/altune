@@ -11,4 +11,5 @@ type LockSession interface {
 	Ping(ctx context.Context) error
 	AdvisoryUnlock(ctx context.Context, key int64) error
 	Release()
+	Discard(ctx context.Context) error
 }

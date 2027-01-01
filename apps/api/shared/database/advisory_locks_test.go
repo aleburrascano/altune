@@ -40,3 +40,34 @@ func TestAdvisoryLocks_SessionLocksPingsUnlocksAndNamesWhatFailsOnceReleased(t *
 	}
 	session.Release()
 }
+
+func TestAdvisoryLocks_DiscardEndsTheSessionSoItsLockFrees(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	ctx := t.Context()
+	pool := dbtest.Pool(t)
+	const key = int64(7_410_002)
+	holder, err := database.NewAdvisoryLocks(pool).Acquire(ctx)
+	if err != nil {
+		t.Fatalf("Acquire = %v", err)
+	}
+	if won, err := holder.TryAdvisoryLock(ctx, key); err != nil || !won {
+		t.Fatalf("TryAdvisoryLock = %v, %v, want true, nil", won, err)
+	}
+
+	if err := holder.Discard(ctx); err != nil {
+		t.Fatalf("Discard = %v, want nil", err)
+	}
+
+	rival, err := database.NewAdvisoryLocks(pool).Acquire(ctx)
+	if err != nil {
+		t.Fatalf("Acquire = %v", err)
+	}
+	defer rival.Release()
+	won, err := rival.TryAdvisoryLock(ctx, key)
+	if err != nil || !won {
+		t.Fatalf("a rival's TryAdvisoryLock after Discard = %v, %v, want true, nil: the discarded session kept lock %d", won, err, key)
+	}
+	if err := rival.AdvisoryUnlock(ctx, key); err != nil {
+		t.Fatalf("AdvisoryUnlock = %v", err)
+	}
+}
