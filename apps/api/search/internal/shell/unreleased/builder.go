@@ -40,7 +40,6 @@ type BuilderDeps struct {
 	Lane     ports.FillLane
 	Now      clock.Func
 	Logger   *slog.Logger
-	Bound    func(context.Context) (context.Context, context.CancelFunc)
 }
 
 type Built struct {
@@ -76,14 +75,7 @@ func NewBuilder(d BuilderDeps) (*Builder, error) {
 	case d.Logger == nil:
 		return nil, ErrLoggerRequired
 	}
-	if d.Bound == nil {
-		d.Bound = withBuildDeadline
-	}
 	return &Builder{d: d}, nil
-}
-
-func withBuildDeadline(ctx context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeoutCause(ctx, unreleased.BuildDeadline, ErrBuildEnded)
 }
 
 type buildRun struct {
@@ -94,7 +86,7 @@ type buildRun struct {
 }
 
 func (b *Builder) Build(ctx context.Context, channel artist.Channel) (Built, error) {
-	ctx, cancel := b.d.Bound(ctx)
+	ctx, cancel := context.WithTimeoutCause(ctx, unreleased.BuildDeadline, ErrBuildEnded)
 	defer cancel()
 	built, err := b.build(ctx, channel)
 	if err != nil {
