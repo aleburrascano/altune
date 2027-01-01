@@ -48,9 +48,17 @@ var (
 	errClockRequired  = errors.New("leader: an election needs a clock")
 	errTimerRequired  = errors.New("leader: an election needs a timer")
 	errTickerRequired = errors.New("leader: an election needs a ticker")
+	errLocksRequired  = errors.New("leader: an election needs a lock store")
+	errIntervalTooLow = errors.New("leader: an election needs an interval above zero")
 )
 
 func NewElection(locks ports.LockStore, key int64, interval time.Duration, now clock.Func, newTimer clock.TimerFunc, newTicker clock.TickerFunc) (*Election, error) {
+	if locks == nil {
+		return nil, fmt.Errorf("NewElection: %w", errLocksRequired)
+	}
+	if interval <= 0 {
+		return nil, fmt.Errorf("NewElection: %w (got %v)", errIntervalTooLow, interval)
+	}
 	if now == nil {
 		return nil, fmt.Errorf("NewElection: %w", errClockRequired)
 	}
