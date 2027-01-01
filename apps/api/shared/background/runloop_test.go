@@ -104,3 +104,35 @@ func TestBackground_ConcurrentSpawnAndShutdownLeavesNoLoopRunning(t *testing.T) 
 		t.Fatalf("%d loops outlived a concurrent Spawn and Shutdown, want 0", got)
 	}
 }
+
+func TestBackground_ShutdownWithinSaysWhetherTheLoopExitedInTime(t *testing.T) {
+	cases := []struct {
+		name  string
+		spawn func(ctx context.Context, b *background.Background, stuck <-chan struct{})
+		want  bool
+	}{
+		{"no loop was spawned", func(context.Context, *background.Background, <-chan struct{}) {}, true},
+		{"the loop returns when cancelled", func(ctx context.Context, b *background.Background, _ <-chan struct{}) {
+			b.Spawn(ctx, func(ctx context.Context) { <-ctx.Done() })
+		}, true},
+		{"the loop outlives the budget", func(ctx context.Context, b *background.Background, stuck <-chan struct{}) {
+			b.Spawn(ctx, func(context.Context) { <-stuck })
+		}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var b background.Background
+				stuck := make(chan struct{})
+				defer close(stuck)
+				tc.spawn(t.Context(), &b, stuck)
+				ctx, cancel := context.WithTimeout(t.Context(), shutdownBudget)
+				defer cancel()
+
+				if got := b.ShutdownWithin(ctx); got != tc.want {
+					t.Fatalf("ShutdownWithin = %v when %s, want %v", got, tc.name, tc.want)
+				}
+			})
+		})
+	}
+}

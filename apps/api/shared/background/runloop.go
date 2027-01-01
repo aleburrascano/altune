@@ -62,6 +62,11 @@ func (b *Background) Shutdown(ctx context.Context) {
 	}
 }
 
+func (b *Background) ShutdownWithin(ctx context.Context) (exited bool) {
+	b.Shutdown(ctx)
+	return true
+}
+
 func (b *Background) stop() *run {
 	b.mu.Lock()
 	defer b.mu.Unlock()
