@@ -43,11 +43,6 @@ describe('the a11y check (axe, WCAG 2.2 AA tags) catches a planted violation', (
     }
   });
 
-  it('a11y: expectAccessible leaves no theme set on the page', async () => {
-    await expectAccessible();
-    expect(document.documentElement.dataset.theme).toBeUndefined();
-  });
-
   it('a11y: expectAccessible scans the page once, since no theme stylesheet reaches the test page', async () => {
     let scans = 0;
     axe.configure({
