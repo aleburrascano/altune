@@ -386,6 +386,20 @@ func failFirstLockQueries[S lockConn](n int, acquire func(context.Context) (S, e
 	}
 }
 
+func closeWithin(t *testing.T, pool *pgxpool.Pool, within time.Duration) {
+	t.Helper()
+	closed := make(chan struct{})
+	go func() {
+		defer close(closed)
+		pool.Close()
+	}()
+	select {
+	case <-closed:
+	case <-timingtest.After(within):
+		t.Errorf("the pool could not close within %v: a connection taken from it was never handed back", within)
+	}
+}
+
 func TestElection_LosingAndFailingMoreTimesThanThePoolHoldsLeaksNoConnection(t *testing.T) {
 	const poolSize = 2
 	holder := fastElection(t, dbtest.Pool(t), databaseInterval)
@@ -396,7 +410,7 @@ func TestElection_LosingAndFailingMoreTimesThanThePoolHoldsLeaksNoConnection(t *
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(small.Close)
+	t.Cleanup(func() { closeWithin(t, small, 5*time.Second) })
 	contender := startElection(t, leader.AdaptLocks(failFirstLockQueries(poolSize+1, database.NewAdvisoryLocks(small).Acquire)), databaseInterval)
 
 	timingtest.Until(t, 10*time.Second, "more failed and lost lock attempts than the pool holds", func() bool {
