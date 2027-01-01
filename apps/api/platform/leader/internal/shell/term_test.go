@@ -8,6 +8,7 @@ import (
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -62,6 +63,32 @@ func TestElection_ReleasedLeaderContextEndsOnlyThatJob(t *testing.T) {
 	}
 	if !isLeader(t, e) {
 		t.Fatal("releasing one job context ended the whole term")
+	}
+}
+
+func heapInUse() uint64 {
+	runtime.GC()
+	var m runtime.MemStats
+	runtime.ReadMemStats(&m)
+	return m.HeapAlloc
+}
+
+func TestElection_ReleasedLeaderContextsLeaveNothingHeldForTheTerm(t *testing.T) {
+	const contexts = 50_000
+	const allowedGrowth = 1 << 20
+	e := startLeader(t, storeOf(newSession()).locks(), fastInterval)
+	before := heapInUse()
+
+	for range contexts {
+		_, release, ok := e.LeaderContext(t.Context())
+		if !ok {
+			t.Fatal("a settled leader was refused a LeaderContext")
+		}
+		release()
+	}
+
+	if grown := int64(heapInUse()) - int64(before); grown > allowedGrowth {
+		t.Fatalf("issuing and releasing %d leader contexts left %d bytes held by the term, want at most %d", contexts, grown, allowedGrowth)
 	}
 }
 
