@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-usage="usage: go-tool.sh nocomments|gitleaks|collabcheck|oslo|lintnames|lintcomments|lintdoors|lintdurations|lintsleeps|lintarch|genoverseertypes|diagrams   prints the path of a built copy of the tool, building it first when the cached copy is missing or its source changed, so a check starts the binary instead of paying for go run's build and link every time; the cache is \$CHECK_BIN_DIR, else ~/.cache/altune-check/bin"
+usage="usage: go-tool.sh nocomments|gitleaks|collabcheck|oslo|lintnames|lintcomments|lintdoors|lintdurations|lintsleeps|lintstates|lintarch|genoverseertypes|diagrams   prints the path of a built copy of the tool, building it first when the cached copy is missing or its source changed, so a check starts the binary instead of paying for go run's build and link every time; the cache is \$CHECK_BIN_DIR, else ~/.cache/altune-check/bin"
 [ $# = 1 ] || { echo "$usage" >&2; exit 2; }
 tool=$1
 root=${CHECK_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
@@ -25,7 +25,7 @@ case $tool in
     key=$(source_key "$module/scripts/nocomments" "$module/shared/parallel" "$module/shared/background" "$module/shared/clock" "$module/shared/ids" "$module/shared/logging" "$module/shared/redact")
     build() { (cd "$module" && go build -o "$1/nocomments" ./scripts/nocomments); }
     ;;
-  lintnames | lintcomments | lintdoors | lintdurations | lintsleeps | lintarch | genoverseertypes | diagrams)
+  lintnames | lintcomments | lintdoors | lintdurations | lintsleeps | lintstates | lintarch | genoverseertypes | diagrams)
     key=$(source_key "$module/scripts/$tool")
     build() { (cd "$module" && go build -o "$1/$tool" "./scripts/$tool"); }
     ;;

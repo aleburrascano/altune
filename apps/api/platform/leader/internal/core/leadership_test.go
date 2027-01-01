@@ -102,3 +102,26 @@ func TestNext_AHaltWhileLeadingEndsTheTermButKeepsTheHold(t *testing.T) {
 		t.Fatalf("after Halted from leading: phase %v, holding %v, want Settling and still holding the lock for Shutdown", got.Phase(), got.Holding())
 	}
 }
+
+func TestNext_TheHoldDatesFromTheWinUntilItIsLost(t *testing.T) {
+	halted := leading().Next(core.Halted, wonAt.Add(time.Hour), interval)
+	cases := []struct {
+		name string
+		got  core.Leadership
+		want time.Time
+	}{
+		{"after Won", settling(), wonAt},
+		{"after Verified", leading(), wonAt},
+		{"after Halted", halted, wonAt},
+		{"after Lost while settling", settling().Next(core.Lost, wonAt.Add(time.Hour), interval), time.Time{}},
+		{"after Lost while leading", leading().Next(core.Lost, wonAt.Add(time.Hour), interval), time.Time{}},
+		{"after Lost from halted", halted.Next(core.Lost, wonAt.Add(2*time.Hour), interval), time.Time{}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.got.HeldSince(); !got.Equal(tc.want) {
+				t.Fatalf("HeldSince %s = %v, want %v", tc.name, got, tc.want)
+			}
+		})
+	}
+}
