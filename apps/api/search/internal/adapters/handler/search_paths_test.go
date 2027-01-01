@@ -4,6 +4,7 @@ import (
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/core"
+	favoritecore "altune/api/search/internal/core/favorite"
 	"altune/api/search/internal/ports"
 	shellevent "altune/api/search/internal/shell/event"
 	shellfavorite "altune/api/search/internal/shell/favorite"
@@ -322,7 +323,7 @@ func TestSearchFavorites_AddsListsAndRemovesUnderTheSearchPath(t *testing.T) {
 	if len(p.favorites.Added) != 1 || p.favorites.Added[0].ExternalID != "fJ9rUzIMcZQ" || p.favorites.Added[0].Provider != core.ProviderYouTube {
 		t.Errorf("added %+v, want the YouTube song", p.favorites.Added)
 	}
-	if len(p.favorites.Removed) != 1 || p.favorites.Removed[0] != "track|"+core.FavoriteKey(core.ResultKindTrack, "Bohemian Rhapsody", "Queen") {
+	if len(p.favorites.Removed) != 1 || p.favorites.Removed[0] != "track|"+favoritecore.FavoriteKey(core.ResultKindTrack, "Bohemian Rhapsody", "Queen") {
 		t.Errorf("removed %v, want the song's key", p.favorites.Removed)
 	}
 }
@@ -363,16 +364,16 @@ func TestSearchFavorites_RemovingAStoredDeezerFavoriteIgnoresItsSource(t *testin
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("status %d, body %s; want 204", rec.Code, rec.Body)
 	}
-	if len(p.favorites.Removed) != 1 || p.favorites.Removed[0] != "album|"+core.FavoriteKey(core.ResultKindAlbum, "DAMN.", "Kendrick Lamar") {
+	if len(p.favorites.Removed) != 1 || p.favorites.Removed[0] != "album|"+favoritecore.FavoriteKey(core.ResultKindAlbum, "DAMN.", "Kendrick Lamar") {
 		t.Errorf("removed %v, want the album's key", p.favorites.Removed)
 	}
 }
 
 func TestSearchFavorites_TheListLeavesOutASourceNoPageReads(t *testing.T) {
 	p := newSearchPaths(t)
-	p.favorites.Favorites = []core.Favorite{
-		{Kind: core.ResultKindAlbum, Key: core.FavoriteKey(core.ResultKindAlbum, "DAMN.", "Kendrick Lamar"), Title: "DAMN.", Subtitle: "Kendrick Lamar", Provider: core.ProviderDeezer, ExternalID: "42"},
-		{Kind: core.ResultKindArtist, Key: core.FavoriteKey(core.ResultKindArtist, "Queen", ""), Title: "Queen", Provider: core.ProviderYouTube, ExternalID: "UCiMhD4jzUqG-IgPzUmmytRQ"},
+	p.favorites.Favorites = []favoritecore.Favorite{
+		{Kind: core.ResultKindAlbum, Key: favoritecore.FavoriteKey(core.ResultKindAlbum, "DAMN.", "Kendrick Lamar"), Title: "DAMN.", Subtitle: "Kendrick Lamar", Provider: core.ProviderDeezer, ExternalID: "42"},
+		{Kind: core.ResultKindArtist, Key: favoritecore.FavoriteKey(core.ResultKindArtist, "Queen", ""), Title: "Queen", Provider: core.ProviderYouTube, ExternalID: "UCiMhD4jzUqG-IgPzUmmytRQ"},
 	}
 
 	rec := discServe(t, p.router, http.MethodGet, "/search/favorites", nil)

@@ -1,7 +1,7 @@
-package core_test
+package favorite_test
 
 import (
-	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/favorite"
 	"testing"
 )
 
@@ -14,7 +14,7 @@ func TestSafeImageURL(t *testing.T) {
 	}
 	for _, raw := range allowed {
 		t.Run("allowed "+raw, func(t *testing.T) {
-			if got := core.SafeImageURL(raw); got != raw {
+			if got := favorite.SafeImageURL(raw); got != raw {
 				t.Errorf("SafeImageURL(%q) = %q, want it unchanged", raw, got)
 			}
 		})
@@ -32,7 +32,7 @@ func TestSafeImageURL(t *testing.T) {
 	}
 	for name, raw := range refused {
 		t.Run("refused "+name, func(t *testing.T) {
-			if got := core.SafeImageURL(raw); got != "" {
+			if got := favorite.SafeImageURL(raw); got != "" {
 				t.Errorf("SafeImageURL(%q) = %q, want empty", raw, got)
 			}
 		})

@@ -3,6 +3,7 @@ package favorite
 import (
 	"altune/api/search/internal/core"
 	"fmt"
+	"net/url"
 	"unicode/utf8"
 )
 
@@ -18,32 +19,32 @@ const (
 	unsafeImageRefusal   = "image_url must be an https URL"
 )
 
-func Check(f core.Favorite) (core.Favorite, error) {
+func Check(f Favorite) (Favorite, error) {
 	if err := checkText(f.Title, f.Subtitle); err != nil {
-		return core.Favorite{}, err
+		return Favorite{}, err
 	}
 	if err := checkImageURL(f.ImageURL); err != nil {
-		return core.Favorite{}, err
+		return Favorite{}, err
 	}
 	if err := checkSource(f.Provider, f.ExternalID); err != nil {
-		return core.Favorite{}, err
+		return Favorite{}, err
 	}
-	f.Key = core.FavoriteKey(f.Kind, f.Title, f.Subtitle)
-	if f.Key == "" || f.Key == core.FavoriteKey(f.Kind, "", "") {
-		return core.Favorite{}, core.NewInvalidFavoriteError(missingTitleRefusal)
+	f.Key = FavoriteKey(f.Kind, f.Title, f.Subtitle)
+	if f.Key == "" || f.Key == FavoriteKey(f.Kind, "", "") {
+		return Favorite{}, NewInvalidFavoriteError(missingTitleRefusal)
 	}
 	return f, nil
 }
 
 func checkText(title, subtitle string) error {
 	if !core.IsStorableText(title) || !core.IsStorableText(subtitle) {
-		return core.NewInvalidFavoriteError(textRefusal)
+		return NewInvalidFavoriteError(textRefusal)
 	}
 	if utf8.RuneCountInString(title) > MaxTextRunes {
-		return core.NewInvalidFavoriteError(fmt.Sprintf("title must be at most %d characters", MaxTextRunes))
+		return NewInvalidFavoriteError(fmt.Sprintf("title must be at most %d characters", MaxTextRunes))
 	}
 	if utf8.RuneCountInString(subtitle) > MaxTextRunes {
-		return core.NewInvalidFavoriteError(fmt.Sprintf("subtitle must be at most %d characters", MaxTextRunes))
+		return NewInvalidFavoriteError(fmt.Sprintf("subtitle must be at most %d characters", MaxTextRunes))
 	}
 	return nil
 }
@@ -53,10 +54,10 @@ func checkImageURL(imageURL string) error {
 		return nil
 	}
 	if len(imageURL) > MaxImageURLBytes {
-		return core.NewInvalidFavoriteError(fmt.Sprintf("image_url must be at most %d bytes", MaxImageURLBytes))
+		return NewInvalidFavoriteError(fmt.Sprintf("image_url must be at most %d bytes", MaxImageURLBytes))
 	}
-	if core.SafeImageURL(imageURL) == "" {
-		return core.NewInvalidFavoriteError(unsafeImageRefusal)
+	if SafeImageURL(imageURL) == "" {
+		return NewInvalidFavoriteError(unsafeImageRefusal)
 	}
 	return nil
 }
@@ -66,13 +67,21 @@ func checkSource(provider core.Provider, externalID core.ProviderExternalID) err
 		return nil
 	}
 	if provider == core.ProviderUnknown {
-		return core.NewInvalidFavoriteError(unknownSourceRefusal)
+		return NewInvalidFavoriteError(unknownSourceRefusal)
 	}
 	if provider == "" || externalID == "" {
-		return core.NewInvalidFavoriteError(halfSourceRefusal)
+		return NewInvalidFavoriteError(halfSourceRefusal)
 	}
 	if len(externalID) > MaxExternalIDBytes || !core.IsStorableText(string(externalID)) {
-		return core.NewInvalidFavoriteError(fmt.Sprintf("external_id must be valid text of at most %d bytes", MaxExternalIDBytes))
+		return NewInvalidFavoriteError(fmt.Sprintf("external_id must be valid text of at most %d bytes", MaxExternalIDBytes))
 	}
 	return nil
+}
+
+func SafeImageURL(raw string) string {
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Scheme != "https" || parsed.Host == "" {
+		return ""
+	}
+	return raw
 }

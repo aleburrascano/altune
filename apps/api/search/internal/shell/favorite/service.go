@@ -21,29 +21,29 @@ func New(repo ports.FavoritesRepository) (*Service, error) {
 	return &Service{repo: repo}, nil
 }
 
-func (s *Service) Add(ctx context.Context, userId ids.UserId, fav core.Favorite) (core.Favorite, error) {
+func (s *Service) Add(ctx context.Context, userId ids.UserId, fav favorite.Favorite) (favorite.Favorite, error) {
 	checked, err := favorite.Check(fav)
 	if err != nil {
-		return core.Favorite{}, fmt.Errorf("%w", err)
+		return favorite.Favorite{}, fmt.Errorf("%w", err)
 	}
 	stored, err := s.repo.Add(ctx, userId, checked)
-	if errors.Is(err, core.ErrFavoritesFull) {
-		return core.Favorite{}, core.NewFavoritesFullError(favorite.Cap)
+	if errors.Is(err, favorite.ErrFavoritesFull) {
+		return favorite.Favorite{}, favorite.NewFavoritesFullError(favorite.Cap)
 	}
 	if err != nil {
-		return core.Favorite{}, fmt.Errorf("add favorite: %w", err)
+		return favorite.Favorite{}, fmt.Errorf("add favorite: %w", err)
 	}
 	return stored, nil
 }
 
 func (s *Service) Remove(ctx context.Context, userId ids.UserId, kind core.ResultKind, title, subtitle string) error {
-	if err := s.repo.Remove(ctx, userId, kind, core.FavoriteKey(kind, title, subtitle)); err != nil {
+	if err := s.repo.Remove(ctx, userId, kind, favorite.FavoriteKey(kind, title, subtitle)); err != nil {
 		return fmt.Errorf("remove favorite: %w", err)
 	}
 	return nil
 }
 
-func (s *Service) List(ctx context.Context, userId ids.UserId) ([]core.Favorite, error) {
+func (s *Service) List(ctx context.Context, userId ids.UserId) ([]favorite.Favorite, error) {
 	favorites, err := s.repo.ListForUser(ctx, userId)
 	if err != nil {
 		return nil, fmt.Errorf("list favorites: %w", err)

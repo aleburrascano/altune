@@ -4,6 +4,7 @@ import (
 	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/album"
 	"altune/api/search/internal/core/artist"
+	"altune/api/search/internal/core/favorite"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/unreleased"
 	"altune/api/shared/apierror"
@@ -31,11 +32,11 @@ func handleError(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 func MapError(err error) error {
-	var invalidFavorite *core.InvalidFavoriteError
+	var invalidFavorite *favorite.InvalidFavoriteError
 	if errors.As(err, &invalidFavorite) {
 		return &mappedError{coded: apierror.NewError(apierror.CodeDiscoveryInvalidFavorite, invalidFavorite.Error()), cause: err}
 	}
-	var favoritesFull *core.FavoritesFullError
+	var favoritesFull *favorite.FavoritesFullError
 	if errors.As(err, &favoritesFull) {
 		return &mappedError{coded: apierror.NewError(apierror.CodeDiscoveryFavoritesFull, favoritesFull.Error()), cause: err}
 	}

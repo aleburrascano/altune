@@ -203,9 +203,9 @@ type EventQuery interface {
 const MaxFavoritesPerUser = favorite.Cap
 
 type FavoritesRepository interface {
-	Add(ctx context.Context, userId ids.UserId, fav core.Favorite) (core.Favorite, error)
+	Add(ctx context.Context, userId ids.UserId, fav favorite.Favorite) (favorite.Favorite, error)
 	Remove(ctx context.Context, userId ids.UserId, kind core.ResultKind, key string) error
-	ListForUser(ctx context.Context, userId ids.UserId) ([]core.Favorite, error)
+	ListForUser(ctx context.Context, userId ids.UserId) ([]favorite.Favorite, error)
 }
 
 type HistoryWriter interface {

@@ -5,6 +5,7 @@ import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/album"
+	"altune/api/search/internal/core/favorite"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
 	"altune/api/search/internal/ports"
@@ -162,7 +163,7 @@ func TestAlbum_AnswersTheAlbumAndItsTracksFromYouTube(t *testing.T) {
 func TestAlbum_TheAlbumCarriesTheKeyItsFavouriteIsStoredUnder(t *testing.T) {
 	body := getAlbum(t, albumRouter(t, lowWaterCatalog(t), shellstore.NoMemory{}, &listenerShelf{}))
 
-	if want := core.FavoriteKey(core.ResultKindAlbum, "Low Water", "Maple Sails, Dune Lanterns"); body.Album.FavoriteKey != want {
+	if want := favorite.FavoriteKey(core.ResultKindAlbum, "Low Water", "Maple Sails, Dune Lanterns"); body.Album.FavoriteKey != want {
 		t.Errorf("favorite key = %q, want %q: the key /search sends for Low Water by all its artists, so the heart reads and toggles one favourite", body.Album.FavoriteKey, want)
 	}
 }

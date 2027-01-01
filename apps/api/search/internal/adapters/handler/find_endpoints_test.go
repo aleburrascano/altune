@@ -4,6 +4,7 @@ import (
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/favorite"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
 	shellfind "altune/api/search/internal/shell/find"
@@ -131,9 +132,9 @@ func TestFind_EachFoundItemCarriesTheKeysTheLibraryAndFavouritesMatch(t *testing
 		t.Errorf("track identity_key = %q, want the library's key for Back To Friends by sombr, Ada", track.IdentityKey)
 	}
 	wantFavorites := map[string]string{
-		artist.Title: core.FavoriteKey(core.ResultKindArtist, "Sombr", ""),
-		track.Title:  core.FavoriteKey(core.ResultKindTrack, "Back To Friends", "sombr, Ada"),
-		album.Title:  core.FavoriteKey(core.ResultKindAlbum, "I Barely Know Her", "sombr"),
+		artist.Title: favorite.FavoriteKey(core.ResultKindArtist, "Sombr", ""),
+		track.Title:  favorite.FavoriteKey(core.ResultKindTrack, "Back To Friends", "sombr, Ada"),
+		album.Title:  favorite.FavoriteKey(core.ResultKindAlbum, "I Barely Know Her", "sombr"),
 	}
 	for _, item := range []foundKeys{artist, track, album} {
 		if item.FavoriteKey != wantFavorites[item.Title] {

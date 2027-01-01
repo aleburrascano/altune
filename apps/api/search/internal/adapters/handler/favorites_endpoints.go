@@ -2,6 +2,7 @@ package handler
 
 import (
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/favorite"
 	shellfavorite "altune/api/search/internal/shell/favorite"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/apispec"
@@ -52,7 +53,7 @@ func (h *FavoriteHandler) handleListFavorites(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	items := httpserver.MapSlice(favorites, func(f core.Favorite) FavoriteDTO {
+	items := httpserver.MapSlice(favorites, func(f favorite.Favorite) FavoriteDTO {
 		if h.youTubeOnly && f.Provider != core.ProviderYouTube {
 			f.Provider, f.ExternalID = "", ""
 		}
@@ -77,7 +78,7 @@ func (h *FavoriteHandler) handleAddFavorite(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	fav := core.Favorite{
+	fav := favorite.Favorite{
 		Kind:     kind,
 		Title:    req.Title,
 		Subtitle: req.Subtitle,
@@ -94,7 +95,7 @@ func (h *FavoriteHandler) handleAddFavorite(w http.ResponseWriter, r *http.Reque
 
 	httpserver.WriteJSON(w, http.StatusOK, FavoriteDTO{
 		Kind:     resultKindToWire(kind),
-		Key:      core.FavoriteKey(kind, req.Title, req.Subtitle),
+		Key:      favorite.FavoriteKey(kind, req.Title, req.Subtitle),
 		Title:    req.Title,
 		Subtitle: req.Subtitle,
 		ImageURL: req.ImageURL,

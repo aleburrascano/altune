@@ -2,6 +2,7 @@ package handler
 
 import (
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/favorite"
 	"altune/api/search/internal/core/find"
 	"altune/api/shared/apispec"
 	"altune/api/shared/clock"
@@ -142,7 +143,7 @@ func (n foundName) identityKey() string {
 }
 
 func (n foundName) favoriteKey() string {
-	return core.FavoriteKey(n.kind, n.title, n.subtitle)
+	return favorite.FavoriteKey(n.kind, n.title, n.subtitle)
 }
 
 func foundResultKindOf(kind find.Kind) core.ResultKind {

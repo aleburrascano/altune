@@ -4,6 +4,7 @@ import (
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/favorite"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/ids"
 	"context"
@@ -23,15 +24,15 @@ const damnBody = `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar"}`
 
 type erroringFavoritesRepo struct{ err error }
 
-func (r erroringFavoritesRepo) Add(context.Context, ids.UserId, core.Favorite) (core.Favorite, error) {
-	return core.Favorite{}, r.err
+func (r erroringFavoritesRepo) Add(context.Context, ids.UserId, favorite.Favorite) (favorite.Favorite, error) {
+	return favorite.Favorite{}, r.err
 }
 
 func (r erroringFavoritesRepo) Remove(context.Context, ids.UserId, core.ResultKind, string) error {
 	return r.err
 }
 
-func (r erroringFavoritesRepo) ListForUser(context.Context, ids.UserId) ([]core.Favorite, error) {
+func (r erroringFavoritesRepo) ListForUser(context.Context, ids.UserId) ([]favorite.Favorite, error) {
 	return nil, r.err
 }
 
@@ -53,7 +54,7 @@ func TestFavorites_EachFailureIsLoggedOnceByTheBoundary(t *testing.T) {
 		wantLoud   []string
 	}{
 		{name: "a store failure is one error record", err: errors.New("favorites store down"), wantStatus: http.StatusInternalServerError, wantLoud: []string{"request.failed"}},
-		{name: "a full list is a rejection, not an error", err: core.ErrFavoritesFull, wantStatus: http.StatusConflict},
+		{name: "a full list is a rejection, not an error", err: favorite.ErrFavoritesFull, wantStatus: http.StatusConflict},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ring := captureLogs(t)

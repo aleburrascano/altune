@@ -3,6 +3,7 @@ package handler_test
 import (
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/core"
+	favoritecore "altune/api/search/internal/core/favorite"
 	apierror "altune/api/shared/apierror"
 	"errors"
 	"testing"
@@ -17,10 +18,10 @@ func TestCodedErrors_PinCodeKindAndMessage(t *testing.T) {
 		wantMsg  string
 	}{
 		{"rate limited", handler.ErrRateLimited, apierror.KindRateLimited, "discovery.rate_limited", "too many requests, try again later"},
-		{"favorites full, limit 0", handler.MapError(core.NewFavoritesFullError(0)), apierror.KindConflict, "discovery.favorites_full", "favorites are full: at most 0 per account"},
-		{"favorites full, real limit", handler.MapError(core.NewFavoritesFullError(1000)), apierror.KindConflict, "discovery.favorites_full", "favorites are full: at most 1000 per account"},
-		{"invalid favorite, empty", handler.MapError(core.NewInvalidFavoriteError("")), apierror.KindInvalid, "discovery.invalid_favorite", "Invalid favorite"},
-		{"invalid favorite, message", handler.MapError(core.NewInvalidFavoriteError("favorite needs a title")), apierror.KindInvalid, "discovery.invalid_favorite", "favorite needs a title"},
+		{"favorites full, limit 0", handler.MapError(favoritecore.NewFavoritesFullError(0)), apierror.KindConflict, "discovery.favorites_full", "favorites are full: at most 0 per account"},
+		{"favorites full, real limit", handler.MapError(favoritecore.NewFavoritesFullError(1000)), apierror.KindConflict, "discovery.favorites_full", "favorites are full: at most 1000 per account"},
+		{"invalid favorite, empty", handler.MapError(favoritecore.NewInvalidFavoriteError("")), apierror.KindInvalid, "discovery.invalid_favorite", "Invalid favorite"},
+		{"invalid favorite, message", handler.MapError(favoritecore.NewInvalidFavoriteError("favorite needs a title")), apierror.KindInvalid, "discovery.invalid_favorite", "favorite needs a title"},
 		{"invalid event, empty", handler.MapError(core.NewInvalidEventError("")), apierror.KindInvalid, "discovery.invalid_event", "Invalid search event"},
 		{"invalid event, message", handler.MapError(core.NewInvalidEventError("event_id must be a non-nil UUID")), apierror.KindInvalid, "discovery.invalid_event", "event_id must be a non-nil UUID"},
 	}

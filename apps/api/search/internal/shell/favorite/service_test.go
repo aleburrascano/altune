@@ -26,7 +26,7 @@ func newService(t *testing.T, repo ports.FavoritesRepository) *shellfavorite.Ser
 func TestService_AddNormalizesKey(t *testing.T) {
 	repo := &memory.FakeFavoritesRepo{}
 
-	_, err := newService(t, repo).Add(t.Context(), ids.UserId{}, core.Favorite{
+	_, err := newService(t, repo).Add(t.Context(), ids.UserId{}, favorite.Favorite{
 		Kind:  core.ResultKindArtist,
 		Title: "  Don  Tóliver ",
 	})
@@ -50,20 +50,20 @@ func TestNew_RefusesAMissingRepository(t *testing.T) {
 }
 
 func TestService_AddRejectsEmptyTitle(t *testing.T) {
-	if _, err := newService(t, &memory.FakeFavoritesRepo{}).Add(t.Context(), ids.UserId{}, core.Favorite{Kind: core.ResultKindArtist}); err == nil {
+	if _, err := newService(t, &memory.FakeFavoritesRepo{}).Add(t.Context(), ids.UserId{}, favorite.Favorite{Kind: core.ResultKindArtist}); err == nil {
 		t.Error("expected an error for a favorite with no title")
 	}
 }
 
 func assertInvalidFavorite(t *testing.T, err error) {
 	t.Helper()
-	var invalid *core.InvalidFavoriteError
+	var invalid *favorite.InvalidFavoriteError
 	if !errors.As(err, &invalid) {
 		t.Fatalf("err = %v, want a core.InvalidFavoriteError", err)
 	}
 }
 
-func assertRejectedWithoutWriting(t *testing.T, fav core.Favorite) {
+func assertRejectedWithoutWriting(t *testing.T, fav favorite.Favorite) {
 	t.Helper()
 	repo := &memory.FakeFavoritesRepo{}
 	_, err := newService(t, repo).Add(t.Context(), ids.UserId{}, fav)
@@ -77,7 +77,7 @@ func assertRejectedWithoutWriting(t *testing.T, fav core.Favorite) {
 func TestService_AddRejectsOversizeOrUnsafeFieldsWithoutWriting(t *testing.T) {
 	longText := strings.Repeat("é", favorite.MaxTextRunes+1)
 	longURL := "https://img.example/" + strings.Repeat("a", favorite.MaxImageURLBytes)
-	cases := map[string]core.Favorite{
+	cases := map[string]favorite.Favorite{
 		"title over cap":            {Kind: core.ResultKindAlbum, Title: longText, Subtitle: "Kendrick Lamar"},
 		"subtitle over cap":         {Kind: core.ResultKindAlbum, Title: "DAMN.", Subtitle: longText},
 		"image_url over cap":        {Kind: core.ResultKindAlbum, Title: "DAMN.", ImageURL: longURL},
@@ -102,7 +102,7 @@ func TestService_AddRejectsOversizeOrUnsafeFieldsWithoutWriting(t *testing.T) {
 
 func TestService_AddAcceptsFieldsAtTheirCaps(t *testing.T) {
 	repo := &memory.FakeFavoritesRepo{}
-	fav := core.Favorite{
+	fav := favorite.Favorite{
 		Kind:     core.ResultKindAlbum,
 		Title:    strings.Repeat("é", favorite.MaxTextRunes),
 		Subtitle: strings.Repeat("b", favorite.MaxTextRunes),
@@ -136,7 +136,7 @@ func TestService_AddStoresExactlyTheImageURLsSearchWouldShow(t *testing.T) {
 	for _, imageURL := range shown {
 		t.Run(imageURL, func(t *testing.T) {
 			repo := &memory.FakeFavoritesRepo{}
-			fav := core.Favorite{Kind: core.ResultKindAlbum, Title: "DAMN.", ImageURL: imageURL}
+			fav := favorite.Favorite{Kind: core.ResultKindAlbum, Title: "DAMN.", ImageURL: imageURL}
 			if _, err := newService(t, repo).Add(t.Context(), ids.UserId{}, fav); err != nil {
 				t.Fatalf("Add rejected an image_url search shows: %v", err)
 			}
@@ -147,7 +147,7 @@ func TestService_AddStoresExactlyTheImageURLsSearchWouldShow(t *testing.T) {
 	}
 	for _, imageURL := range hidden {
 		t.Run(imageURL, func(t *testing.T) {
-			assertRejectedWithoutWriting(t, core.Favorite{Kind: core.ResultKindAlbum, Title: "DAMN.", ImageURL: imageURL})
+			assertRejectedWithoutWriting(t, favorite.Favorite{Kind: core.ResultKindAlbum, Title: "DAMN.", ImageURL: imageURL})
 		})
 	}
 }
@@ -165,11 +165,10 @@ func TestService_RemoveOfAnOversizeTitleStillDeletes(t *testing.T) {
 }
 
 func TestService_AddOverThePerUserCapIsATypedConflict(t *testing.T) {
-	repo := &memory.FakeFavoritesRepo{Err: fmt.Errorf("insert favorite: %w", core.ErrFavoritesFull)}
-	_, err := newService(t, repo).Add(t.Context(), ids.UserId{},
-		core.Favorite{Kind: core.ResultKindAlbum, Title: "DAMN.", Subtitle: "Kendrick Lamar"})
+	repo := &memory.FakeFavoritesRepo{Err: fmt.Errorf("insert favorite: %w", favorite.ErrFavoritesFull)}
+	_, err := newService(t, repo).Add(t.Context(), ids.UserId{}, favorite.Favorite{Kind: core.ResultKindAlbum, Title: "DAMN.", Subtitle: "Kendrick Lamar"})
 
-	var full *core.FavoritesFullError
+	var full *favorite.FavoritesFullError
 	if !errors.As(err, &full) || full.Limit != favorite.Cap {
 		t.Fatalf("err = %v, want a core.FavoritesFullError at the per-user cap", err)
 	}
@@ -177,7 +176,7 @@ func TestService_AddOverThePerUserCapIsATypedConflict(t *testing.T) {
 
 func TestService_ListAnswersTheStoredFavorites(t *testing.T) {
 	stored := memory.FavoriteOf(core.ResultKindAlbum, "DAMN.", "Kendrick Lamar")
-	repo := &memory.FakeFavoritesRepo{Favorites: []core.Favorite{stored}}
+	repo := &memory.FakeFavoritesRepo{Favorites: []favorite.Favorite{stored}}
 
 	got, err := newService(t, repo).List(t.Context(), ids.UserId{})
 

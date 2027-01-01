@@ -4,6 +4,7 @@ import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/contracttest"
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/favorite"
 	"altune/api/shared/ids"
 	"strconv"
 	"testing"
@@ -19,7 +20,7 @@ func (f favoritesUnderContract) SeedFavorites(t *testing.T, user ids.UserId, cou
 	t.Helper()
 	for i := range count {
 		key := "seed|" + strconv.Itoa(i)
-		if _, err := f.Add(t.Context(), user, core.Favorite{Kind: core.ResultKindAlbum, Key: key, Title: key}); err != nil {
+		if _, err := f.Add(t.Context(), user, favorite.Favorite{Kind: core.ResultKindAlbum, Key: key, Title: key}); err != nil {
 			t.Fatalf("seed favorite %d: %v", i, err)
 		}
 	}

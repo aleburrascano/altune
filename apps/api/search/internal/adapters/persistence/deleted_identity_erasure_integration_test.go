@@ -4,6 +4,7 @@ import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/adapters/persistence"
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/favorite"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
@@ -107,7 +108,7 @@ func seedEveryDiscoveryTableFor(t *testing.T, pool *pgxpool.Pool, owner ids.User
 	}
 
 	favorites := persistence.NewPostgresFavoritesRepository(pool)
-	if _, err := favorites.Add(ctx, owner, core.Favorite{
+	if _, err := favorites.Add(ctx, owner, favorite.Favorite{
 		Kind:  core.ResultKindArtist,
 		Key:   seededQuery,
 		Title: "Mac DeMarco",
