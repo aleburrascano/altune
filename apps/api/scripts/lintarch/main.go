@@ -8,34 +8,54 @@ import (
 	"go/token"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 )
 
-const usage = "usage: go run ./scripts/lintarch [--summary] [--tables] [--owned <module>] [<go-api dir>]\n  --tables prints every table the migrations leave, one per line as the table, a space and its owner (empty when it has none or several), and exits 0\n  checks that only the module that owns a table writes it, that every written table and every table a migration creates has exactly one owner, and that a repo function with two or more write statements runs them in one database.InTx, and that each table scripts/lintarch/retiring.txt keeps for a switch back still exists and has no writer, and exits 1 on any violation; the owner is the module whose adapters/persistence/*_repo.go files write the table, read from the folders with no config file; --summary prints the count per module; --owned <module> prints the tables that module owns, one per line"
+const usage = "usage: go run ./scripts/lintarch [--summary | --tables | --owned <module>] [<go-api dir>]\n  checks Rule 6 of apps/api/README.md (see scripts/lintarch/README.md) and exits 0 when clean, 1 on a violation, 2 on a bad argument or a folder it cannot read\n  --summary  prints the count of violations per folder that answers for them: a module, a cmd folder, migrations or scripts\n  --tables   prints each table the migrations leave, a space and its one owner (empty when none or several)\n  --owned    prints the tables that module owns, one per line"
 
 const repoDir = "internal/adapters/persistence"
 
-const retiringList = "scripts/lintarch/retiring.txt"
+const retiringFile = "scripts/lintarch/retiring.txt"
+
+type table string
+
+type module string
+
+type rule int
+
+const (
+	tableRule rule = iota
+	transactionRule
+	retiringRule
+)
+
+var ruleNames = [...]string{tableRule: "table", transactionRule: "transaction", retiringRule: "retiring"}
+
+func (r rule) String() string {
+	return ruleNames[r]
+}
 
 type violation struct {
 	file   string
 	line   int
-	rule   string
-	module string
+	rule   rule
+	folder string
 	msg    string
 }
 
 type write struct {
 	file   string
 	line   int
-	module string
-	label  string
-	table  string
+	module module
+	folder string
+	table  table
 	inRepo bool
 }
 
@@ -45,29 +65,29 @@ type origin struct {
 }
 
 type repoFile struct {
-	fset  *token.FileSet
-	file  string
-	dir   string
-	label string
-	ast   *ast.File
+	fset   *token.FileSet
+	file   string
+	dir    string
+	module module
+	ast    *ast.File
+}
+
+type retiringList struct {
+	lines map[table]int
+	bad   []int
 }
 
 type linter struct {
-	root     string
-	groups   map[string]bool
-	tables   map[string]bool
-	created  map[string]origin
-	consts   map[string]map[string]string
-	repos    []repoFile
-	writes   []write
-	owners   map[string]map[string]bool
-	retiring []retiringLine
-	found    []violation
-}
-
-type retiringLine struct {
-	line  int
-	table string
+	root       string
+	groups     map[string]bool
+	created    map[table]origin
+	consts     map[string]map[string]int
+	statements map[*ast.BasicLit]int
+	repos      []repoFile
+	writes     []write
+	owners     map[table]map[module]bool
+	retiring   retiringList
+	found      []violation
 }
 
 func main() {
@@ -78,32 +98,41 @@ func say(w io.Writer, format string, a ...any) {
 	_, _ = fmt.Fprintf(w, format, a...)
 }
 
+type mode int
+
+const (
+	checkMode mode = iota
+	summaryMode
+	tablesMode
+	ownedMode
+)
+
 type options struct {
-	summary bool
-	tables  bool
-	owned   string
-	root    string
+	mode  mode
+	owned module
+	root  string
 }
 
 func parseArgs(args []string) (options, bool) {
 	o := options{root: "."}
+	modes, roots := 0, 0
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		switch {
 		case arg == "--summary":
-			o.summary = true
+			o.mode, modes = summaryMode, modes+1
 		case arg == "--tables":
-			o.tables = true
-		case arg == "--owned" && i+1 < len(args):
+			o.mode, modes = tablesMode, modes+1
+		case arg == "--owned" && i+1 < len(args) && !strings.HasPrefix(args[i+1], "-"):
 			i++
-			o.owned = args[i]
+			o.mode, o.owned, modes = ownedMode, module(args[i]), modes+1
 		case strings.HasPrefix(arg, "-"):
 			return o, false
 		default:
-			o.root = arg
+			o.root, roots = arg, roots+1
 		}
 	}
-	return o, true
+	return o, modes <= 1 && roots <= 1
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
@@ -112,8 +141,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		say(stderr, "%s\n", usage)
 		return 2
 	}
-	summary, tables, owned, root := o.summary, o.tables, o.owned, o.root
-	l, err := newLinter(root)
+	l, err := newLinter(o.root)
 	if err != nil {
 		say(stderr, "lintarch: %v\n", err)
 		return 2
@@ -123,17 +151,18 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	l.collectOwners()
-	if tables {
-		for _, table := range sortedKeys(l.tables) {
-			say(stdout, "%s %s\n", table, l.ownerOf(table))
+	switch o.mode {
+	case tablesMode:
+		for _, t := range sortedKeys(l.created) {
+			say(stdout, "%s %s\n", t, l.ownerOf(t))
 		}
 		return 0
-	}
-	if owned != "" {
-		for _, table := range l.ownedBy(owned) {
-			say(stdout, "%s\n", table)
+	case ownedMode:
+		for _, t := range l.ownedBy(o.owned) {
+			say(stdout, "%s\n", t)
 		}
 		return 0
+	case checkMode, summaryMode:
 	}
 	l.check()
 	shown := l.found
@@ -143,38 +172,36 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		return shown[i].line < shown[j].line
 	})
-	switch {
-	case summary:
-		printSummary(stdout, shown)
-	default:
-		for _, v := range shown {
-			say(stdout, "%s:%d: %s: %s\n", v.file, v.line, v.rule, v.msg)
-		}
+	report := printViolations
+	if o.mode == summaryMode {
+		report = printSummary
 	}
-	say(stdout, "architecture violations: %d\n", len(shown))
+	report(stdout, shown)
+	say(stdout, "table ownership violations: %d\n", len(shown))
 	if len(shown) > 0 {
 		return 1
 	}
 	return 0
 }
 
+func printViolations(w io.Writer, shown []violation) {
+	for _, v := range shown {
+		say(w, "%s:%d: %s: %s\n", v.file, v.line, v.rule, v.msg)
+	}
+}
+
 func printSummary(w io.Writer, shown []violation) {
 	counts := map[string]int{}
 	for _, v := range shown {
-		counts[v.module]++
+		counts[v.folder]++
 	}
-	keys := make([]string, 0, len(counts))
-	for k := range counts {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	for _, k := range keys {
+	for _, k := range sortedKeys(counts) {
 		say(w, "%6d  %s\n", counts[k], k)
 	}
 }
 
 func newLinter(root string) (*linter, error) {
-	l := &linter{root: root, tables: map[string]bool{}, created: map[string]origin{}, consts: map[string]map[string]string{}, owners: map[string]map[string]bool{}}
+	l := &linter{root: root, created: map[table]origin{}, consts: map[string]map[string]int{}, statements: map[*ast.BasicLit]int{}, owners: map[table]map[module]bool{}}
 	groups, err := discoverGroups(root)
 	if err != nil {
 		return nil, err
@@ -192,46 +219,54 @@ func newLinter(root string) (*linter, error) {
 var retiringTicket = regexp.MustCompile(`^#\d+$`)
 
 func (l *linter) loadRetiring() error {
-	body, err := os.ReadFile(filepath.Join(l.root, retiringList))
+	body, err := os.ReadFile(filepath.Join(l.root, retiringFile))
+	l.retiring = retiringList{lines: map[table]int{}}
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("read %s: %w", retiringList, err)
+		return fmt.Errorf("read %s: %w", retiringFile, err)
 	}
 	for i, text := range strings.Split(string(body), "\n") {
 		text = strings.TrimSpace(text)
 		if text == "" || strings.HasPrefix(text, "#") {
 			continue
 		}
-		entry := retiringLine{line: i + 1}
-		if words := strings.Fields(text); len(words) == 2 && retiringTicket.MatchString(words[1]) {
-			entry.table = words[0]
+		words := strings.Fields(text)
+		if len(words) != 2 || !retiringTicket.MatchString(words[1]) {
+			l.retiring.bad = append(l.retiring.bad, i+1)
+			continue
 		}
-		l.retiring = append(l.retiring, entry)
+		l.retiring.lines[table(words[0])] = i + 1
 	}
 	return nil
 }
 
-func (l *linter) isRetiring(table string) bool {
-	for _, entry := range l.retiring {
-		if entry.table == table {
-			return true
-		}
-	}
-	return false
+func (l *linter) isRetiring(t table) bool {
+	_, listed := l.retiring.lines[t]
+	return listed
+}
+
+func (l *linter) isTable(t table) bool {
+	_, left := l.created[t]
+	return left
 }
 
 func discoverGroups(root string) (map[string]bool, error) {
 	top, err := os.ReadDir(root)
 	if err != nil {
-		return nil, fmt.Errorf("read dir: %w", err)
+		return nil, fmt.Errorf("read dir %s: %w", root, err)
 	}
 	groups := map[string]bool{}
 	for _, e := range top {
-		if e.IsDir() && isModuleDir(e.Name()) && isGroup(filepath.Join(root, e.Name())) {
-			groups[e.Name()] = true
+		if !e.IsDir() || !isModuleDir(e.Name()) {
+			continue
 		}
+		group, err := isGroup(filepath.Join(root, e.Name()))
+		if err != nil {
+			return nil, err
+		}
+		groups[e.Name()] = group
 	}
 	return groups, nil
 }
@@ -242,44 +277,67 @@ func isModuleDir(name string) bool {
 	return !programDirs[name] && !strings.HasPrefix(name, ".") && !strings.HasPrefix(name, "_")
 }
 
-func isGroup(dir string) bool {
+func isGroup(dir string) (bool, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return false
+		return false, fmt.Errorf("read dir %s: %w", dir, err)
 	}
 	for _, e := range entries {
 		if e.IsDir() && e.Name() == "internal" || !e.IsDir() && strings.HasSuffix(e.Name(), ".go") {
-			return false
+			return false, nil
 		}
 	}
-	return true
+	return true, nil
 }
 
-var tableDDL = regexp.MustCompile(`(?i)\b(CREATE|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?(?:[a-z_]+\.)?"?([a-z_][a-z0-9_]*)"?`)
+var sqlComment = regexp.MustCompile(`(?s)--[^\n]*|/\*.*?\*/`)
+
+var tableCreate = regexp.MustCompile(`(?i)\bCREATE\s+(?:UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:[a-z_]+\.)?"?([a-z_][a-z0-9_]*)"?`)
+
+var tableDrop = regexp.MustCompile(`(?i)\bDROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?((?:(?:[a-z_]+\.)?"?[a-z_][a-z0-9_]*"?\s*,\s*)*(?:[a-z_]+\.)?"?[a-z_][a-z0-9_]*"?)`)
+
+var tableName = regexp.MustCompile(`(?i)^(?:[a-z_]+\.)?"?([a-z_][a-z0-9_]*)"?$`)
 
 var tableRename = regexp.MustCompile(`(?i)\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?:[a-z_]+\.)?"?([a-z_][a-z0-9_]*)"?\s+RENAME\s+TO\s+"?([a-z_][a-z0-9_]*)"?`)
 
 type tableChange struct {
 	pos  int
 	line int
-	from string
-	to   string
+	from table
+	to   table
 }
 
-func tableChanges(body string) []tableChange {
+func withoutComments(sql string) string {
+	return sqlComment.ReplaceAllStringFunc(sql, func(comment string) string {
+		return strings.Map(func(r rune) rune {
+			if r == '\n' {
+				return r
+			}
+			return ' '
+		}, comment)
+	})
+}
+
+func tableOf(name string) table {
+	return table(strings.ToLower(name))
+}
+
+func tableChanges(migration string) []tableChange {
+	body := withoutComments(migration)
 	var changes []tableChange
-	for _, m := range tableDDL.FindAllStringSubmatchIndex(body, -1) {
-		name := strings.ToLower(body[m[4]:m[5]])
-		change := tableChange{pos: m[0], to: name}
-		if strings.EqualFold(body[m[2]:m[3]], "DROP") {
-			change = tableChange{pos: m[0], from: name}
+	for _, m := range tableCreate.FindAllStringSubmatchIndex(body, -1) {
+		changes = append(changes, tableChange{pos: m[0], to: tableOf(body[m[2]:m[3]])})
+	}
+	for _, m := range tableDrop.FindAllStringSubmatchIndex(body, -1) {
+		for _, listed := range strings.Split(body[m[2]:m[3]], ",") {
+			name := tableName.FindStringSubmatch(strings.TrimSpace(listed))
+			changes = append(changes, tableChange{pos: m[0], from: tableOf(name[1])})
 		}
-		changes = append(changes, change)
 	}
 	for _, m := range tableRename.FindAllStringSubmatchIndex(body, -1) {
-		changes = append(changes, tableChange{pos: m[0], from: strings.ToLower(body[m[2]:m[3]]), to: strings.ToLower(body[m[4]:m[5]])})
+		changes = append(changes, tableChange{pos: m[0], from: tableOf(body[m[2]:m[3]]), to: tableOf(body[m[4]:m[5]])})
 	}
-	sort.Slice(changes, func(i, j int) bool { return changes[i].pos < changes[j].pos })
+	sort.SliceStable(changes, func(i, j int) bool { return changes[i].pos < changes[j].pos })
 	for i := range changes {
 		changes[i].line = strings.Count(body[:changes[i].pos], "\n") + 1
 	}
@@ -287,9 +345,19 @@ func tableChanges(body string) []tableChange {
 }
 
 func (l *linter) loadTables() error {
-	files, err := filepath.Glob(filepath.Join(l.root, "migrations", "*.sql"))
-	if err != nil {
-		return fmt.Errorf("glob: %w", err)
+	dir := filepath.Join(l.root, "migrations")
+	entries, err := os.ReadDir(dir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("read dir %s: %w", dir, err)
+	}
+	var files []string
+	for _, e := range entries {
+		if strings.HasSuffix(e.Name(), ".sql") {
+			files = append(files, filepath.Join(dir, e.Name()))
+		}
+	}
+	if len(files) == 0 {
+		return fmt.Errorf("no migration in %s: name the go-api folder", dir)
 	}
 	for _, f := range files {
 		body, err := os.ReadFile(f)
@@ -305,7 +373,6 @@ func (l *linter) loadTables() error {
 
 func (l *linter) applyChange(file string, c tableChange) {
 	at, renamed := l.created[c.from]
-	delete(l.tables, c.from)
 	delete(l.created, c.from)
 	if c.to == "" {
 		return
@@ -313,20 +380,16 @@ func (l *linter) applyChange(file string, c tableChange) {
 	if !renamed {
 		at = origin{file: file, line: c.line}
 	}
-	l.tables[c.to] = true
 	l.created[c.to] = at
 }
 
-func (l *linter) splitModule(rest string) (module, sub string) {
+func (l *linter) splitModule(rest string) (module, string) {
 	parts := strings.Split(rest, "/")
 	n := 1
 	if l.groups[parts[0]] {
-		n = 2
+		n = min(2, len(parts))
 	}
-	if len(parts) < n {
-		return "", ""
-	}
-	return strings.Join(parts[:n], "/"), strings.Join(parts[n:], "/")
+	return module(strings.Join(parts[:n], "/")), strings.Join(parts[n:], "/")
 }
 
 func (l *linter) scan() error {
@@ -334,7 +397,7 @@ func (l *linter) scan() error {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() {
+		if d.IsDir() && p != l.root {
 			switch d.Name() {
 			case "vendor", "testdata", "node_modules", ".git", "migrations":
 				return filepath.SkipDir
@@ -353,8 +416,43 @@ func (l *linter) scan() error {
 
 var writeStatement = regexp.MustCompile(`(?i)\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM|MERGE\s+INTO|TRUNCATE(?:\s+TABLE)?)\s+(?:ONLY\s+)?(?:[a-z_]+\.)?"?([a-z_][a-z0-9_]*)"?`)
 
+type sqlText struct {
+	writes     []table
+	statements int
+}
+
+func (l *linter) readSQL(text string) sqlText {
+	var s sqlText
+	for _, statement := range strings.Split(text, ";") {
+		before := len(s.writes)
+		for _, m := range writeStatement.FindAllStringSubmatch(statement, -1) {
+			if t := tableOf(m[1]); l.isTable(t) {
+				s.writes = append(s.writes, t)
+			}
+		}
+		if len(s.writes) > before {
+			s.statements++
+		}
+	}
+	return s
+}
+
 func (l *linter) scanFile(file string) error {
 	if strings.HasSuffix(file, "_test.go") {
+		return nil
+	}
+	rel, err := filepath.Rel(l.root, filepath.Dir(file))
+	if err != nil {
+		return fmt.Errorf("rel: %w", err)
+	}
+	dir := filepath.ToSlash(rel)
+	var own module
+	sub := ""
+	top, _, _ := strings.Cut(dir, "/")
+	switch {
+	case isModuleDir(top):
+		own, sub = l.splitModule(dir)
+	case top != "cmd":
 		return nil
 	}
 	fset := token.NewFileSet()
@@ -362,56 +460,40 @@ func (l *linter) scanFile(file string) error {
 	if err != nil {
 		return fmt.Errorf("parse %s: %w", file, err)
 	}
-	rel, err := filepath.Rel(l.root, filepath.Dir(file))
-	if err != nil {
-		return fmt.Errorf("rel: %w", err)
-	}
-	dir := filepath.ToSlash(rel)
-	ownModule, sub := "", ""
-	top, _, _ := strings.Cut(dir, "/")
-	switch {
-	case isModuleDir(top):
-		ownModule, sub = l.splitModule(dir)
-	case top != "cmd":
-		return nil
-	}
-	inRepo := ownModule != "" && sub == repoDir && strings.HasSuffix(file, "_repo.go")
-	if ownModule != "" && sub == repoDir {
+	inRepo := own != "" && sub == repoDir && strings.HasSuffix(file, "_repo.go")
+	l.collectWrites(fset, f, write{file: file, module: own, folder: folderOf(own, dir), inRepo: inRepo})
+	if own != "" && sub == repoDir {
 		l.collectConsts(dir, f)
 	}
 	if inRepo {
-		l.repos = append(l.repos, repoFile{fset: fset, file: file, dir: dir, label: ownModule, ast: f})
+		l.repos = append(l.repos, repoFile{fset: fset, file: file, dir: dir, module: own, ast: f})
 	}
-	l.collectWrites(fset, file, f, write{module: ownModule, label: moduleLabel(ownModule, dir), inRepo: inRepo})
 	return nil
 }
 
-func moduleLabel(module, dir string) string {
-	if module != "" {
-		return module
+func folderOf(own module, dir string) string {
+	if own != "" {
+		return string(own)
 	}
 	return dir
 }
 
-func (l *linter) collectWrites(fset *token.FileSet, file string, f *ast.File, base write) {
+func (l *linter) collectWrites(fset *token.FileSet, f *ast.File, base write) {
 	ast.Inspect(f, func(n ast.Node) bool {
-		lit, ok := n.(*ast.BasicLit)
-		if !ok || lit.Kind != token.STRING {
+		lit, isLit := n.(*ast.BasicLit)
+		if !isLit {
 			return true
 		}
-		text, err := strconv.Unquote(lit.Value)
-		if err != nil {
+		text, ok := constText(lit)
+		if !ok {
 			return true
 		}
-		for _, m := range writeStatement.FindAllStringSubmatch(text, -1) {
-			table := strings.ToLower(m[1])
-			if !l.tables[table] {
-				continue
-			}
+		sql := l.readSQL(text)
+		l.statements[lit] = sql.statements
+		for _, t := range sql.writes {
 			w := base
-			w.file = file
 			w.line = fset.Position(lit.Pos()).Line
-			w.table = table
+			w.table = t
 			l.writes = append(l.writes, w)
 		}
 		return true
@@ -424,49 +506,54 @@ func (l *linter) collectOwners() {
 			continue
 		}
 		if l.owners[w.table] == nil {
-			l.owners[w.table] = map[string]bool{}
+			l.owners[w.table] = map[module]bool{}
 		}
 		l.owners[w.table][w.module] = true
 	}
 }
 
-func (l *linter) ownedBy(module string) []string {
-	var tables []string
-	for table, owners := range l.owners {
-		if len(owners) == 1 && owners[module] {
-			tables = append(tables, table)
+func (l *linter) ownedBy(m module) []table {
+	var tables []table
+	for t, owners := range l.owners {
+		if len(owners) == 1 && owners[m] {
+			tables = append(tables, t)
 		}
 	}
-	sort.Strings(tables)
+	slices.Sort(tables)
 	return tables
 }
 
-func (l *linter) ownerOf(table string) string {
-	owners := sortedKeys(l.owners[table])
+func (l *linter) ownerOf(t table) module {
+	owners := sortedKeys(l.owners[t])
 	if len(owners) != 1 {
 		return ""
 	}
 	return owners[0]
 }
 
-func (l *linter) add(file string, line int, rule, module, msg string) {
-	l.found = append(l.found, violation{file: file, line: line, rule: rule, module: module, msg: msg})
-}
-
 func (l *linter) collectConsts(dir string, f *ast.File) {
 	if l.consts[dir] == nil {
-		l.consts[dir] = map[string]string{}
+		l.consts[dir] = map[string]int{}
 	}
 	for _, vs := range constSpecs(f) {
 		for i, name := range vs.Names {
 			if i >= len(vs.Values) {
 				break
 			}
-			if text, ok := constText(vs.Values[i]); ok {
-				l.consts[dir][name.Name] = text
-			}
+			l.consts[dir][name.Name] = l.statementsOf(vs.Values[i])
 		}
 	}
+}
+
+func (l *linter) statementsOf(value ast.Expr) int {
+	if lit, isLit := value.(*ast.BasicLit); isLit {
+		return l.statements[lit]
+	}
+	text, ok := constText(value)
+	if !ok {
+		return 0
+	}
+	return l.readSQL(text).statements
 }
 
 func constSpecs(f *ast.File) []*ast.ValueSpec {
@@ -501,19 +588,6 @@ func constText(e ast.Expr) (string, bool) {
 	return "", false
 }
 
-func (l *linter) statementCount(text string) int {
-	n := 0
-	for _, statement := range strings.Split(text, ";") {
-		for _, m := range writeStatement.FindAllStringSubmatch(statement, -1) {
-			if l.tables[strings.ToLower(m[1])] {
-				n++
-				break
-			}
-		}
-	}
-	return n
-}
-
 func isInTx(call *ast.CallExpr) bool {
 	switch fn := call.Fun.(type) {
 	case *ast.SelectorExpr:
@@ -525,9 +599,6 @@ func isInTx(call *ast.CallExpr) bool {
 }
 
 func takesTx(fn *ast.FuncType) bool {
-	if fn.Params == nil {
-		return false
-	}
 	for _, p := range fn.Params.List {
 		t := p.Type
 		if star, ok := t.(*ast.StarExpr); ok {
@@ -547,8 +618,8 @@ type writeCounter struct {
 	locals map[string]bool
 }
 
-func (l *linter) countWrites(dir string, root ast.Node) int {
-	return (&writeCounter{l: l, dir: dir, seen: map[string]bool{}, locals: localNames(root)}).count(root)
+func (l *linter) countWrites(dir string, fn *ast.FuncDecl) int {
+	return (&writeCounter{l: l, dir: dir, seen: map[string]bool{}, locals: localNames(fn)}).count(fn.Body)
 }
 
 func localNames(root ast.Node) map[string]bool {
@@ -569,6 +640,8 @@ func declaredIdents(node ast.Node) []*ast.Ident {
 			return identsOf(v.Lhs)
 		}
 	case *ast.ValueSpec:
+		return v.Names
+	case *ast.Field:
 		return v.Names
 	case *ast.RangeStmt:
 		if v.Tok == token.DEFINE {
@@ -617,9 +690,7 @@ func (c *writeCounter) count(root ast.Node) int {
 func (c *writeCounter) literalWrites(node ast.Node) int {
 	switch v := node.(type) {
 	case *ast.BasicLit:
-		if text, ok := constText(v); ok {
-			return c.l.statementCount(text)
-		}
+		return c.l.statements[v]
 	case *ast.Ident:
 		return c.namedConstWrites(v)
 	}
@@ -630,7 +701,7 @@ func (c *writeCounter) namedConstWrites(id *ast.Ident) int {
 	if c.locals[id.Name] || c.seen[id.Name] {
 		return 0
 	}
-	n := c.l.statementCount(c.l.consts[c.dir][id.Name])
+	n := c.l.consts[c.dir][id.Name]
 	if n > 0 {
 		c.seen[id.Name] = true
 	}
@@ -647,6 +718,10 @@ func (c *writeCounter) outsideClosures(args []ast.Expr) int {
 	return n
 }
 
+func (l *linter) add(v violation) {
+	l.found = append(l.found, v)
+}
+
 func (l *linter) checkTransactions() {
 	for _, r := range l.repos {
 		for _, decl := range r.ast.Decls {
@@ -654,40 +729,34 @@ func (l *linter) checkTransactions() {
 			if !ok || fn.Body == nil || takesTx(fn.Type) {
 				continue
 			}
-			if n := l.countWrites(r.dir, fn.Body); n >= 2 {
-				l.add(r.file, r.fset.Position(fn.Pos()).Line, "transaction", r.label, fmt.Sprintf("%s runs %d write statements outside one transaction; run them in database.InTx so they commit or roll back together, or take the pgx.Tx of the caller that does", fn.Name.Name, n))
+			if n := l.countWrites(r.dir, fn); n >= 2 {
+				l.add(violation{r.file, r.fset.Position(fn.Pos()).Line, transactionRule, string(r.module), fmt.Sprintf("%s runs %d write statements outside one transaction; run them in database.InTx so they commit or roll back together, or take the pgx.Tx of the caller that does", fn.Name.Name, n)})
 			}
 		}
 	}
 }
 
 func (l *linter) checkCreatedTables() {
-	for _, table := range sortedKeys(l.tables) {
-		if len(l.owners[table]) > 0 || l.isRetiring(table) {
+	for _, t := range sortedKeys(l.created) {
+		if len(l.owners[t]) > 0 || l.isRetiring(t) {
 			continue
 		}
-		at := l.created[table]
-		l.add(l.relative(at.file), at.line, "table", "migrations", fmt.Sprintf("a migration creates table %s, but no module has an adapters/persistence/*_repo.go that writes it; give the module that owns the table a repo file there, or drop the table", table))
+		at := l.created[t]
+		l.add(violation{at.file, at.line, tableRule, "migrations", fmt.Sprintf("a migration creates table %s, but no module has an adapters/persistence/*_repo.go that writes it; give the module that owns the table a repo file there, or drop the table", t)})
 	}
-}
-
-func (l *linter) relative(file string) string {
-	rel, err := filepath.Rel(l.root, file)
-	if err != nil {
-		return file
-	}
-	return filepath.ToSlash(rel)
 }
 
 func (l *linter) checkRetiring() {
-	for _, entry := range l.retiring {
-		switch writers := sortedKeys(l.owners[entry.table]); {
-		case entry.table == "":
-			l.add(retiringList, entry.line, "retiring", "scripts", "a line is a table and the ticket that stops its writes, such as `search_models #4481`")
-		case !l.tables[entry.table]:
-			l.add(retiringList, entry.line, "retiring", "scripts", fmt.Sprintf("%s is listed as kept for a rollback, but no migration leaves it; remove the line", entry.table))
+	file := filepath.Join(l.root, retiringFile)
+	for _, line := range l.retiring.bad {
+		l.add(violation{file, line, retiringRule, "scripts", "a line is a table and the ticket that stops its writes, such as `search_models #4481`"})
+	}
+	for t, line := range l.retiring.lines {
+		switch writers := sortedKeys(l.owners[t]); {
+		case !l.isTable(t):
+			l.add(violation{file, line, retiringRule, "scripts", fmt.Sprintf("%s is listed as kept for a rollback, but no migration leaves it; remove the line", t)})
 		case len(writers) > 0:
-			l.add(retiringList, entry.line, "retiring", "scripts", fmt.Sprintf("%s is listed as kept for a rollback, but %s writes it; remove the line", entry.table, strings.Join(writers, ", ")))
+			l.add(violation{file, line, retiringRule, "scripts", fmt.Sprintf("%s is listed as kept for a rollback, but %s writes it; remove the line", t, joinNames(writers))})
 		}
 	}
 }
@@ -696,28 +765,31 @@ func (l *linter) check() {
 	l.checkRetiring()
 	l.checkCreatedTables()
 	l.checkTransactions()
-	reported := map[string]bool{}
+	reported := map[table]bool{}
 	for _, w := range l.writes {
 		owners := sortedKeys(l.owners[w.table])
 		switch {
 		case len(owners) == 0:
-			l.add(w.file, w.line, "table", w.label, fmt.Sprintf("%s writes table %s, but no module has an adapters/persistence/*_repo.go that writes it; give the module that owns the table a repo file there and move the write into it", w.label, w.table))
+			l.add(violation{w.file, w.line, tableRule, w.folder, fmt.Sprintf("%s writes table %s, but no module has an adapters/persistence/*_repo.go that writes it; give the module that owns the table a repo file there and move the write into it", w.folder, w.table)})
 		case len(owners) > 1:
 			if !reported[w.table] && w.inRepo {
 				reported[w.table] = true
-				l.add(w.file, w.line, "table", w.label, fmt.Sprintf("table %s is written by the repo files of %d modules (%s); one module owns a table, so move the write into one repo file and have the others ask its door", w.table, len(owners), strings.Join(owners, ", ")))
+				l.add(violation{w.file, w.line, tableRule, w.folder, fmt.Sprintf("table %s is written by the repo files of %d modules (%s); one module owns a table, so move the write into one repo file and have the others ask its door", w.table, len(owners), joinNames(owners))})
 			}
 		case owners[0] != w.module:
-			l.add(w.file, w.line, "table", w.label, fmt.Sprintf("%s writes table %s, which module %s owns; ask %s through its door", w.label, w.table, owners[0], owners[0]))
+			l.add(violation{w.file, w.line, tableRule, w.folder, fmt.Sprintf("%s writes table %s, which module %s owns; ask %s through its door", w.folder, w.table, owners[0], owners[0])})
 		}
 	}
 }
 
-func sortedKeys(set map[string]bool) []string {
-	keys := make([]string, 0, len(set))
-	for k := range set {
-		keys = append(keys, k)
+func sortedKeys[K ~string, V any](set map[K]V) []K {
+	return slices.Sorted(maps.Keys(set))
+}
+
+func joinNames[K ~string](names []K) string {
+	parts := make([]string, len(names))
+	for i, name := range names {
+		parts[i] = string(name)
 	}
-	sort.Strings(keys)
-	return keys
+	return strings.Join(parts, ", ")
 }
