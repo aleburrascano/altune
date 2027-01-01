@@ -64,7 +64,7 @@ func TestOnlyTheOwnerWritesATable(t *testing.T) {
 		"another module truncates":       {"other/s.go", "package other\n\nconst q = \"TRUNCATE tracks\"\n", "module feat owns"},
 		"a schema-qualified write":       {"other/s.go", "package other\n\nconst q = `UPDATE public.tracks SET x = 1`\n", "module feat owns"},
 		"another module truncates table": {"other/s.go", "package other\n\nconst q = \"TRUNCATE TABLE tracks\"\n", "module feat owns"},
-		"a group member writes":          {"plat/auth/s.go", "package auth\n\nconst q = \"UPDATE tracks SET x = 1\"\n", "module feat owns"},
+		"a group member writes":          {"plat/auth/s.go", "package auth\n\nconst q = \"UPDATE tracks SET x = 1\"\n", "plat/auth writes table tracks, which module feat owns"},
 		"a command writes":               {"cmd/tool/main.go", "package main\n\nconst q = \"DELETE FROM tracks\"\n", "module feat owns"},
 	}
 	for name, tc := range cases {
@@ -370,6 +370,17 @@ func TestTablesNamesNoOwnerWhenNoneOrSeveralWrite(t *testing.T) {
 	}
 }
 
+func TestACreatedTableAfterAMultiLineCommentIsFlaggedAtItsOwnLine(t *testing.T) {
+	dir := newTree(t)
+	writeFile(t, dir+"/migrations/004.sql", "/* kept\nfor notes */\nCREATE TABLE orphans (id int);\n")
+
+	code, out, _ := lint(t, dir)
+
+	if code != 1 || !strings.Contains(out, "migrations/004.sql:3: table: a migration creates table orphans") {
+		t.Fatalf("exit = %d, want 1 naming orphans at line 3:\n%s", code, out)
+	}
+}
+
 func TestMigrationsLeaveTheTablesPostgresWouldHave(t *testing.T) {
 	cases := map[string]struct {
 		migration, want string
@@ -379,6 +390,7 @@ func TestMigrationsLeaveTheTablesPostgresWouldHave(t *testing.T) {
 		"a CREATE in a block comment": {"/* old:\nCREATE TABLE ghosts (id int);\n*/\n", "plays feat\ntracks feat\n"},
 		"an unlogged table":           {"CREATE UNLOGGED TABLE scratch (id int);\n", "plays feat\nscratch \ntracks feat\n"},
 		"a temporary table":           {"CREATE TEMP TABLE scratch (id int);\n", "plays feat\ntracks feat\n"},
+		"an unquoted upper-case name": {"CREATE TABLE Scratch (id int);\n", "plays feat\nscratch \ntracks feat\n"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
