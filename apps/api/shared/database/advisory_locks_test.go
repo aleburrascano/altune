@@ -11,7 +11,7 @@ import (
 func TestAdvisoryLocks_SessionLocksPingsUnlocksAndNamesWhatFailsOnceReleased(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	ctx := t.Context()
-	const key = int64(7_410_001)
+	const key = database.LockKey(7_410_001)
 	session, err := database.NewAdvisoryLocks(dbtest.Pool(t)).Acquire(ctx, key)
 	if err != nil {
 		t.Fatalf("Acquire = %v", err)
@@ -45,7 +45,7 @@ func TestAdvisoryLocks_DiscardEndsTheSessionSoItsLockFrees(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	ctx := t.Context()
 	pool := dbtest.Pool(t)
-	const key = int64(7_410_002)
+	const key = database.LockKey(7_410_002)
 	holder, err := database.NewAdvisoryLocks(pool).Acquire(ctx, key)
 	if err != nil {
 		t.Fatalf("Acquire = %v", err)
@@ -75,7 +75,7 @@ func TestAdvisoryLocks_DiscardEndsTheSessionSoItsLockFrees(t *testing.T) {
 func TestAdvisoryLocks_UnlockOfAKeyTheSessionDoesNotHoldIsAnError(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	ctx := t.Context()
-	const key = int64(7_410_003)
+	const key = database.LockKey(7_410_003)
 	session, err := database.NewAdvisoryLocks(dbtest.Pool(t)).Acquire(ctx, key)
 	if err != nil {
 		t.Fatalf("Acquire = %v", err)

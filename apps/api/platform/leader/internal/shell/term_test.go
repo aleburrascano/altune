@@ -247,7 +247,7 @@ func terminateLockHolder(t *testing.T, admin *pgxpool.Pool) {
 	err := admin.QueryRow(t.Context(), `
 		select coalesce(bool_or(pg_terminate_backend(pid)), false) from pg_locks
 		where locktype = 'advisory' and granted and objsubid = 1
-		  and ((classid::bigint << 32) | objid::bigint) = $1`, testKey).Scan(&killed)
+		  and ((classid::bigint << 32) | objid::bigint) = $1`, int64(testKey)).Scan(&killed)
 	if err != nil || !killed {
 		t.Fatalf("could not terminate the lock-holding session (killed=%v): %v", killed, err)
 	}
@@ -256,7 +256,7 @@ func terminateLockHolder(t *testing.T, admin *pgxpool.Pool) {
 		err := admin.QueryRow(t.Context(), `
 			select exists(select 1 from pg_locks
 			where locktype = 'advisory' and granted and objsubid = 1
-			  and ((classid::bigint << 32) | objid::bigint) = $1)`, testKey).Scan(&held)
+			  and ((classid::bigint << 32) | objid::bigint) = $1)`, int64(testKey)).Scan(&held)
 		return err == nil && !held
 	})
 }
@@ -264,7 +264,7 @@ func terminateLockHolder(t *testing.T, admin *pgxpool.Pool) {
 func firstAcquireOnly(acquire acquireFunc) acquireFunc {
 	var mu sync.Mutex
 	used := false
-	return func(ctx context.Context, key int64) (leader.LockSession, error) {
+	return func(ctx context.Context, key leader.LockKey) (leader.LockSession, error) {
 		mu.Lock()
 		again := used
 		used = true

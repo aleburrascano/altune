@@ -15,8 +15,8 @@ func NewLockStore(locks *database.AdvisoryLocks) leader.LockStore {
 	return lockStore{locks: locks}
 }
 
-func (s lockStore) Acquire(ctx context.Context, key int64) (leader.LockSession, error) {
-	session, err := s.locks.Acquire(ctx, key)
+func (s lockStore) Acquire(ctx context.Context, key leader.LockKey) (leader.LockSession, error) {
+	session, err := s.locks.Acquire(ctx, database.LockKey(key))
 	if err != nil {
 		return nil, fmt.Errorf("lock store: %w", err)
 	}

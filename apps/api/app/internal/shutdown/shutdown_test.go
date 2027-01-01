@@ -586,7 +586,7 @@ func (s *slowLockSession) Discard(context.Context) error { return nil }
 
 type slowLockStore struct{ conn *slowLockSession }
 
-func (s slowLockStore) Acquire(context.Context, int64) (leader.LockSession, error) {
+func (s slowLockStore) Acquire(context.Context, leader.LockKey) (leader.LockSession, error) {
 	return s.conn, nil
 }
 

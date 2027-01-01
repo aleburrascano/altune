@@ -22,7 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-const testKey int64 = 8_246_113_907_441_099
+const testKey leader.LockKey = 8_246_113_907_441_099
 
 const (
 	fastInterval = 20 * time.Millisecond
@@ -83,16 +83,16 @@ func fastElection(t *testing.T, pool *pgxpool.Pool, interval time.Duration) *lea
 	return startElection(t, databaseLocks(pool), interval)
 }
 
-type acquireFunc func(ctx context.Context, key int64) (leader.LockSession, error)
+type acquireFunc func(ctx context.Context, key leader.LockKey) (leader.LockSession, error)
 
-func (f acquireFunc) Acquire(ctx context.Context, key int64) (leader.LockSession, error) {
+func (f acquireFunc) Acquire(ctx context.Context, key leader.LockKey) (leader.LockSession, error) {
 	return f(ctx, key)
 }
 
 func databaseLocks(pool *pgxpool.Pool) acquireFunc {
 	locks := database.NewAdvisoryLocks(pool)
-	return func(ctx context.Context, key int64) (leader.LockSession, error) {
-		session, err := locks.Acquire(ctx, key)
+	return func(ctx context.Context, key leader.LockKey) (leader.LockSession, error) {
+		session, err := locks.Acquire(ctx, database.LockKey(key))
 		if err != nil {
 			return nil, fmt.Errorf("database locks: %w", err)
 		}
@@ -128,7 +128,7 @@ func storeOf(session leader.LockSession) *store {
 	return &store{session: session, acquired: newSignal()}
 }
 
-func (s *store) acquire(context.Context, int64) (leader.LockSession, error) {
+func (s *store) acquire(context.Context, leader.LockKey) (leader.LockSession, error) {
 	defer s.acquired.fire()
 	if s.err != nil {
 		return nil, s.err
@@ -328,7 +328,7 @@ func (failingLockQuery) TryLock(context.Context) (bool, error) {
 
 func failFirstLockQueries(n int, acquire acquireFunc) acquireFunc {
 	var failed atomic.Int64
-	return func(ctx context.Context, key int64) (leader.LockSession, error) {
+	return func(ctx context.Context, key leader.LockKey) (leader.LockSession, error) {
 		session, err := acquire(ctx, key)
 		if err != nil {
 			return nil, err
@@ -445,7 +445,7 @@ func TestElection_LockQueryFailureIsLoggedAndCounted(t *testing.T) {
 
 type hungStore struct{ acquiring *signal }
 
-func (s *hungStore) acquire(ctx context.Context, _ int64) (leader.LockSession, error) {
+func (s *hungStore) acquire(ctx context.Context, _ leader.LockKey) (leader.LockSession, error) {
 	s.acquiring.fire()
 	<-ctx.Done()
 	return nil, ctx.Err()
@@ -722,7 +722,7 @@ type lateStore struct {
 	unblock   chan struct{}
 }
 
-func (s *lateStore) acquire(context.Context, int64) (leader.LockSession, error) {
+func (s *lateStore) acquire(context.Context, leader.LockKey) (leader.LockSession, error) {
 	s.acquiring.fire()
 	<-s.unblock
 	return s.conn, nil
@@ -1038,7 +1038,7 @@ func TestElection_StartAfterShutdownStartsNoLoop(t *testing.T) {
 
 type hangingStore struct{}
 
-func (hangingStore) acquire(ctx context.Context, _ int64) (leader.LockSession, error) {
+func (hangingStore) acquire(ctx context.Context, _ leader.LockKey) (leader.LockSession, error) {
 	<-ctx.Done()
 	return nil, ctx.Err()
 }

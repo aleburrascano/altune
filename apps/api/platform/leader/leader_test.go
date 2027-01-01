@@ -11,7 +11,7 @@ import (
 
 type noLocks struct{}
 
-func (noLocks) Acquire(context.Context, int64) (leader.LockSession, error) {
+func (noLocks) Acquire(context.Context, leader.LockKey) (leader.LockSession, error) {
 	return nil, errors.New("unused")
 }
 

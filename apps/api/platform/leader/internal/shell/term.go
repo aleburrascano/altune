@@ -9,14 +9,16 @@ import (
 
 var errNotLeader = errors.New("leader: this instance is not the leader")
 
+type contextID uint64
+
 type term struct {
 	mu      sync.Mutex
-	nextID  uint64
-	cancels map[uint64]context.CancelCauseFunc
+	nextID  contextID
+	cancels map[contextID]context.CancelCauseFunc
 }
 
 func newTerm() *term {
-	return &term{cancels: make(map[uint64]context.CancelCauseFunc)}
+	return &term{cancels: make(map[contextID]context.CancelCauseFunc)}
 }
 
 func (t *term) issue(parent context.Context) (ctx context.Context, release context.CancelFunc, ok bool) {
@@ -32,7 +34,7 @@ func (t *term) issue(parent context.Context) (ctx context.Context, release conte
 	return ctx, func() { t.forget(id); cancel(context.Canceled) }, true
 }
 
-func (t *term) forget(id uint64) {
+func (t *term) forget(id contextID) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	delete(t.cancels, id)

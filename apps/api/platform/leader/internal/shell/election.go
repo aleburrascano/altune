@@ -22,7 +22,7 @@ const (
 
 type Election struct {
 	locks     ports.LockStore
-	key       int64
+	key       core.LockKey
 	interval  core.Interval
 	now       clock.Func
 	newTimer  clock.TimerFunc
@@ -46,7 +46,7 @@ type Election struct {
 
 type Deps struct {
 	Locks     ports.LockStore
-	Key       int64
+	Key       core.LockKey
 	Interval  time.Duration
 	Now       clock.Func
 	NewTimer  clock.TimerFunc

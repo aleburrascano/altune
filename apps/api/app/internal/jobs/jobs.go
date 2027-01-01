@@ -90,8 +90,8 @@ func isSwitchable(name Name) bool {
 }
 
 const (
-	backgroundLockKey      int64 = 8_246_113_907_441_002
-	backgroundLockInterval       = 10 * time.Second
+	backgroundLockKey      leader.LockKey = 8_246_113_907_441_002
+	backgroundLockInterval                = 10 * time.Second
 )
 
 type Election interface {

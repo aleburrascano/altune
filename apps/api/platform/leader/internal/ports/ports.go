@@ -1,9 +1,12 @@
 package ports
 
-import "context"
+import (
+	"altune/api/platform/leader/internal/core"
+	"context"
+)
 
 type LockStore interface {
-	Acquire(ctx context.Context, key int64) (LockSession, error)
+	Acquire(ctx context.Context, key core.LockKey) (LockSession, error)
 }
 
 type LockSession interface {

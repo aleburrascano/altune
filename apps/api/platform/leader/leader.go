@@ -11,6 +11,7 @@ type (
 	Counters    = core.Counters
 	Deps        = shell.Deps
 	Election    = shell.Election
+	LockKey     = core.LockKey
 	LockSession = ports.LockSession
 	LockStore   = ports.LockStore
 )

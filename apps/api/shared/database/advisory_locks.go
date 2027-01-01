@@ -10,11 +10,13 @@ import (
 
 var errLockNotHeld = errors.New("the session did not hold the lock")
 
+type LockKey int64
+
 type AdvisoryLocks struct{ pool *pgxpool.Pool }
 
 func NewAdvisoryLocks(pool *pgxpool.Pool) *AdvisoryLocks { return &AdvisoryLocks{pool: pool} }
 
-func (l *AdvisoryLocks) Acquire(ctx context.Context, key int64) (*advisorySession, error) {
+func (l *AdvisoryLocks) Acquire(ctx context.Context, key LockKey) (*advisorySession, error) {
 	conn, err := l.pool.Acquire(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("acquire a connection for the advisory lock: %w", err)
@@ -24,12 +26,12 @@ func (l *AdvisoryLocks) Acquire(ctx context.Context, key int64) (*advisorySessio
 
 type advisorySession struct {
 	conn *pgxpool.Conn
-	key  int64
+	key  LockKey
 }
 
 func (s *advisorySession) TryLock(ctx context.Context) (bool, error) {
 	var won bool
-	err := s.conn.QueryRow(ctx, "select pg_try_advisory_lock($1)", s.key).Scan(&won)
+	err := s.conn.QueryRow(ctx, "select pg_try_advisory_lock($1)", int64(s.key)).Scan(&won)
 	if err != nil {
 		return won, fmt.Errorf("try advisory lock %d: %w", s.key, err)
 	}
@@ -45,7 +47,7 @@ func (s *advisorySession) Ping(ctx context.Context) error {
 
 func (s *advisorySession) Unlock(ctx context.Context) error {
 	var unlocked bool
-	if err := s.conn.QueryRow(ctx, "select pg_advisory_unlock($1)", s.key).Scan(&unlocked); err != nil {
+	if err := s.conn.QueryRow(ctx, "select pg_advisory_unlock($1)", int64(s.key)).Scan(&unlocked); err != nil {
 		return fmt.Errorf("advisory unlock %d: %w", s.key, err)
 	}
 	if !unlocked {
