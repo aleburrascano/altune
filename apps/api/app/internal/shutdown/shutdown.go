@@ -1,6 +1,7 @@
 package shutdown
 
 import (
+	"altune/api/platform/leader"
 	"altune/api/shared/background"
 	"altune/api/shared/logging"
 	"context"
@@ -26,7 +27,6 @@ const (
 	backgroundDrainCap   = 15 * time.Second
 	detachedDrainCap     = 10 * time.Second
 	observerDrainTimeout = 2 * time.Second
-	leaderReleaseTimeout = 7 * time.Second
 	schedulerDrainCap    = 35 * time.Second
 )
 
@@ -88,7 +88,7 @@ func Plan(c Components, b Budgets) []Step {
 		{Component: EventFeed, Timeout: observerDrainTimeout, Stop: c.EventFeed},
 		{Component: Scheduler, Timeout: cappedDrain(b.SchedulerSeconds, schedulerDrainCap), Stop: c.Scheduler},
 		{Component: Background, Timeout: cappedDrain(b.BackgroundSeconds, backgroundDrainCap), Stop: c.Background},
-		{Component: LeaderElection, Timeout: leaderReleaseTimeout, Stop: c.LeaderElection, requires: Background, blockedMsg: leaderLockKeptMessage},
+		{Component: LeaderElection, Timeout: leader.ShutdownBudget, Stop: c.LeaderElection, requires: Background, blockedMsg: leaderLockKeptMessage},
 		{Component: DetachedTasks, Timeout: cappedDrain(b.DetachedSeconds, detachedDrainCap), Stop: c.DetachedTasks},
 	}
 }

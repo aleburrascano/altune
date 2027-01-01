@@ -16,6 +16,8 @@ type (
 	LockStore   = ports.LockStore
 )
 
+const ShutdownBudget = shell.ShutdownBudget
+
 func New(d Deps) (*Election, error) {
 	election, err := shell.NewElection(d)
 	if err != nil {

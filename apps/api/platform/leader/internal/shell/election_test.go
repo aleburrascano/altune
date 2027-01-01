@@ -186,6 +186,7 @@ type fakeSession struct {
 	lockErr                error
 	pingErr                error
 	pingWaitsForDeadline   bool
+	pingHeldUntil          chan struct{}
 	lockWaitsForDeadline   bool
 	unlockWaitsForDeadline bool
 	unlockCtxErr           error
@@ -222,8 +223,11 @@ func (s *fakeSession) TryLock(ctx context.Context) (bool, error) {
 func (s *fakeSession) Ping(ctx context.Context) error {
 	s.pinged.fire()
 	s.mu.Lock()
-	waits, err := s.pingWaitsForDeadline, s.pingErr
+	waits, held, err := s.pingWaitsForDeadline, s.pingHeldUntil, s.pingErr
 	s.mu.Unlock()
+	if held != nil {
+		<-held
+	}
 	if waits {
 		<-ctx.Done()
 		return ctx.Err()
@@ -992,6 +996,29 @@ func TestElection_ShutdownKeepsTheLockWhenTheLoopNeverStops(t *testing.T) {
 		}
 		if !strings.Contains(logged.String(), "leader.release_skipped") || !strings.Contains(logged.String(), "duration_ms=2000") {
 			t.Errorf("a retained lock was not reported to operators with the 2000ms it waited, got: %q", logged.String())
+		}
+	})
+}
+
+func TestElection_ShutdownEndsWithinItsShutdownBudgetOnItsSlowestPath(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		session := newSession()
+		held := make(chan struct{})
+		session.pingHeldUntil = held
+		session.unlockWaitsForDeadline = true
+		e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(5*time.Second)))
+		e.Start(t.Context())
+		session.pinged.wait(t, "the verify ping that holds the loop")
+		start := clock.Now()
+		go func() {
+			time.Sleep(shutdownLoopBudget - time.Nanosecond)
+			close(held)
+		}()
+
+		e.Shutdown(t.Context())
+
+		if took := clock.Now().Sub(start); took > leader.ShutdownBudget || session.callsMade().unlocks != 1 {
+			t.Fatalf("Shutdown waited out a loop that stopped at the end of its wait and an unlock that used its whole budget in %v (unlocks %d), want one unlock within the %v ShutdownBudget", took, session.callsMade().unlocks, leader.ShutdownBudget)
 		}
 	})
 }

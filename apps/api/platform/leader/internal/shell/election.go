@@ -18,6 +18,8 @@ const (
 	shutdownReleaseBudget = 5 * time.Second
 
 	shutdownLoopBudget = 2 * time.Second
+
+	ShutdownBudget = shutdownLoopBudget + shutdownReleaseBudget
 )
 
 type Election struct {
