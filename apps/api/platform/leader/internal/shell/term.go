@@ -11,7 +11,6 @@ var errNotLeader = errors.New("leader: this instance is not the leader")
 
 type term struct {
 	mu      sync.Mutex
-	ended   bool
 	nextID  uint64
 	cancels map[uint64]context.CancelCauseFunc
 }
@@ -23,7 +22,7 @@ func newTerm() *term {
 func (t *term) issue(parent context.Context) (ctx context.Context, release context.CancelFunc, ok bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.ended {
+	if t.cancels == nil {
 		return refused(parent)
 	}
 	ctx, cancel := context.WithCancelCause(parent)
@@ -42,7 +41,6 @@ func (t *term) forget(id uint64) {
 func (t *term) end() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.ended = true
 	for _, cancel := range t.cancels {
 		cancel(core.ErrLeadershipLost)
 	}

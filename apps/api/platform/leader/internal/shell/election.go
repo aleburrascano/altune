@@ -99,12 +99,11 @@ func (e *Election) Counters() core.Counters {
 
 func (e *Election) LeaderContext(parent context.Context) (ctx context.Context, release context.CancelFunc, ok bool) {
 	e.mu.RLock()
-	current := e.term
-	e.mu.RUnlock()
-	if current == nil {
+	defer e.mu.RUnlock()
+	if e.term == nil {
 		return refused(parent)
 	}
-	return current.issue(parent)
+	return e.term.issue(parent)
 }
 
 func (e *Election) Await(ctx context.Context) bool {
