@@ -92,6 +92,25 @@ func TestElection_ReleasedLeaderContextsLeaveNothingHeldForTheTerm(t *testing.T)
 	}
 }
 
+func TestElection_ARefusedLeaderContextIsAlreadyEndedAndSafeToRelease(t *testing.T) {
+	standbyConn := newSession()
+	standbyConn.lockLost = true
+	standby := startElection(t, storeOf(standbyConn).locks(), fastInterval)
+
+	ctx, release, ok := standby.LeaderContext(t.Context())
+
+	if ok {
+		t.Fatal("a standby was handed a LeaderContext")
+	}
+	if ctx == nil || release == nil {
+		t.Fatalf("a refused LeaderContext handed out ctx %v and release %v, want an ended context and a release that can be called", ctx, release)
+	}
+	release()
+	if ctx.Err() == nil {
+		t.Fatal("a refused LeaderContext is live, so a caller that skips ok would run as leader")
+	}
+}
+
 type issuedContext struct {
 	cause   func() error
 	release context.CancelFunc
