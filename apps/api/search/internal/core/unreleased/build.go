@@ -8,7 +8,7 @@ const (
 	WantLasts     = 30 * 24 * time.Hour
 	AskedLasts    = 24 * time.Hour
 	NotReadyWait  = time.Hour
-	BuildDeadline = 5 * time.Minute
+	BuildDeadline = 20 * time.Second
 	MaxTries      = 8
 	firstBackoff  = time.Minute
 	maxBackoff    = time.Hour
