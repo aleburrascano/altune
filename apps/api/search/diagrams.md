@@ -61,7 +61,7 @@ flowchart LR
   ports -->|10| core
   adapters -->|6| shell
   adapters -->|27| ports
-  adapters -->|126| core
+  adapters -->|121| core
   contracttest["contracttest"] -->|14| ports
   contracttest -->|29| core
   test_door["test door"] -->|1| shell
