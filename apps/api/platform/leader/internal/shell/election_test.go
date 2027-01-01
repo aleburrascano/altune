@@ -181,7 +181,8 @@ type session struct {
 	lockErr              error
 	pingErr              error
 	pingWaitsForDeadline bool
-	lockWaitsForDeadline bool
+	lockWaitsForDeadline   bool
+	unlockWaitsForDeadline bool
 	unlockCtxErr         error
 	unlockErr            error
 	unlockBudget         time.Duration
@@ -228,6 +229,12 @@ func (s *session) Ping(ctx context.Context) error {
 }
 
 func (s *session) AdvisoryUnlock(ctx context.Context, _ int64) error {
+	s.mu.Lock()
+	waits := s.unlockWaitsForDeadline
+	s.mu.Unlock()
+	if waits {
+		<-ctx.Done()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.unlockAttempted = true
@@ -559,6 +566,22 @@ func TestElection_VerifyDoesNotFreezeOnStuckPing(t *testing.T) {
 	}
 	if got := e.Counters().HoldsLost; got != 1 {
 		t.Fatalf("HoldsLost = %d, want 1", got)
+	}
+}
+
+func TestElection_AHungUnlockAfterALostHoldDoesNotFreezeTheLoop(t *testing.T) {
+	conn := newSession()
+	conn.unlockWaitsForDeadline = true
+	e := startLeader(t, storeOf(conn).locks(), databaseInterval)
+	attemptsWhileLeading := e.Counters().Attempts
+
+	conn.fail(errors.New("session terminated"))
+
+	timingtest.Until(t, 10*databaseInterval, "the next lock attempt after the unlock hung", func() bool {
+		return e.Counters().Attempts > attemptsWhileLeading
+	})
+	if !conn.wasDiscarded() {
+		t.Error("the connection whose unlock ran out of time was not closed")
 	}
 }
 
