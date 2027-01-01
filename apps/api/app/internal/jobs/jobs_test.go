@@ -155,7 +155,10 @@ func (f *fakeElection) lose() {
 	f.cancels = nil
 }
 
-func (f *fakeElection) Shutdown(context.Context) { f.lose() }
+func (f *fakeElection) Shutdown(context.Context) leader.ShutdownResult {
+	f.lose()
+	return leader.LockReleased
+}
 
 func leading() *fakeElection {
 	e := &fakeElection{}

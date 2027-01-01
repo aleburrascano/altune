@@ -273,14 +273,15 @@ func (e *Election) release(base context.Context) {
 	session.Release()
 }
 
-func (e *Election) Shutdown(ctx context.Context) {
+func (e *Election) Shutdown(ctx context.Context) core.ShutdownResult {
 	if !e.stopLoop(ctx) {
 		e.logger.WarnContext(ctx, "leader.release_skipped", "lock_key", e.key, logging.KeyDurationMS, shutdownLoopBudget.Milliseconds())
-		return
+		return core.LockKept
 	}
 	releaseCtx, cancel := background.DetachWith(ctx, e.timeout, shutdownReleaseBudget)
 	defer cancel()
 	e.inStage(releaseCtx, "leader.release", e.release)
+	return core.LockReleased
 }
 
 func (e *Election) stopLoop(ctx context.Context) (exited bool) {

@@ -99,7 +99,7 @@ type Election interface {
 	Start(context.Context)
 	Await(context.Context) bool
 	LeaderContext(parent context.Context) (ctx context.Context, release context.CancelFunc, ok bool)
-	Shutdown(context.Context)
+	Shutdown(context.Context) leader.ShutdownResult
 	Counters() leader.Counters
 }
 

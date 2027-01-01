@@ -60,8 +60,10 @@ type Components struct {
 	EventFeed      func(context.Context)
 	Scheduler      func(context.Context)
 	Background     func(context.Context)
-	LeaderElection func(context.Context)
-	DetachedTasks  func(context.Context)
+	LeaderElection interface {
+		Shutdown(ctx context.Context) leader.ShutdownResult
+	}
+	DetachedTasks func(context.Context)
 }
 
 type stopper interface {
@@ -88,9 +90,16 @@ func Plan(c Components, b Budgets) []Step {
 		{Component: EventFeed, Timeout: observerDrainTimeout, Stop: c.EventFeed},
 		{Component: Scheduler, Timeout: cappedDrain(b.SchedulerSeconds, schedulerDrainCap), Stop: c.Scheduler},
 		{Component: Background, Timeout: cappedDrain(b.BackgroundSeconds, backgroundDrainCap), Stop: c.Background},
-		{Component: LeaderElection, Timeout: leader.ShutdownBudget, Stop: c.LeaderElection, requires: Background, blockedMsg: leaderLockKeptMessage},
+		{Component: LeaderElection, Timeout: leader.ShutdownBudget, Stop: leaderStop(c), requires: Background, blockedMsg: leaderLockKeptMessage},
 		{Component: DetachedTasks, Timeout: cappedDrain(b.DetachedSeconds, detachedDrainCap), Stop: c.DetachedTasks},
 	}
+}
+
+func leaderStop(c Components) func(context.Context) {
+	if c.LeaderElection == nil {
+		return nil
+	}
+	return func(ctx context.Context) { c.LeaderElection.Shutdown(ctx) }
 }
 
 func cappedDrain(budgetSeconds int, limit time.Duration) time.Duration {

@@ -249,7 +249,7 @@ func (alwaysLeading) Start(context.Context) {}
 
 func (alwaysLeading) Await(context.Context) bool { return true }
 
-func (alwaysLeading) Shutdown(context.Context) {}
+func (alwaysLeading) Shutdown(context.Context) leader.ShutdownResult { return leader.LockReleased }
 
 func (alwaysLeading) Counters() leader.Counters { return leader.Counters{} }
 

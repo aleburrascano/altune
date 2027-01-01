@@ -128,6 +128,19 @@ type countingStopper struct {
 
 func (c *countingStopper) Shutdown(context.Context) { c.stops.Add(1) }
 
+type countingElection struct {
+	stops atomic.Int32
+}
+
+func (c *countingElection) Shutdown(context.Context) leader.ShutdownResult {
+	c.stops.Add(1)
+	return leader.LockReleased
+}
+
+type electionFunc func(context.Context) leader.ShutdownResult
+
+func (f electionFunc) Shutdown(ctx context.Context) leader.ShutdownResult { return f(ctx) }
+
 func TestStop_CallsTheComponentsShutdownOrNothingWhenAbsent(t *testing.T) {
 	var absent *countingStopper
 	if stop := shutdown.Of(absent); stop != nil {
@@ -166,7 +179,7 @@ func TestRun_EveryOutcomeReportsItsStepsPlannedBudgetEvenWhenTheStepIsSkipped(t 
 	defer close(release)
 	outcomes := shutdown.Run(t.Context(), shutdown.Plan(shutdown.Components{
 		Background:     func(context.Context) { <-release },
-		LeaderElection: shutdown.Of(&countingStopper{}),
+		LeaderElection: &countingElection{},
 	}, shutdown.Budgets{SchedulerSeconds: 20, BackgroundSeconds: 1, DetachedSeconds: 3}))
 
 	want := map[string]time.Duration{shutdown.EventFeed: 2 * time.Second, shutdown.Scheduler: 20 * time.Second, shutdown.Background: 1 * time.Second, shutdown.LeaderElection: 7 * time.Second, shutdown.DetachedTasks: 3 * time.Second}
@@ -248,11 +261,15 @@ func TestPlan_RunsEachComponentsOwnStop(t *testing.T) {
 	stopper := func(name string) func(context.Context) {
 		return func(context.Context) { stopped = append(stopped, name) }
 	}
+	election := electionFunc(func(ctx context.Context) leader.ShutdownResult {
+		stopper("leader election")(ctx)
+		return leader.LockReleased
+	})
 	shutdown.Run(t.Context(), shutdown.Plan(shutdown.Components{
 		EventFeed:      stopper("event feed"),
 		Scheduler:      stopper("acquisition scheduler"),
 		Background:     stopper("background tasks"),
-		LeaderElection: stopper("leader election"),
+		LeaderElection: election,
 		DetachedTasks:  stopper("detached request tasks"),
 	}, shutdown.Budgets{}))
 
@@ -358,14 +375,14 @@ func withBackgroundBudget(plan []shutdown.Step, budget time.Duration) []shutdown
 
 func TestRun_ABackgroundDrainTimeoutKeepsTheLeaderLock(t *testing.T) {
 	logged := captureLogsAt(t, slog.LevelInfo)
-	election := &countingStopper{}
+	election := &countingElection{}
 	release := make(chan struct{})
 	defer close(release)
 	blocked := func(context.Context) { <-release }
 
 	outcomes := shutdown.Run(t.Context(), withBackgroundBudget(shutdown.Plan(shutdown.Components{
 		Background:     blocked,
-		LeaderElection: shutdown.Of(election),
+		LeaderElection: election,
 	}, shutdown.Budgets{}), 20*time.Millisecond))
 
 	if n := election.stops.Load(); n != 0 {
@@ -381,11 +398,11 @@ func TestRun_ABackgroundDrainTimeoutKeepsTheLeaderLock(t *testing.T) {
 }
 
 func TestRun_ACleanBackgroundDrainReleasesTheLeaderLock(t *testing.T) {
-	election := &countingStopper{}
+	election := &countingElection{}
 
 	outcomes := shutdown.Run(t.Context(), shutdown.Plan(shutdown.Components{
 		Background:     func(context.Context) {},
-		LeaderElection: shutdown.Of(election),
+		LeaderElection: election,
 	}, shutdown.Budgets{}))
 
 	if n := election.stops.Load(); n != 1 {
@@ -605,7 +622,7 @@ func TestPlan_TheLeaderStepOutlastsTheElectionsSlowestShutdown(t *testing.T) {
 				e.Start(t.Context())
 				<-conn.checking
 
-				outcomes := shutdown.Run(t.Context(), shutdown.Plan(shutdown.Components{LeaderElection: shutdown.Of(e)}, shutdown.Budgets{}))
+				outcomes := shutdown.Run(t.Context(), shutdown.Plan(shutdown.Components{LeaderElection: e}, shutdown.Budgets{}))
 				time.Sleep(time.Minute)
 
 				if o := outcomeOf(t, outcomes, shutdown.LeaderElection); o.Status != shutdown.Completed {

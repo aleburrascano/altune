@@ -8,15 +8,20 @@ import (
 )
 
 type (
-	Counters    = core.Counters
-	Deps        = shell.Deps
-	Election    = shell.Election
-	LockKey     = core.LockKey
-	LockSession = ports.LockSession
-	LockStore   = ports.LockStore
+	Counters       = core.Counters
+	Deps           = shell.Deps
+	Election       = shell.Election
+	LockKey        = core.LockKey
+	LockSession    = ports.LockSession
+	LockStore      = ports.LockStore
+	ShutdownResult = core.ShutdownResult
 )
 
-const ShutdownBudget = shell.ShutdownBudget
+const (
+	ShutdownBudget = shell.ShutdownBudget
+	LockReleased   = core.LockReleased
+	LockKept       = core.LockKept
+)
 
 func New(d Deps) (*Election, error) {
 	election, err := shell.NewElection(d)

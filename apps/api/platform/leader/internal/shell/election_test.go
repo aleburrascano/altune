@@ -1085,10 +1085,13 @@ func TestElection_ShutdownReleasesALockWonWhileItWasRunning(t *testing.T) {
 		budget, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
 		defer cancel()
 		go func() { <-budget.Done(); close(unblock) }()
-		e.Shutdown(budget)
+		result := e.Shutdown(budget)
 
 		if _, unlocked, released, _ := session.state(); !unlocked || !released {
 			t.Fatal("a lock won while shutdown was under way was left held, with no loop left to release it")
+		}
+		if result != leader.LockReleased {
+			t.Fatalf("Shutdown = %v after it released the lock, want LockReleased (%v)", result, leader.LockReleased)
 		}
 	})
 }
@@ -1105,8 +1108,11 @@ func TestElection_ShutdownKeepsTheLockWhenTheLoopNeverStops(t *testing.T) {
 		budget, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 		defer cancel()
 		start := clock.Now()
-		e.Shutdown(budget)
+		result := e.Shutdown(budget)
 
+		if result != leader.LockKept {
+			t.Fatalf("Shutdown = %v while the loop still runs, want LockKept (%v): the caller must not close the pool under the kept connection", result, leader.LockKept)
+		}
 		if waited := clock.Now().Sub(start); waited < shutdownLoopBudget {
 			t.Fatalf("Shutdown gave up after %v, before the loop had its %v", waited, shutdownLoopBudget)
 		}
