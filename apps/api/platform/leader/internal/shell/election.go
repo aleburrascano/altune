@@ -52,29 +52,38 @@ var (
 	errIntervalTooLow = errors.New("leader: an election needs an interval above zero")
 )
 
-func NewElection(locks ports.LockStore, key int64, interval time.Duration, now clock.Func, newTimer clock.TimerFunc, newTicker clock.TickerFunc) (*Election, error) {
-	if locks == nil {
+type Deps struct {
+	Locks     ports.LockStore
+	Key       int64
+	Interval  time.Duration
+	Now       clock.Func
+	NewTimer  clock.TimerFunc
+	NewTicker clock.TickerFunc
+}
+
+func NewElection(d Deps) (*Election, error) {
+	if d.Locks == nil {
 		return nil, fmt.Errorf("NewElection: %w", errLocksRequired)
 	}
-	if interval <= 0 {
-		return nil, fmt.Errorf("NewElection: %w (got %v)", errIntervalTooLow, interval)
+	if d.Interval <= 0 {
+		return nil, fmt.Errorf("NewElection: %w (got %v)", errIntervalTooLow, d.Interval)
 	}
-	if now == nil {
+	if d.Now == nil {
 		return nil, fmt.Errorf("NewElection: %w", errClockRequired)
 	}
-	if newTimer == nil {
+	if d.NewTimer == nil {
 		return nil, fmt.Errorf("NewElection: %w", errTimerRequired)
 	}
-	if newTicker == nil {
+	if d.NewTicker == nil {
 		return nil, fmt.Errorf("NewElection: %w", errTickerRequired)
 	}
 	return &Election{
-		db:        locks,
-		key:       key,
-		interval:  interval,
-		now:       now,
-		newTimer:  newTimer,
-		newTicker: newTicker,
+		db:        d.Locks,
+		key:       d.Key,
+		interval:  d.Interval,
+		now:       d.Now,
+		newTimer:  d.NewTimer,
+		newTicker: d.NewTicker,
 		won:       make(chan struct{}),
 	}, nil
 }

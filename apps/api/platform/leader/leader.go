@@ -26,7 +26,7 @@ type Deps struct {
 }
 
 func New(d Deps) (*Election, error) {
-	election, err := shell.NewElection(d.Locks, d.Key, d.Interval, d.Now, d.NewTimer, d.NewTicker)
+	election, err := shell.NewElection(shell.Deps(d))
 	if err != nil {
 		return nil, fmt.Errorf("leader: %w", err)
 	}
