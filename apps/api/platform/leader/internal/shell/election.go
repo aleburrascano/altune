@@ -274,7 +274,7 @@ func (e *Election) Shutdown(ctx context.Context) {
 	e.stopped = true
 	loopDone := e.loopDone
 	e.lifecycle.Unlock()
-	e.runner.Shutdown(ctx)
+	e.cancelLoop(ctx)
 	if !e.loopExited(loopDone, shutdownLoopBudget) {
 		slog.WarnContext(ctx, "leader.release_skipped", "key", e.key, "waited", shutdownLoopBudget.String())
 		return
@@ -282,6 +282,12 @@ func (e *Election) Shutdown(ctx context.Context) {
 	releaseCtx, cancel := background.Detach(ctx, shutdownReleaseBudget)
 	defer cancel()
 	e.release(releaseCtx)
+}
+
+func (e *Election) cancelLoop(ctx context.Context) {
+	noWait, cancel := context.WithCancel(ctx)
+	cancel()
+	e.runner.Shutdown(noWait)
 }
 
 func (e *Election) loopExited(loopDone <-chan struct{}, within time.Duration) bool {
