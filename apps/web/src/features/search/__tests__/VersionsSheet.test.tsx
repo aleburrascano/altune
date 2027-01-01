@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest';
 
 const UNRELEASED_PATH = '/artist/deezer/300/unreleased?q=ada+artist';
 const FANS = 5300;
-const DURATION_S = 215;
 const ARTIST: Hit = hitOf({
   kind: 'artist',
   title: 'Ada Artist',
@@ -28,7 +27,7 @@ const ARTIST: Hit = hitOf({
 });
 
 describe('the versions of an unreleased song', () => {
-  it('says where each version can be opened and heard, and its length and date', async () => {
+  it('says where each version can be opened and heard', async () => {
     const withLinks = unreleasedHitOf({
       title: 'Lost Demo',
       versions: [
@@ -38,8 +37,6 @@ describe('the versions of an unreleased song', () => {
           openUrl: 'https://host.example/demo',
           openHost: 'host.example',
           audioLinks: [{ provider: 'youtube', url: 'https://youtube.example/y1' }],
-          durationSeconds: DURATION_S,
-          releaseDate: '2026-12-24',
         }),
         versionOf({ title: 'Final', openUrl: 'https://host.example/final' }),
       ],
@@ -48,7 +45,7 @@ describe('the versions of an unreleased song', () => {
       UNRELEASED_PATH,
       portsResolving(ARTIST, {
         detail: {
-          artistUnreleased: () => Promise.resolve({ items: [withLinks], pending: false }),
+          artistUnreleased: () => Promise.resolve({ items: [withLinks], count: 1, pending: false }),
         },
       }),
     );
@@ -64,7 +61,6 @@ describe('the versions of an unreleased song', () => {
       'href',
       'https://youtube.example/y1',
     );
-    expect(within(sheet).getByText('3:35 · 2026-12-24')).toBeVisible();
     expect(within(sheet).getByRole('link', { name: 'Open Final on the web' })).toBeVisible();
   });
 });

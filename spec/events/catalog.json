@@ -62,7 +62,6 @@
         "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
         "tap_to_request_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
         "server_first_byte_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
-        "provider_wait_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
         "render_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
         "failed": {"type": "boolean"},
         "error_code": {"type": "enum", "values": ["timeout", "rate_limited", "circuit_open", "other"]},
@@ -71,22 +70,10 @@
         "result_count": {"type": "integer", "minimum": 0, "maximum": 1000},
         "corrected": {"type": "boolean"},
         "requests": {"type": "integer", "minimum": 0, "maximum": 1000},
-        "suggest_requests_per_query": {"type": "integer", "minimum": 0, "maximum": 1000},
-        "pages_loaded": {"type": "integer", "minimum": 0, "maximum": 1000},
-        "provider_calls": {"type": "integer", "minimum": 0, "maximum": 1000},
-        "cache_hit": {"type": "boolean"},
-        "circuit_open_skips": {"type": "integer", "minimum": 0, "maximum": 1000},
-        "providers": {
-          "type": "rows",
-          "maxRows": 16,
-          "fields": {
-            "provider": {"type": "id", "id": "provider"},
-            "provider_status": {"type": "id", "id": "provider_status"}
-          }
-        }
+        "pages_loaded": {"type": "integer", "minimum": 0, "maximum": 1000}
       },
       "example": {
-        "results": [{"result_signature": "track|first light|ada artist", "position": 0, "provider": "deezer", "confidence": "high"}]
+        "results": [{"result_signature": "track|first light|ada artist", "position": 0, "provider": "youtube", "confidence": "high"}]
       }
     },
     {
@@ -192,7 +179,7 @@
       "aliases": [],
       "meaning": "A search request or one of its companion requests failed.",
       "fields": {
-        "source": {"type": "enum", "values": ["search", "unreleased_search", "suggest", "history", "record_history", "clear_history"]},
+        "source": {"type": "enum", "values": ["search", "unreleased_search", "history", "record_history", "clear_history"]},
         "status": {"type": "integer", "minimum": 100, "maximum": 599}
       },
       "example": {"source": "search", "status": 503}
@@ -1752,45 +1739,6 @@
       "example": {}
     },
     {
-      "name": "suggest_requested",
-      "channel": "discovery",
-      "status": "live",
-      "senders": {"web": "outbox", "ios": "outbox"},
-      "aliases": [],
-      "meaning": "A debounced keystroke asked for suggestions.",
-      "fields": {},
-      "example": {}
-    },
-    {
-      "name": "suggestions_shown",
-      "channel": "discovery",
-      "status": "live",
-      "senders": {"web": "outbox", "ios": "outbox"},
-      "aliases": [],
-      "meaning": "Suggestions were shown.",
-      "fields": {
-        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
-        "debounce_wait_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
-        "server_first_byte_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
-        "render_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
-      },
-      "example": {"elapsed_ms": 250, "debounce_wait_ms": 250, "server_first_byte_ms": 250}
-    },
-    {
-      "name": "suggestion_picked",
-      "channel": "discovery",
-      "status": "live",
-      "senders": {"web": "outbox", "ios": "outbox"},
-      "aliases": [],
-      "meaning": "The person picked a suggestion.",
-      "fields": {
-        "elapsed_ms": {"type": "integer", "minimum": 0, "maximum": 86400000},
-        "picked": {"type": "boolean"},
-        "picked_position": {"type": "integer", "minimum": 0, "maximum": 100}
-      },
-      "example": {"elapsed_ms": 250, "picked": true, "picked_position": 100}
-    },
-    {
       "name": "result_picked",
       "channel": "discovery",
       "status": "live",
@@ -1824,7 +1772,8 @@
       "name": "scrolled_to_end_of_page",
       "channel": "discovery",
       "status": "live",
-      "senders": {"web": "outbox", "ios": "outbox"},
+      "senders": {"web": "outbox"},
+      "senderReason": "iOS search shows one find of GET /v1/search, which has no next page",
       "aliases": [],
       "meaning": "The person scrolled to the end of a results page.",
       "fields": {},

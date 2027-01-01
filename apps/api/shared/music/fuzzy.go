@@ -35,7 +35,7 @@ func levenshteinRatio(s1, s2 string) float64 {
 	if total == 0 {
 		return 1.0
 	}
-	dist := LevenshteinDistance(s1, s2)
+	dist := levenshteinDistance(s1, s2)
 	matching := total - 2*dist
 	if matching < 0 {
 		matching = 0
@@ -50,7 +50,7 @@ func truncateBytes(s string) string {
 	return s
 }
 
-func LevenshteinDistance(s1, s2 string) int {
+func levenshteinDistance(s1, s2 string) int {
 	r1 := capRunes([]rune(truncateBytes(s1)))
 	r2 := capRunes([]rune(truncateBytes(s2)))
 	if len(r1) == 0 {

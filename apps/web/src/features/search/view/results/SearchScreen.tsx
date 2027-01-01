@@ -5,7 +5,6 @@ import { RecentSearches } from '@features/search/view/searchBox/RecentSearches';
 import { useDraftQuery } from '@features/search/view/searchBox/useDraftQuery';
 import { useQueryHistory } from '@features/search/view/searchBox/useQueryHistory';
 import { tooShortHint, useSubmitSearch } from '@features/search/view/searchBox/useSubmitSearch';
-import { useSuggestBox } from '@features/search/view/searchBox/useSuggestJourney';
 import { strings } from '@generated/strings';
 
 export function SearchScreen() {
@@ -18,8 +17,6 @@ export function SearchScreen() {
     if (query !== null) show(query);
   }
 
-  const suggestBox = useSuggestBox({ text, committed, submit });
-
   return (
     <section aria-labelledby="search-title" className="sx-wrap">
       <div className="sx-results-head">
@@ -27,12 +24,10 @@ export function SearchScreen() {
         <QueryBox
           value={text}
           hint={tooShortHint(text)}
-          suggestions={suggestBox.suggestions}
           onChange={edit}
           onSubmit={() => {
             submit(text);
           }}
-          onPick={suggestBox.pick}
           onClear={() => {
             show('');
           }}

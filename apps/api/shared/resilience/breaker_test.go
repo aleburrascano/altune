@@ -67,9 +67,6 @@ func TestBreaker_AClosedCircuitAdmitsEveryCaller(t *testing.T) {
 			t.Fatal("a closed circuit refused a caller")
 		}
 	}
-	if b.State() != resilience.CircuitClosed {
-		t.Errorf("state = %v, want closed", b.State())
-	}
 }
 
 func TestBreaker_OpensOnTheFailureThatReachesTheThreshold(t *testing.T) {
@@ -85,9 +82,6 @@ func TestBreaker_OpensOnTheFailureThatReachesTheThreshold(t *testing.T) {
 
 	if _, ok := b.Allow(t.Context()); ok {
 		t.Error("the circuit stayed closed at the threshold")
-	}
-	if b.State() != resilience.CircuitOpen {
-		t.Errorf("state = %v, want open", b.State())
 	}
 	if got := rec.changes; len(got) != 1 || got[0] != (resilience.CircuitChange{Kind: resilience.CircuitTripped, Failures: threshold}) {
 		t.Errorf("changes = %v, want one trip at %d failures", got, threshold)
@@ -106,13 +100,13 @@ func TestBreaker_ASuccessWhileClosedResetsTheFailureCount(t *testing.T) {
 		b.Failure(t.Context(), resilience.CircuitAdmission{})
 	}
 
-	if b.State() != resilience.CircuitClosed {
-		t.Errorf("state = %v, want the count to have restarted so the circuit stays closed", b.State())
+	if _, ok := b.Allow(t.Context()); !ok {
+		t.Error("the circuit refused a caller, want the count to have restarted so the circuit stays closed")
 	}
 }
 
 func TestBreaker_AnOpenCircuitRefusesUntilTheWindowHasPassed(t *testing.T) {
-	b, clk, _ := newBreaker()
+	b, clk, rec := newBreaker()
 	trip(t, b)
 
 	clk.Advance(openFor)
@@ -124,8 +118,8 @@ func TestBreaker_AnOpenCircuitRefusesUntilTheWindowHasPassed(t *testing.T) {
 	if _, ok := b.Allow(t.Context()); !ok {
 		t.Error("the circuit refused the probe once the window had passed")
 	}
-	if b.State() != resilience.CircuitHalfOpen {
-		t.Errorf("state = %v, want half-open", b.State())
+	if got := rec.recorded(); len(got) != 2 || got[1].Kind != resilience.CircuitProbing {
+		t.Errorf("changes = %v, want tripped, then probing", got)
 	}
 }
 
@@ -169,11 +163,13 @@ func TestBreaker_AProbeSuccessClosesTheCircuitAndResetsTheCount(t *testing.T) {
 
 	b.Success(t.Context(), adm)
 
-	if b.State() != resilience.CircuitClosed {
-		t.Fatalf("state = %v, want closed", b.State())
+	for range threshold - 1 {
+		b.Failure(t.Context(), resilience.CircuitAdmission{})
 	}
-	if got := b.Snapshot(); got.Failures != 0 || got.Probing {
-		t.Errorf("snapshot = %+v, want no failures and no probe in flight", got)
+	for range 2 {
+		if _, ok := b.Allow(t.Context()); !ok {
+			t.Fatal("the circuit refused a caller, want it closed, with its count reset and no probe in flight")
+		}
 	}
 	got := rec.recorded()
 	if len(got) != 3 || got[0].Kind != resilience.CircuitTripped || got[1].Kind != resilience.CircuitProbing || got[2].Kind != resilience.CircuitRecovered {
@@ -187,14 +183,12 @@ func TestBreaker_AProbeFailureReopensAtOnce(t *testing.T) {
 
 	b.Failure(t.Context(), adm)
 
-	if b.State() != resilience.CircuitOpen {
-		t.Fatalf("state = %v, want open", b.State())
-	}
 	if _, ok := b.Allow(t.Context()); ok {
 		t.Error("the circuit admitted a caller right after a failed probe")
 	}
-	if b.Snapshot().Probing {
-		t.Error("a failed probe was left marked in flight")
+	clk.Advance(openFor + time.Nanosecond)
+	if _, ok := b.Allow(t.Context()); !ok {
+		t.Error("the circuit refused the next probe once the window had passed")
 	}
 }
 
@@ -205,8 +199,8 @@ func TestBreaker_ASuccessAdmittedBeforeTheTripCannotCloseAnOpenCircuit(t *testin
 
 	b.Success(t.Context(), stale)
 
-	if b.State() != resilience.CircuitOpen {
-		t.Errorf("state = %v, want a stale success to leave the circuit open", b.State())
+	if _, ok := b.Allow(t.Context()); ok {
+		t.Error("the circuit admitted a caller, want a stale success to leave it open")
 	}
 }
 
@@ -222,8 +216,8 @@ func TestBreaker_AStaleSuccessDoesNotResetTheCountOfALaterRun(t *testing.T) {
 	b.Success(t.Context(), stale)
 	b.Failure(t.Context(), resilience.CircuitAdmission{})
 
-	if b.State() != resilience.CircuitOpen {
-		t.Errorf("state = %v, want the stale success to have left the failure count alone", b.State())
+	if _, ok := b.Allow(t.Context()); ok {
+		t.Error("the circuit admitted a caller, want the stale success to have left the failure count alone")
 	}
 }
 
@@ -238,8 +232,8 @@ func TestBreaker_AProbeSuccessAfterTheCircuitReopenedIsIgnored(t *testing.T) {
 
 	b.Success(t.Context(), first)
 
-	if b.State() != resilience.CircuitHalfOpen {
-		t.Errorf("state = %v, want the first probe's late success to leave the second probe in charge", b.State())
+	if _, ok := b.Allow(t.Context()); ok {
+		t.Error("the circuit admitted a caller, want the first probe's late success to leave the second probe in charge")
 	}
 }
 
@@ -329,8 +323,8 @@ func TestBreaker_AFailureFromAProbeThatLostItsLeaseStillReopens(t *testing.T) {
 	b.Failure(t.Context(), lost)
 	b.Success(t.Context(), live)
 
-	if b.State() != resilience.CircuitOpen {
-		t.Errorf("state = %v, want the late failure to have reopened the circuit and the stale probe's success to be ignored", b.State())
+	if _, ok := b.Allow(t.Context()); ok {
+		t.Error("the circuit admitted a caller, want the late failure to have reopened it and the stale probe's success to be ignored")
 	}
 }
 
@@ -339,8 +333,8 @@ func TestBreaker_AThresholdBelowOneCountsAsOne(t *testing.T) {
 
 	b.Failure(t.Context(), resilience.CircuitAdmission{})
 
-	if b.State() != resilience.CircuitOpen {
-		t.Errorf("state = %v, want one failure to open a breaker configured with no threshold", b.State())
+	if _, ok := b.Allow(t.Context()); ok {
+		t.Error("the circuit admitted a caller, want one failure to open a breaker configured with no threshold")
 	}
 }
 

@@ -148,7 +148,7 @@ describe('the results', () => {
     renderSearch(portsWith({ search: () => Promise.resolve(pageOf()) }), PATH);
 
     expect(await screen.findByText(NO_MATCHES)).toHaveTextContent('first light');
-    expect(screen.getByRole('combobox')).toHaveValue('first light');
+    expect(screen.getByRole('searchbox')).toHaveValue('first light');
   });
 
   it('warns that some results may be missing when a provider did not answer', async () => {
@@ -570,7 +570,7 @@ describe('the events the results send', () => {
     });
   });
 
-  it('sends scrolled_to_end_of_page on Load more, then next_page_shown when the page arrives', async () => {
+  it('sends scrolled_to_end_of_page with the search id on Load more, and no next_page_shown when the page arrives', async () => {
     const { telemetry, events } = recordingTelemetry();
     const script = scriptedSearch([
       firstPage(),
@@ -583,11 +583,10 @@ describe('the events the results send', () => {
 
     await screen.findByRole('link', { name: 'Second Wind' });
     await waitFor(() => {
-      const types = events.map((event) => event.type);
-      expect(types).toEqual(expect.arrayContaining(['scrolled_to_end_of_page', 'next_page_shown']));
-      expect(types.indexOf('scrolled_to_end_of_page')).toBeLessThan(
-        types.indexOf('next_page_shown'),
-      );
+      expect(events.find((event) => event.type === 'scrolled_to_end_of_page')).toMatchObject({
+        search_id: 'search-1',
+      });
     });
+    expect(events.map((event) => event.type)).not.toContain('next_page_shown');
   });
 });

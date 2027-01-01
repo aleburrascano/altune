@@ -1,4 +1,4 @@
-import type { Hit, HitSource } from '@features/search/core/hit';
+import type { HitSource } from '@features/search/core/hit';
 import type { DetailState } from '@features/search/view/detail/useDetailHit';
 import { strings } from '@generated/strings';
 import type { ActionName } from '@shared/telemetry';
@@ -6,13 +6,13 @@ import { Loading, RetryNotice } from '@shared/ui';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
-interface DetailGateProps {
-  detail: DetailState;
+interface DetailGateProps<T> {
+  detail: DetailState<T>;
   retryAction: ActionName;
-  children: (hit: Hit, source: HitSource, backTo: string) => ReactNode;
+  children: (value: T, source: HitSource, backTo: string) => ReactNode;
 }
 
-export function DetailGate({ detail, retryAction, children }: DetailGateProps) {
+export function DetailGate<T>({ detail, retryAction, children }: DetailGateProps<T>) {
   switch (detail.status) {
     case 'loading':
       return (
@@ -39,6 +39,6 @@ export function DetailGate({ detail, retryAction, children }: DetailGateProps) {
         </section>
       );
     case 'ready':
-      return <>{children(detail.hit, detail.source, detail.backTo)}</>;
+      return <>{children(detail.value, detail.source, detail.backTo)}</>;
   }
 }

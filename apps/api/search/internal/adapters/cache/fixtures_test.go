@@ -31,13 +31,6 @@ func newRedis(t *testing.T) (*miniredis.Miniredis, *goredis.Client) {
 	return server, client
 }
 
-func secondClient(t *testing.T, server *miniredis.Miniredis) *goredis.Client {
-	t.Helper()
-	client := goredis.NewClient(&goredis.Options{Addr: server.Addr()})
-	t.Cleanup(func() { _ = client.Close() })
-	return client
-}
-
 func storedKeys(server *miniredis.Miniredis) []string {
 	keys := server.Keys()
 	slices.Sort(keys)

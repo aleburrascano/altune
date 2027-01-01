@@ -42,6 +42,7 @@ function typed(where, key, field, op, role, value, idKinds, problems) {
     );
     return undefined;
   }
+  if (Array.isArray(value)) return typedList(where, key, field, op, role, value, idKinds, problems);
   if (op === '=' && typeof value === 'string' && field.type === 'integer' && RANGE.test(value)) {
     const [low, high] = value.split('-').map(Number);
     const problem =
@@ -69,6 +70,24 @@ function typed(where, key, field, op, role, value, idKinds, problems) {
     return undefined;
   }
   return { key, role, field, op, value };
+}
+
+function listProblem(field, op, values, idKinds) {
+  if (field.type !== 'enum' || (op !== '=' && op !== '<>'))
+    return `${field.name} is of type ${field.type}; only an enum field takes a list, as a value or after not`;
+  if (values.length === 0) return `${field.name}: a list needs at least one value`;
+  if (new Set(values).size !== values.length) return `${field.name}: a list names each value once`;
+  const wrong = values.map((v) => valueProblem(field, idKinds, v)).find((p) => p !== undefined);
+  return wrong === undefined ? undefined : `${field.name} ${wrong}`;
+}
+
+function typedList(where, key, field, op, role, values, idKinds, problems) {
+  const problem = listProblem(field, op, values, idKinds);
+  if (problem !== undefined) {
+    problems.push(`${where}: ${problem}`);
+    return undefined;
+  }
+  return { key, role, field, op: op === '=' ? 'IN' : 'NOT IN', value: values };
 }
 
 function resolveKey(where, key, value, sides, idKinds, problems) {
@@ -125,6 +144,8 @@ function conditionOf(predicate, alias) {
   const { field, op, value } = predicate;
   if (op === 'between')
     return `(${expression(predicate, alias)} BETWEEN ${value[0]} AND ${value[1]})`;
+  if (op === 'IN' || op === 'NOT IN')
+    return `(${expression(predicate, alias)} ${op} (${value.map((v) => literal(field, v)).join(', ')}))`;
   return `(${expression(predicate, alias)} ${op} ${literal(field, value)})`;
 }
 
@@ -144,6 +165,10 @@ export function holds(predicate, value) {
       return value !== predicate.value;
     case 'between':
       return value >= predicate.value[0] && value <= predicate.value[1];
+    case 'IN':
+      return predicate.value.includes(value);
+    case 'NOT IN':
+      return !predicate.value.includes(value);
     default:
       return value === predicate.value;
   }

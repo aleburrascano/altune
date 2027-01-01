@@ -1,20 +1,20 @@
 package memory
 
 import (
-	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/history"
 	"altune/api/search/internal/ports"
-	"altune/api/search/internal/shell"
+	shellhistory "altune/api/search/internal/shell/history"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"context"
 )
 
 type FakeHistoryWriter struct {
-	InsertFn  func(ctx context.Context, entry *core.SearchHistoryEntry) error
+	InsertFn  func(ctx context.Context, entry *history.SearchHistoryEntry) error
 	TrimToNFn func(ctx context.Context, userId ids.UserId, n int) error
 }
 
-func (f *FakeHistoryWriter) Insert(ctx context.Context, entry *core.SearchHistoryEntry) error {
+func (f *FakeHistoryWriter) Insert(ctx context.Context, entry *history.SearchHistoryEntry) error {
 	if f.InsertFn != nil {
 		return f.InsertFn(ctx, entry)
 	}
@@ -29,10 +29,10 @@ func (f *FakeHistoryWriter) TrimToN(ctx context.Context, userId ids.UserId, n in
 }
 
 type FakeHistoryReader struct {
-	ListDistinctFn func(ctx context.Context, userId ids.UserId, limit int) ([]*core.SearchHistoryEntry, error)
+	ListDistinctFn func(ctx context.Context, userId ids.UserId, limit int) ([]*history.SearchHistoryEntry, error)
 }
 
-func (f *FakeHistoryReader) ListDistinctRecent(ctx context.Context, userId ids.UserId, limit int) ([]*core.SearchHistoryEntry, error) {
+func (f *FakeHistoryReader) ListDistinctRecent(ctx context.Context, userId ids.UserId, limit int) ([]*history.SearchHistoryEntry, error) {
 	if f.ListDistinctFn != nil {
 		return f.ListDistinctFn(ctx, userId, limit)
 	}
@@ -50,20 +50,11 @@ func (f *FakeHistoryEraser) EraseSearchTextForUser(ctx context.Context, userId i
 	return nil
 }
 
-func NewClearHistory(t TB, eraser ports.HistoryEraser) *shell.ClearSearchHistoryService {
+func NewClearHistory(t TB, eraser ports.HistoryEraser) *shellhistory.Clearer {
 	t.Helper()
-	svc, err := shell.NewClearSearchHistoryService(eraser, clock.Now)
+	svc, err := shellhistory.NewClearer(eraser, clock.Now)
 	if err != nil {
-		t.Fatalf("history.NewClearSearchHistoryService: %v", err)
-	}
-	return svc
-}
-
-func NewListHistory(t TB, reader ports.HistoryReader) *shell.ListSearchHistoryService {
-	t.Helper()
-	svc, err := shell.NewListSearchHistoryService(reader)
-	if err != nil {
-		t.Fatalf("history.NewListSearchHistoryService: %v", err)
+		t.Fatalf("history.NewClearer: %v", err)
 	}
 	return svc
 }

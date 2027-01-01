@@ -36,10 +36,10 @@ func searchOnlyRecording(none RecordingWiring, searcher Search) (RecordingWiring
 
 func RecordingOptions(disc *search.Module) (RecordingWiring, error) {
 	none := NoRecording()
-	if disc.Search == nil {
+	if disc.Tracks == nil {
 		return none, nil
 	}
-	searcher := NewSearch(disc.Search)
+	searcher := NewSearch(disc.Tracks)
 	if disc.Recordings == nil {
 		return searchOnlyRecording(none, searcher)
 	}

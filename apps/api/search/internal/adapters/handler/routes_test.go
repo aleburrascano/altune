@@ -1,6 +1,7 @@
 package handler_test
 
 import (
+	"altune/api/search/internal/adapters/handler"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -12,8 +13,8 @@ import (
 )
 
 const (
-	discoveryPrefix     = "/v1/discovery"
-	discoveryLimitCount = 8
+	searchPrefix     = "/v1/search"
+	searchLimitCount = 2
 )
 
 type specParameter struct {
@@ -46,7 +47,7 @@ func readSpecPaths(t *testing.T) map[string]map[string]specOperation {
 }
 
 func specURL(path string, op specOperation, param specParameter, value int) string {
-	filled := strings.NewReplacer("{provider}", "deezer", "{externalId}", "1").Replace(strings.TrimPrefix(path, "/v1"))
+	filled := strings.NewReplacer("{channel}", unreleasedChannel).Replace(strings.TrimPrefix(path, "/v1"))
 	query := url.Values{}
 	for _, p := range op.Parameters {
 		if p.In == "query" && p.Required {
@@ -61,7 +62,7 @@ func TestSpecLimits_TheServerRejectsJustAboveEachMaximumTheSpecNames(t *testing.
 	checked := 0
 	for path, operations := range readSpecPaths(t) {
 		get, isGet := operations["get"]
-		if !isGet || !strings.HasPrefix(path, discoveryPrefix) {
+		if !isGet || !strings.HasPrefix(path, searchPrefix) {
 			continue
 		}
 		for _, param := range maximumBoundedParams(get) {
@@ -71,8 +72,8 @@ func TestSpecLimits_TheServerRejectsJustAboveEachMaximumTheSpecNames(t *testing.
 			})
 		}
 	}
-	if checked != discoveryLimitCount {
-		t.Fatalf("checked %d discovery limits, want %d; a maximum went missing from the spec or a new one needs a place here", checked, discoveryLimitCount)
+	if checked != searchLimitCount {
+		t.Fatalf("checked %d search limits, want %d; a maximum went missing from the spec or a new one needs a place here", checked, searchLimitCount)
 	}
 }
 
@@ -88,7 +89,12 @@ func maximumBoundedParams(op specOperation) []specParameter {
 
 func assertRejectsJustAboveMaximum(t *testing.T, path string, get specOperation, param specParameter) {
 	t.Helper()
-	router := buildSuggestRouter(t, &fakeVocabStore{})
+	router := newSearchPaths(t).router
+	unreleasedHandler, err := handler.NewUnreleasedHandler(&scriptedUnreleased{}, roomyLimit, findNow)
+	if err != nil {
+		t.Fatalf("NewUnreleasedHandler: %v", err)
+	}
+	unreleasedHandler.Mount(router)
 	maximum := *param.Schema.Maximum
 
 	atMax := discServe(t, router, http.MethodGet, specURL(path, get, param, maximum), nil)

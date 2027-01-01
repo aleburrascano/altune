@@ -15,7 +15,7 @@ extension UnreleasedListSuite {
     }
 
     nonisolated func asked(_ query: String) -> FakeDetailServer.Call {
-        .artistUnreleased(Fixture.source("r1"), "Artist r1", matching: query)
+        .unreleasedPage(Fixture.source("r1"), limit: nil, matching: query)
     }
 
     func makeModel() async throws -> UnreleasedListModel {

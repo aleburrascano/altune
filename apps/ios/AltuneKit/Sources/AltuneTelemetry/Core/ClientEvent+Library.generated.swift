@@ -27,7 +27,6 @@ public enum ListEndNearStep: String, Sendable {
 public protocol NextPageShownStarts: JourneyStart {}
 
 extension ListEndNearStart: NextPageShownStarts {}
-extension ScrolledToEndOfPageStart: NextPageShownStarts {}
 
 public protocol TrackRowShownStarts: JourneyStart {}
 

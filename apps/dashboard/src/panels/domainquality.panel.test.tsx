@@ -62,40 +62,6 @@ const fullData: Data = {
   },
   acqStale: false,
   acqWindow: { rate: 0.9, completed: 10 },
-  discography: {
-    window_days: 30,
-    group_by: "artist",
-    suspect_rate: 0.42,
-    last_sample_at: new Date().toISOString(),
-    cases: [
-      {
-        artist: "<img src=x onerror=alert(1)>",
-        artist_ref: "artist:evil",
-        releases: 10,
-        single_provider: 8,
-        single_provider_no_id: 5,
-        provider_counts: { spotify: 8, tidal: 2 },
-        last_seen: new Date().toISOString(),
-      },
-      {
-        artist: "Clean Artist",
-        artist_ref: "artist:clean",
-        releases: 20,
-        single_provider: 1,
-        single_provider_no_id: 0,
-        provider_counts: { spotify: 19, tidal: 20 },
-        last_seen: new Date().toISOString(),
-      },
-    ],
-  },
-  discoStale: false,
-  discoTrend: [
-    {
-      at: new Date().toISOString(),
-      kind: "discography",
-      text: "top contamination 80% — <b>x</b> (8/10 suspects)",
-    },
-  ],
   slos: [
     {
       name: "offline-save-eventually-ready",
@@ -158,8 +124,8 @@ describe("DomainQualityPanel", () => {
     expect(screen.getByText(label)).toBeInTheDocument();
     expect(container.querySelector(".panel-json")).toBeNull();
     expect(screen.getByText("0.87")).toBeInTheDocument();
-    expect(container.textContent).toContain("50%");
-    expect(container.textContent).toContain("8/10 single-provider, 5 without a shared id");
+    expect(container.textContent).toContain("90%");
+    expect(container.textContent).not.toContain("single-provider");
   });
 
   it("lists the SLOs headline first with attainment, budget, burn and a status word", () => {
@@ -242,30 +208,6 @@ describe("DomainQualityPanel", () => {
     expect(screen.queryByText(/not evaluating SLOs/)).toBeNull();
   });
 
-  it("renders the served suspect-rate headline with its last-sample age", async () => {
-    render(<DomainQualityPanel snapshot={snap("live", fullData)} range="1h" />);
-    expect(screen.getByText("42%")).toBeInTheDocument();
-    expect(screen.getByText(/suspect rate/)).toBeInTheDocument();
-    const hint = screen.getByRole("button", { name: "About suspect rate" });
-    hint.focus();
-    await waitFor(() => expect(hint).toHaveAccessibleDescription(/sample \d+[smhd] ago/));
-  });
-
-  it("shows no-sample and em-dash markers when the served rate is absent", async () => {
-    const noRate: Data = {
-      ...fullData,
-      discography: {
-        window_days: 30,
-        group_by: "artist",
-        cases: required(fullData.discography, "discography").cases,
-      },
-    };
-    render(<DomainQualityPanel snapshot={snap("live", noRate)} range="1h" />);
-    const hint = screen.getByRole("button", { name: "About suspect rate" });
-    hint.focus();
-    await waitFor(() => expect(hint).toHaveAccessibleDescription(/no samples/));
-  });
-
   it("renders the recent-window acquisition rate, not the lifetime ratio", async () => {
     const spiking: Data = {
       ...fullData,
@@ -313,56 +255,11 @@ describe("DomainQualityPanel", () => {
     expect(hint).toHaveAccessibleDescription(/aged/);
   });
 
-  it("renders the served worst-first order, never re-ranking by raw single-provider headcount", () => {
-    const divergent: Data = {
-      ...fullData,
-      discography: {
-        window_days: 30,
-        group_by: "artist",
-        cases: [
-          {
-            artist: "No-Id B",
-            artist_ref: "artist:b",
-            releases: 10,
-            single_provider: 3,
-            single_provider_no_id: 3,
-            provider_counts: { spotify: 7, tidal: 3 },
-            last_seen: new Date().toISOString(),
-          },
-          {
-            artist: "Id-Verified A",
-            artist_ref: "artist:a",
-            releases: 10,
-            single_provider: 10,
-            single_provider_no_id: 0,
-            provider_counts: { spotify: 10 },
-            last_seen: new Date().toISOString(),
-          },
-        ],
-      },
-    };
-    render(<DomainQualityPanel snapshot={snap("live", divergent)} range="1h" />);
-    const table = required(screen.getByText("No-Id B").closest("table"), "discography table");
-    const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows[0]).toHaveTextContent("No-Id B");
-    expect(rows[0]).not.toHaveTextContent("Id-Verified A");
-  });
-
-  it("escapes watched-app artist names and trend text, never as markup", () => {
-    const { container } = render(
-      <DomainQualityPanel snapshot={snap("live", fullData)} range="1h" />,
-    );
-    expect(container.querySelector("img")).toBeNull();
-    expect(container.querySelector("b")).toBeNull();
-    expect(container.textContent).toContain("<img src=x onerror=alert(1)>");
-    expect(container.textContent).toContain("<b>x</b>");
-  });
-
   it("keeps showing last-known values on source_down (never blank)", () => {
     render(<DomainQualityPanel snapshot={snap("source_down", fullData)} range="1h" />);
     expect(screen.getByText("SOURCE DOWN")).toBeInTheDocument();
     expect(screen.getByText(/go-api unreachable/)).toBeInTheDocument();
-    expect(screen.getByText("Clean Artist")).toBeInTheDocument();
+    expect(screen.getByText("0.87")).toBeInTheDocument();
   });
 
   it("shows explicit no-data markers when the anchor reads are absent", () => {
@@ -373,9 +270,6 @@ describe("DomainQualityPanel", () => {
       acquisition: null,
       acqStale: true,
       acqWindow: null,
-      discography: null,
-      discoStale: true,
-      discoTrend: null,
       slos: null,
       sloStale: true,
       sloEvaluated: false,
@@ -386,7 +280,7 @@ describe("DomainQualityPanel", () => {
       <DomainQualityPanel snapshot={snap("source_down", empty)} range="1h" />,
     );
     expect(container.textContent).toContain("—");
-    expect(screen.getByText("no rateable discographies")).toBeInTheDocument();
+    expect(screen.getByText("no SLOs reported")).toBeInTheDocument();
   });
 });
 
@@ -427,45 +321,6 @@ describe("on the panel kit", () => {
     },
     acqStale: false,
     acqWindow: { rate: 0.9, completed: 10 },
-    discography: {
-      window_days: 30,
-      group_by: "artist",
-      suspect_rate: 0.42,
-      last_sample_at: new Date().toISOString(),
-      cases: [
-        {
-          artist: "<img src=x onerror=alert(1)>",
-          artist_ref: "artist:evil",
-          releases: 10,
-          single_provider: 8,
-          single_provider_no_id: 5,
-          provider_counts: { spotify: 8, tidal: 2 },
-          last_seen: new Date().toISOString(),
-        },
-        {
-          artist: "Clean Artist",
-          artist_ref: "artist:clean",
-          releases: 20,
-          single_provider: 1,
-          single_provider_no_id: 0,
-          provider_counts: { spotify: 19, tidal: 20 },
-          last_seen: new Date().toISOString(),
-        },
-      ],
-    },
-    discoStale: false,
-    discoTrend: [
-      {
-        at: "2026-09-21T10:00:00Z",
-        kind: "discography",
-        text: "top contamination 50% — Evil (5/10 suspects)",
-      },
-      {
-        at: "2026-09-22T10:00:00Z",
-        kind: "discography",
-        text: "top contamination 40% — Evil (4/10 suspects)",
-      },
-    ],
     slos: [],
     sloStale: false,
     sloEvaluated: true,
@@ -507,7 +362,7 @@ describe("on the panel kit", () => {
   }
 
   describe("DomainQualityPanel kit rebuild", () => {
-    it("renders the anchor metrics and the full discography trend for normal data", async () => {
+    it("renders the anchor metrics for normal data", async () => {
       stubSeries(
         new Response(JSON.stringify({ bucket: "domainquality", range: "1h", series: {} }), {
           status: 200,
@@ -518,33 +373,16 @@ describe("on the panel kit", () => {
 
       expect(screen.getByText("0.87")).toBeInTheDocument();
       expect(screen.getByText("90%")).toBeInTheDocument();
-      expect(screen.getByText("42%")).toBeInTheDocument();
-      await screen.findByText("top contamination 50% — Evil (5/10 suspects)");
-      expect(screen.getByText("top contamination 40% — Evil (4/10 suspects)")).toBeInTheDocument();
-    });
-
-    it("escapes watched-app artist names, never as markup", async () => {
-      stubSeries(
-        new Response(JSON.stringify({ bucket: "domainquality", range: "1h", series: {} }), {
-          status: 200,
-        }),
-      );
-
-      const { container } = openDomainQuality(snap("live", fullData));
       await screen.findByText("no history for this range yet");
-
-      expect(container.querySelector("img")).toBeNull();
-      expect(container.textContent).toContain("<img src=x onerror=alert(1)>");
     });
 
-    it("charts the disco success, eval score, and acquisition series from the series endpoint", async () => {
+    it("charts the eval score and acquisition series from the series endpoint", async () => {
       const fetchMock = stubSeries(
         new Response(
           JSON.stringify({
             bucket: "domainquality",
             range: "1h",
             series: {
-              disco_success_rate: [{ at: "2026-09-23T12:00:00Z", v: 0.5 }],
               eval_score: [{ at: "2026-09-23T12:00:00Z", v: 0.87 }],
               acquisition_rate: [{ at: "2026-09-23T12:00:00Z", v: 0.9 }],
             },
@@ -556,16 +394,16 @@ describe("on the panel kit", () => {
       openDomainQuality(snap("live", fullData));
 
       const trend = await screen.findByRole("figure");
-      expect(trend).toHaveTextContent("Disco success rate");
+      expect(trend).not.toHaveTextContent("Disco success rate");
       expect(trend).toHaveTextContent("Eval score");
       expect(trend).toHaveTextContent("Acquisition rate");
       expect(String(fetchMock.mock.calls[0][0])).toMatch(
         /api\/buckets\/domainquality\/series\?range=1h$/,
       );
       await waitFor(() => expect(plots).toHaveLength(1));
-      expect(plots[0].data[1]).toEqual([0.5]);
-      expect(plots[0].data[2]).toEqual([0.87]);
-      expect(plots[0].data[3]).toEqual([0.9]);
+      expect(plots[0].data[1]).toEqual([0.87]);
+      expect(plots[0].data[2]).toEqual([0.9]);
+      expect(plots[0].data).toHaveLength(3);
     });
 
     it("says the trend is unavailable when the series read fails, and keeps the panel", async () => {
@@ -574,7 +412,7 @@ describe("on the panel kit", () => {
       openDomainQuality(snap("live", fullData));
 
       expect(await screen.findByText(/trend history unavailable/)).toBeInTheDocument();
-      expect(screen.getByText("Discography · worst first")).toBeInTheDocument();
+      expect(screen.getByText("SLOs · headline first")).toBeInTheDocument();
     });
 
     it("shows explicit no-data markers and no crash when every source is empty", async () => {
@@ -591,9 +429,6 @@ describe("on the panel kit", () => {
         acquisition: null,
         acqStale: true,
         acqWindow: null,
-        discography: null,
-        discoStale: true,
-        discoTrend: null,
         slos: null,
         sloStale: true,
         sloEvaluated: false,
@@ -603,8 +438,8 @@ describe("on the panel kit", () => {
       openDomainQuality(snap("source_down", empty));
 
       expect(screen.getAllByText("—").length).toBeGreaterThan(0);
-      expect(screen.getByText("no rateable discographies")).toBeInTheDocument();
-      expect(screen.getByText("no discography trend yet")).toBeInTheDocument();
+      expect(screen.getByText("no SLOs reported")).toBeInTheDocument();
+      expect(screen.queryByText("no discography trend yet")).toBeNull();
     });
 
     it("shows a stale notice per independent source without blanking the panel", async () => {
@@ -618,7 +453,6 @@ describe("on the panel kit", () => {
         ...fullData,
         evalStale: true,
         acqStale: false,
-        discoStale: false,
       };
       openDomainQuality(snap("stale", partiallyStale));
 
@@ -630,9 +464,6 @@ describe("on the panel kit", () => {
       ).toBeInTheDocument();
       expect(
         screen.queryByText("acquisition read is stale — showing last-known status."),
-      ).toBeNull();
-      expect(
-        screen.queryByText("discography read is stale — showing last-known cases."),
       ).toBeNull();
     });
 
@@ -648,22 +479,7 @@ describe("on the panel kit", () => {
       expect(
         screen.getByText("go-api unreachable — showing last-known domain quality."),
       ).toBeInTheDocument();
-      expect(await screen.findByText("Clean Artist")).toBeInTheDocument();
-    });
-
-    it("keeps the served worst-first discography order in the table", async () => {
-      stubSeries(
-        new Response(JSON.stringify({ bucket: "domainquality", range: "1h", series: {} }), {
-          status: 200,
-        }),
-      );
-
-      openDomainQuality(snap("live", fullData));
-      await screen.findByText("no history for this range yet");
-
-      const rows = screen.getAllByRole("row").slice(1);
-      expect(within(rows[0]).getByText("<img src=x onerror=alert(1)>")).toBeInTheDocument();
-      expect(within(rows[1]).getByText("Clean Artist")).toBeInTheDocument();
+      expect(await screen.findByText("0.87")).toBeInTheDocument();
     });
 
     it("shows the eval and acquisition facts as always-visible text, not only in the tooltip", async () => {

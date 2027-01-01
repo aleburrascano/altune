@@ -58,12 +58,12 @@ function favoriteBody(ref: FavoriteRef): Schemas['FavoriteRequest'] {
 export function createHttpFavoritesPort(client: ApiClient): FavoritesPort {
   return {
     list: async (signal) =>
-      parseFavorites(await client.get(route('/v1/discovery/favorites'), {}, signal)),
+      parseFavorites(await client.get(route('/v1/search/favorites'), {}, signal)),
     add: async (ref) => {
-      await client.send('PUT', route('/v1/discovery/favorites'), favoriteBody(ref));
+      await client.send('PUT', route('/v1/search/favorites'), favoriteBody(ref));
     },
     remove: async (ref) => {
-      await client.send('DELETE', route('/v1/discovery/favorites'), favoriteBody(ref));
+      await client.send('DELETE', route('/v1/search/favorites'), favoriteBody(ref));
     },
   };
 }

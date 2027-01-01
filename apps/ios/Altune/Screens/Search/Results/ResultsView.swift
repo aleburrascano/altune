@@ -7,9 +7,7 @@ import SwiftUI
 struct ResultsView: View {
     let model: ResultsModel
     let actions: RowActions
-    let onSearchInstead: (String) -> Void
 
-    @Environment(\.palette) private var palette
     @Environment(\.telemetry) private var telemetry
     @Environment(\.searchEvents) private var searchEvents
 
@@ -41,24 +39,17 @@ struct ResultsView: View {
         .environment(\.rowAppeared) { [model] in model.rowAppeared() }
         .environment(\.resultTapped) { [telemetry, searchEvents, model] hit in
             ResultTaps.record(
-                model.pick(hit), firstSearchID: model.firstPage?.searchID, telemetry: telemetry,
+                model.pick(hit), firstSearchID: model.page?.searchID, telemetry: telemetry,
                 events: searchEvents)
         }
     }
 
     private var emptyNotice: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.md) {
-            MutedText(Strings.Search.Results.NoMatch.empty(query: model.query))
-            correction
-        }
+        MutedText(Strings.Search.Results.NoMatch.empty(query: model.query))
     }
 
     private var loaded: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.lg) {
-            correction
-            if let partial = model.firstPage?.partialNotice {
-                MutedText(partial)
-            }
             FilterChips(
                 filters: model.chips, selected: model.filter, onSelect: { model.select($0) })
             ActionMessages(failure: actions.listFailure, notice: actions.notice)
@@ -70,25 +61,6 @@ struct ResultsView: View {
                     model: model, actions: actions, content: model.unreleasedList)
             case .track, .album, .artist:
                 KindResultsView(model: model, actions: actions)
-            }
-        }
-    }
-
-    @ViewBuilder private var correction: some View {
-        if let correction = model.correction {
-            VStack(alignment: .leading, spacing: Tokens.Spacing.xs) {
-                Text(Strings.Search.Results.Corrected.status(query: correction.corrected))
-                    .textStyle(.body)
-                    .foregroundStyle(palette.textPrimary)
-                ActionButton(
-                    Strings.Search.Results.Original.action(query: correction.original),
-                    action: .discoverOriginalSearch
-                ) {
-                    onSearchInstead(correction.original)
-                }
-                .textStyle(.bodyStrong)
-                .foregroundStyle(palette.accentText)
-                .frame(minHeight: Tokens.Size.touchTarget, alignment: .leading)
             }
         }
     }

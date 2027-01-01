@@ -94,7 +94,7 @@ func TestRouteOutcomes_AddsCountsOnConflictAndRefusesRowsThatCannotBeTrue(t *tes
 	pool := dbtest.Pool(t)
 	tx := dbtest.TxOn(t.Context(), t, pool)
 	upsert := `INSERT INTO route_outcomes (route, hour, count_2xx, count_5xx, reject_reasons)
-		VALUES ('/v1/discovery/search', '2026-12-01 10:00:00+00', $1, $2, $3::jsonb)
+		VALUES ('/v1/search', '2026-12-01 10:00:00+00', $1, $2, $3::jsonb)
 		ON CONFLICT (route, hour)
 		DO UPDATE SET count_2xx = route_outcomes.count_2xx + EXCLUDED.count_2xx, count_5xx = route_outcomes.count_5xx + EXCLUDED.count_5xx`
 	for _, counts := range [][2]int{{10, 1}, {5, 2}} {

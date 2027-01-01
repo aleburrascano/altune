@@ -4558,7 +4558,7 @@
           "offset_ms": 0,
           "payload": {
             "elapsed_ms": 250,
-            "kind": "track",
+            "kind": "album",
             "handoff_render_ms": 250
           }
         },
@@ -4582,7 +4582,7 @@
           "offset_ms": 0,
           "payload": {
             "elapsed_ms": 250,
-            "kind": "track",
+            "kind": "album",
             "handoff_render_ms": 250
           }
         },
@@ -4745,90 +4745,6 @@
       "held": true
     },
     {
-      "name": "search-fanout-cost",
-      "good": [
-        {
-          "table": "search_events",
-          "event_type": "results_shown",
-          "correlation_id": "876bb443-91d5-444b-8d92-3adc8606fb3a",
-          "offset_ms": 0,
-          "payload": {
-            "results": [
-              {
-                "result_signature": "track|first light|ada artist",
-                "position": 0,
-                "provider": "deezer",
-                "confidence": "high"
-              }
-            ],
-            "provider_calls": 0
-          }
-        }
-      ],
-      "bad": [
-        {
-          "table": "search_events",
-          "event_type": "results_shown",
-          "correlation_id": "2795f852-d866-4c02-8ffd-b922a2e26996",
-          "offset_ms": 0,
-          "payload": {
-            "results": [
-              {
-                "result_signature": "track|first light|ada artist",
-                "position": 0,
-                "provider": "deezer",
-                "confidence": "high"
-              }
-            ],
-            "provider_calls": 5
-          }
-        }
-      ]
-    },
-    {
-      "name": "search-more-1s",
-      "good": [
-        {
-          "table": "search_events",
-          "event_type": "scrolled_to_end_of_page",
-          "correlation_id": "e6f25c9a-c5c8-4b15-84fa-91fbb77d4341",
-          "offset_ms": 0,
-          "payload": {}
-        },
-        {
-          "table": "client_events",
-          "event_type": "next_page_shown",
-          "correlation_id": "e6f25c9a-c5c8-4b15-84fa-91fbb77d4341",
-          "offset_ms": 1,
-          "payload": {
-            "elapsed_ms": 0,
-            "fetch_page_ms": 250,
-            "append_and_render_ms": 250
-          }
-        }
-      ],
-      "bad": [
-        {
-          "table": "search_events",
-          "event_type": "scrolled_to_end_of_page",
-          "correlation_id": "e336c096-4d81-4aa7-83a8-c37f53d80bf8",
-          "offset_ms": 0,
-          "payload": {}
-        },
-        {
-          "table": "client_events",
-          "event_type": "next_page_shown",
-          "correlation_id": "e336c096-4d81-4aa7-83a8-c37f53d80bf8",
-          "offset_ms": 1,
-          "payload": {
-            "elapsed_ms": 1001,
-            "fetch_page_ms": 250,
-            "append_and_render_ms": 250
-          }
-        }
-      ]
-    },
-    {
       "name": "search-no-failed-search",
       "good": [
         {
@@ -4848,7 +4764,7 @@
               {
                 "result_signature": "track|first light|ada artist",
                 "position": 0,
-                "provider": "deezer",
+                "provider": "youtube",
                 "confidence": "high"
               }
             ],
@@ -4874,7 +4790,7 @@
               {
                 "result_signature": "track|first light|ada artist",
                 "position": 0,
-                "provider": "deezer",
+                "provider": "youtube",
                 "confidence": "high"
               }
             ],
@@ -4896,7 +4812,7 @@
               {
                 "result_signature": "track|first light|ada artist",
                 "position": 0,
-                "provider": "deezer",
+                "provider": "youtube",
                 "confidence": "high"
               }
             ]
@@ -4924,7 +4840,7 @@
               {
                 "result_signature": "track|first light|ada artist",
                 "position": 0,
-                "provider": "deezer",
+                "provider": "youtube",
                 "confidence": "high"
               }
             ]
@@ -4955,7 +4871,7 @@
               {
                 "result_signature": "track|first light|ada artist",
                 "position": 0,
-                "provider": "deezer",
+                "provider": "youtube",
                 "confidence": "high"
               }
             ],
@@ -4974,7 +4890,7 @@
               {
                 "result_signature": "track|first light|ada artist",
                 "position": 0,
-                "provider": "deezer",
+                "provider": "youtube",
                 "confidence": "high"
               }
             ],
@@ -5003,7 +4919,7 @@
               {
                 "result_signature": "track|first light|ada artist",
                 "position": 0,
-                "provider": "deezer",
+                "provider": "youtube",
                 "confidence": "high"
               }
             ],
@@ -5029,7 +4945,7 @@
               {
                 "result_signature": "track|first light|ada artist",
                 "position": 0,
-                "provider": "deezer",
+                "provider": "youtube",
                 "confidence": "high"
               }
             ],
@@ -5051,7 +4967,7 @@
               {
                 "result_signature": "track|first light|ada artist",
                 "position": 0,
-                "provider": "deezer",
+                "provider": "youtube",
                 "confidence": "high"
               }
             ],
@@ -5070,7 +4986,7 @@
               {
                 "result_signature": "track|first light|ada artist",
                 "position": 0,
-                "provider": "deezer",
+                "provider": "youtube",
                 "confidence": "high"
               }
             ],
@@ -5099,7 +5015,7 @@
               {
                 "result_signature": "track|first light|ada artist",
                 "position": 0,
-                "provider": "deezer",
+                "provider": "youtube",
                 "confidence": "high"
               }
             ],
@@ -5125,7 +5041,7 @@
               {
                 "result_signature": "track|first light|ada artist",
                 "position": 0,
-                "provider": "deezer",
+                "provider": "youtube",
                 "confidence": "high"
               }
             ],
@@ -5154,7 +5070,7 @@
               {
                 "result_signature": "track|first light|ada artist",
                 "position": 0,
-                "provider": "deezer",
+                "provider": "youtube",
                 "confidence": "high"
               }
             ],
@@ -5180,105 +5096,11 @@
               {
                 "result_signature": "track|first light|ada artist",
                 "position": 0,
-                "provider": "deezer",
+                "provider": "youtube",
                 "confidence": "high"
               }
             ],
             "elapsed_ms": 3001
-          }
-        }
-      ]
-    },
-    {
-      "name": "search-suggestions-1s",
-      "good": [
-        {
-          "table": "search_events",
-          "event_type": "suggest_requested",
-          "correlation_id": "e99dfeaa-0e06-40a1-80b3-22b00082cbee",
-          "offset_ms": 0,
-          "payload": {}
-        },
-        {
-          "table": "search_events",
-          "event_type": "suggestions_shown",
-          "correlation_id": "e99dfeaa-0e06-40a1-80b3-22b00082cbee",
-          "offset_ms": 1,
-          "payload": {
-            "elapsed_ms": 0,
-            "debounce_wait_ms": 250,
-            "server_first_byte_ms": 250
-          }
-        }
-      ],
-      "bad": [
-        {
-          "table": "search_events",
-          "event_type": "suggest_requested",
-          "correlation_id": "95467167-a9cc-4243-87ba-6ffbd4a5a03e",
-          "offset_ms": 0,
-          "payload": {}
-        },
-        {
-          "table": "search_events",
-          "event_type": "suggestions_shown",
-          "correlation_id": "95467167-a9cc-4243-87ba-6ffbd4a5a03e",
-          "offset_ms": 1,
-          "payload": {
-            "elapsed_ms": 1001,
-            "debounce_wait_ms": 250,
-            "server_first_byte_ms": 250
-          }
-        }
-      ]
-    },
-    {
-      "name": "search-suggestions-useful",
-      "good": [
-        {
-          "table": "search_events",
-          "event_type": "suggestions_shown",
-          "correlation_id": "d1cb78d9-2ced-4f04-8146-d6358999c969",
-          "offset_ms": 0,
-          "payload": {
-            "elapsed_ms": 250,
-            "debounce_wait_ms": 250,
-            "server_first_byte_ms": 250
-          }
-        },
-        {
-          "table": "search_events",
-          "event_type": "suggestion_picked",
-          "correlation_id": "d1cb78d9-2ced-4f04-8146-d6358999c969",
-          "offset_ms": 1,
-          "payload": {
-            "elapsed_ms": 250,
-            "picked": true,
-            "picked_position": 1
-          }
-        }
-      ],
-      "bad": [
-        {
-          "table": "search_events",
-          "event_type": "suggestions_shown",
-          "correlation_id": "a9d4c8ab-7494-44af-8ec6-7efefd872171",
-          "offset_ms": 0,
-          "payload": {
-            "elapsed_ms": 250,
-            "debounce_wait_ms": 250,
-            "server_first_byte_ms": 250
-          }
-        },
-        {
-          "table": "search_events",
-          "event_type": "suggestion_picked",
-          "correlation_id": "a9d4c8ab-7494-44af-8ec6-7efefd872171",
-          "offset_ms": 1,
-          "payload": {
-            "elapsed_ms": 250,
-            "picked": true,
-            "picked_position": 0
           }
         }
       ]
@@ -5395,7 +5217,7 @@
               {
                 "result_signature": "track|first light|ada artist",
                 "position": 0,
-                "provider": "deezer",
+                "provider": "youtube",
                 "confidence": "high"
               }
             ],
@@ -5414,7 +5236,7 @@
               {
                 "result_signature": "track|first light|ada artist",
                 "position": 0,
-                "provider": "deezer",
+                "provider": "youtube",
                 "confidence": "high"
               }
             ],

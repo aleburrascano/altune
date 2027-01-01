@@ -14,6 +14,9 @@ func TestPacedHosts_HoldEachProvidersOwnLimit(t *testing.T) {
 		"api.deezer.com":   {PerSecond: 5, Burst: 4},
 		"api.acoustid.org": {PerSecond: 3, Burst: 3},
 		"www.youtube.com":  {PerSecond: 5, Burst: 1},
+
+		"api.listenbrainz.org": {PerSecond: 1, Burst: 1},
+		"www.wikidata.org":     {PerSecond: 1, Burst: 1, BoundedQueue: true},
 	}
 	for host, want := range cases {
 		if got, ok := paced[host]; !ok || got != want {

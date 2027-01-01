@@ -37,7 +37,7 @@ struct SearchAPITests {
 
     @Test("a refusal is never mistaken for a success, even when its body looks like one")
     func refusalWithResultsBody() async {
-        let transport = StubTransport(status: 500, wire: WireBody.page([WireBody.hit()]))
+        let transport = StubTransport(status: 500, wire: WireBody.find(top: WireBody.found()))
 
         let result = await #expect(throws: RequestFailure.self) {
             try await Rig.readFirstPage(transport)
@@ -82,28 +82,10 @@ struct SearchAPITests {
         let transport = StubTransport(refusing: 500)
 
         let result = await #expect(throws: RequestFailure.self) {
-            try await Rig.liveServers(transport).catalog.detail.artistContent(of: source)
+            try await Rig.liveServers(transport).catalog.detail.artistUnreleased(
+                of: ArtistWire.source, limit: 20, matching: "")
         }
 
         #expect(result == .refused(.server))
-    }
-
-    @Test("an album, related tracks or artist the source does not serve is a list that failed")
-    func detailNotServed() async throws {
-        let transport = StubTransport(refusing: 404)
-        let detail = Rig.liveServers(transport).catalog.detail
-
-        let album = try await detail.albumTracks(
-            of: source, hint: AlbumHint(title: "A", artist: nil))
-        let related = try await detail.relatedTracks(of: source)
-        let artist = try await detail.artistContent(of: source)
-
-        #expect(album == HitList(items: [], outcome: .failed))
-        #expect(related == HitList(items: [], outcome: .failed))
-        #expect(
-            artist
-                == ArtistContent(
-                    topTracks: HitList(items: [], outcome: .failed),
-                    albums: HitList(items: [], outcome: .failed)))
     }
 }

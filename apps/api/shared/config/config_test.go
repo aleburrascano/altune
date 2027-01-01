@@ -442,12 +442,12 @@ func TestLoad_AcquisitionConcurrencyDefaultValid(t *testing.T) {
 
 func TestConfig_LogValue_RedactsSecrets(t *testing.T) {
 	cfg := &config.Config{
-		Env:            "production",
-		Host:           "0.0.0.0",
-		Port:           8000,
-		DatabaseURL:    "postgresql://secret@host/db",
-		OCIS3SecretKey: "super-secret",
-		DiscogsToken:   "api-key-secret",
+		Env:               "production",
+		Host:              "0.0.0.0",
+		Port:              8000,
+		DatabaseURL:       "postgresql://secret@host/db",
+		OCIS3SecretKey:    "super-secret",
+		GeniusAccessToken: "api-key-secret",
 	}
 
 	lv := cfg.LogValue()
@@ -561,7 +561,7 @@ func setEnv(t *testing.T, vars map[string]string) {
 		"ENV", "LOG_LEVEL", "HOST", "PORT", "CORS_ORIGINS",
 		"DATABASE_URL", "AUTH_URL", "AUTH_JWT_AUD",
 		"AUTH_JWKS_URL", "REDIS_URL",
-		"MUSICBRAINZ_USER_AGENT", "FANARTTV_API_KEY",
+		"MUSICBRAINZ_USER_AGENT",
 		"GENIUS_ACCESS_TOKEN", "OCI_S3_ENDPOINT", "OCI_S3_ACCESS_KEY",
 		"OCI_S3_SECRET_KEY", "OCI_S3_BUCKET", "OCI_S3_REGION",
 		"MUSIC_DIR", "MUSIC_DIR_TIMEOUT", "FFMPEG_LOCATION", "YTDLP_COOKIE_FILE",
@@ -617,25 +617,6 @@ func TestConfig_HasRedis(t *testing.T) {
 			cfg := &config.Config{RedisURL: tt.redisURL}
 			if got := cfg.Capabilities().HasRedis(); got != tt.want {
 				t.Errorf("HasRedis() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestConfig_HasFanartTV(t *testing.T) {
-	tests := []struct {
-		name string
-		key  string
-		want bool
-	}{
-		{name: "set", key: "fanart-key", want: true},
-		{name: "empty", key: "", want: false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			cfg := &config.Config{FanartTVAPIKey: tt.key}
-			if got := cfg.Capabilities().HasFanartTV(); got != tt.want {
-				t.Errorf("HasFanartTV() = %v, want %v", got, tt.want)
 			}
 		})
 	}
@@ -2018,41 +1999,8 @@ func TestLoad_KnownNonProductionEnvSkipsProductionChecks(t *testing.T) {
 	}
 }
 
-func TestLoad_DiscoverySearchProviders(t *testing.T) {
-	cases := []struct {
-		name    string
-		env     string
-		unset   bool
-		want    []string
-		wantErr bool
-	}{
-		{name: "unset searches the five providers whose cards carry a photo", unset: true, want: []string{"deezer", "applemusic", "spotify", "youtube", "soundcloud"}},
-		{name: "set but empty still searches the five", env: "", want: []string{"deezer", "applemusic", "spotify", "youtube", "soundcloud"}},
-		{name: "trims and lowercases", env: " Deezer, spotify ,YOUTUBE", want: []string{"deezer", "spotify", "youtube"}},
-		{name: "a typo fails startup", env: "deezer,spotfy", wantErr: true},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			setEnv(t, validConfigEnv(nil))
-			if !tc.unset {
-				t.Setenv("DISCOVERY_SEARCH_PROVIDERS", tc.env)
-			}
-
-			cfg, err := config.Load()
-			if tc.wantErr {
-				requireErrNaming(t, err, "spotfy")
-				return
-			}
-			requireLoaded(t, err)
-			if !slices.Equal(cfg.DiscoverySearchProviders, tc.want) {
-				t.Fatalf("DiscoverySearchProviders = %q, want %q", cfg.DiscoverySearchProviders, tc.want)
-			}
-		})
-	}
-}
-
-func TestLoad_DiscoveryDurationsMustBePositive(t *testing.T) {
-	for _, key := range []string{"DISCOVERY_PROVIDER_CACHE_TTL", "DISCOVERY_MUSICBRAINZ_CACHE_TTL", "DISCOVERY_FACTS_TIMEOUT", "DISCOVERY_MODEL_RELOAD_INTERVAL", "DISCOVERY_CAPTURE_INTERVAL"} {
+func TestLoad_SearchStoreDurationsMustBePositive(t *testing.T) {
+	for _, key := range []string{"SEARCH_STORE_FILL_INTERVAL", "SEARCH_STORE_READ_TIMEOUT", "SEARCH_STORE_WRITE_TIMEOUT"} {
 		for _, value := range []string{"0s", "-1m"} {
 			t.Run(key+"="+value, func(t *testing.T) {
 				setEnv(t, validConfigEnv(nil))
@@ -2063,43 +2011,6 @@ func TestLoad_DiscoveryDurationsMustBePositive(t *testing.T) {
 				}
 			})
 		}
-	}
-}
-
-func TestLoad_TrainingCaptureRunsHourlyByDefault(t *testing.T) {
-	setEnv(t, validConfigEnv(nil))
-
-	cfg, err := config.Load()
-	requireLoaded(t, err)
-
-	if cfg.DiscoveryCaptureInterval != time.Hour {
-		t.Errorf("DiscoveryCaptureInterval = %v, want 1h", cfg.DiscoveryCaptureInterval)
-	}
-}
-
-func TestLoad_DiscoverySearchDeadlineRejectsNegative(t *testing.T) {
-	setEnv(t, validConfigEnv(nil))
-	t.Setenv("DISCOVERY_SEARCH_DEADLINE", "-1s")
-
-	if _, err := config.Load(); err == nil || !strings.Contains(err.Error(), "DISCOVERY_SEARCH_DEADLINE") {
-		t.Fatalf("err = %v, want an error naming DISCOVERY_SEARCH_DEADLINE", err)
-	}
-}
-
-func TestConfig_TheAudioDBAPIKeyFromEnv(t *testing.T) {
-	setEnv(t, validConfigEnv(map[string]string{"THEAUDIODB_API_KEY": "audiodb-key"}))
-	cfg, err := config.Load()
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if cfg.TheAudioDBAPIKey != "audiodb-key" || !cfg.Capabilities().HasTheAudioDB() {
-		t.Errorf("key = %q, HasTheAudioDB = %v; want the env value and true", cfg.TheAudioDBAPIKey, cfg.Capabilities().HasTheAudioDB())
-	}
-}
-
-func TestConfig_HasTheAudioDB(t *testing.T) {
-	if (&config.Config{}).Capabilities().HasTheAudioDB() {
-		t.Error("HasTheAudioDB() = true with no key, want false")
 	}
 }
 
@@ -2225,25 +2136,13 @@ func TestValidate_TrackerHubNeededOnlyWithAKey(t *testing.T) {
 	}
 }
 
-func TestValidate_UnreleasedSourceIsStoreOrCache(t *testing.T) {
-	for source, wantErr := range map[string]bool{"store": false, "cache": false, "Cache": true, "redis": true} {
-		t.Run(source, func(t *testing.T) {
-			setEnv(t, validConfigEnv(map[string]string{"UNRELEASED_SOURCE": source}))
-			_, err := config.Load()
-			if (err != nil) != wantErr || (err != nil && !strings.Contains(err.Error(), source)) {
-				t.Fatalf("Load err = %v, wantErr %v (an error must name %q)", err, wantErr, source)
-			}
-		})
-	}
-}
-
-func TestLoad_UnreleasedSourceDefaultsToStore(t *testing.T) {
+func TestLoad_TheSearchStoreFillsOneItemEveryTwoSecondsAndReadsWithinFiftyMillisecondsByDefault(t *testing.T) {
 	setEnv(t, validConfigEnv(nil))
+
 	cfg, err := config.Load()
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if cfg.UnreleasedSource != "store" {
-		t.Errorf("UnreleasedSource = %q, want store", cfg.UnreleasedSource)
+	requireLoaded(t, err)
+
+	if cfg.SearchStoreFillInterval != 2*time.Second || cfg.SearchStoreReadTimeout != 50*time.Millisecond || cfg.SearchStoreWriteTimeout != 250*time.Millisecond {
+		t.Errorf("store settings = %v, %v, %v; want 2s, 50ms and 250ms", cfg.SearchStoreFillInterval, cfg.SearchStoreReadTimeout, cfg.SearchStoreWriteTimeout)
 	}
 }

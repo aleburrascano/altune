@@ -81,7 +81,7 @@ func TestFetchReportsTheStatusAsAStatusError(t *testing.T) {
 }
 
 func TestDecodedTypesListsWhatEachEndpointDecodesInto(t *testing.T) {
-	endpoints := map[string]itunesEndpoint{"a": {"aType", ""}, "b": {decodedByKeys, ""}}
+	endpoints := map[string]ytMusicEndpoint{"a": {"aType", ""}, "b": {decodedByKeys, ""}}
 	if got := decodedTypes(endpoints); !maps.Equal(got, map[string]string{"a": "aType", "b": ""}) {
 		t.Fatalf("got %v", got)
 	}

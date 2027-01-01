@@ -15,11 +15,8 @@ struct NewTrackTests {
             $0.durationSeconds = 320
             $0.explicit = false
             $0.album = "Discovery"
-            $0.isrc = "FR1"
-            $0.genre = "House"
             $0.mbid = "mb"
             $0.trackNumber = 1
-            $0.featuredArtists = ["Romanthony"]
         }
 
         let track = NewTrack(hit: hit)
@@ -29,13 +26,10 @@ struct NewTrackTests {
         #expect(track.album == "Discovery")
         #expect(track.artworkURL == URL(string: "https://img.altune.test/omt.jpg"))
         #expect(track.durationSeconds == 320)
-        #expect(track.isrc == "FR1")
-        #expect(track.genre == "House")
         #expect(track.year == 2000)
         #expect(track.trackNumber == 1)
         #expect(track.mbid == "mb")
         #expect(track.explicit == false)
-        #expect(track.featuredArtists == ["Romanthony"])
         #expect(track.sources == [source])
     }
 

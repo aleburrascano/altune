@@ -14,7 +14,7 @@ func refusalChannelOf(method, path string) (core.RefusalChannel, bool) {
 		return "", false
 	}
 	switch path {
-	case "/v1/discovery/events":
+	case "/v1/search/events":
 		return core.RefusalChannelSearch, true
 	case "/v1/telemetry/events":
 		return core.RefusalChannelClient, true

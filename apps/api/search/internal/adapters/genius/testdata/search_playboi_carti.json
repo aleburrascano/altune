@@ -1,0 +1,34 @@
+{
+ "meta": {"status": 200},
+ "response": {
+  "hits": [
+   {
+    "type": "song",
+    "result": {
+     "id": 10035948,
+     "title": "CARNIVAL",
+     "url": "https://genius.com/Kanye-west-and-ty-dolla-sign-carnival-lyrics",
+     "primary_artist": {"id": 3688827, "name": "¥$, Kanye West & Ty Dolla $ign", "url": "https://genius.com/artists/Kanye-west-and-ty-dolla-sign"}
+    }
+   },
+   {
+    "type": "song",
+    "result": {
+     "id": 3029830,
+     "title": "Magnolia",
+     "url": "https://genius.com/Playboi-carti-magnolia-lyrics",
+     "primary_artist": {"id": 289976, "name": "Playboi Carti", "url": "https://genius.com/artists/Playboi-carti"}
+    }
+   },
+   {
+    "type": "song",
+    "result": {
+     "id": 9368459,
+     "title": "FE!N",
+     "url": "https://genius.com/Travis-scott-fe-n-lyrics",
+     "primary_artist": {"id": 20185, "name": "Travis Scott", "url": "https://genius.com/artists/Travis-scott"}
+    }
+   }
+  ]
+ }
+}

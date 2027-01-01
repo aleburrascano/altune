@@ -4,7 +4,7 @@ import AltuneShared
 import AltuneTestSupport
 import Testing
 
-enum ArtistSection: CaseIterable, Sendable {
+enum ArtistRowSection: CaseIterable, Sendable {
     case topTracks
     case unreleased
 }
@@ -66,14 +66,14 @@ struct SectionRowReadTests {
 
     @Test(
         "a row saved from an artist's page stops saving once the section that lists it reads it",
-        arguments: ArtistSection.allCases)
-    func artistSectionReadsTheSavedRow(_ section: ArtistSection) async throws {
+        arguments: ArtistRowSection.allCases)
+    func artistSectionReadsTheSavedRow(_ section: ArtistRowSection) async throws {
         let artist = Fixture.artist("r1")
         let track = Fixture.track("t1")
-        let content = ArtistContent(topTracks: HitList(items: [track]), albums: HitList(items: []))
+        let content = ArtistPage.served([ArtistSection(kind: .topSongs, items: [track])])
         let unreleased = UnreleasedList(items: [leak])
         await rig.search.onSearch { _ in Fixture.page([artist]) }
-        await rig.detail.set(content: .success(content))
+        await rig.detail.set(artistPage: .success(content))
         await rig.detail.set(unreleased: .success(unreleased))
         let model = rig.feature.makeArtistDetail(try #require(DetailTarget(hit: artist)))
         await ended { await model.load() }
@@ -82,11 +82,11 @@ struct SectionRowReadTests {
             case .topTracks: track
             case .unreleased: model.rows.unreleasedRow(leak).saveHit
             }
-        await rig.detail.set(content: .failure(.refused(.server)))
+        await rig.detail.set(artistPage: .failure(.refused(.server)))
         await rig.detail.set(unreleased: .failure(.refused(.server)))
         await ended { await model.rows.save(target) }
         let savingBefore = model.rows.isSaving(target)
-        await rig.detail.set(content: .success(content))
+        await rig.detail.set(artistPage: .success(content))
         await rig.detail.set(unreleased: .success(unreleased))
 
         await ended { await model.refresh() }

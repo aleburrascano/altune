@@ -60,27 +60,11 @@ extension HitKind {
 
 extension Hit {
     public var line: String {
-        line(guests: featuredArtists)
-    }
-
-    public func line(guests: [String]) -> String {
-        line(guests: guests, year: year)
-    }
-
-    func line(guests: [String], year: Int?) -> String {
         var parts = [kind.singularTitle]
         if kind == .artist { return DetailLine.joining(parts) }
-        if let subtitle {
-            parts.append(kind == .track ? Self.featuring(subtitle, guests: guests) : subtitle)
-        }
+        if let subtitle { parts.append(subtitle) }
         if kind == .album, let year { parts.append(String(year)) }
         return DetailLine.joining(parts)
-    }
-
-    private static func featuring(_ artist: String, guests: [String]) -> String {
-        guests.isEmpty
-            ? artist
-            : Strings.Search.Line.Featuring.title(artist: artist, guests: NameList.joining(guests))
     }
 
     var lineWithDuration: String {

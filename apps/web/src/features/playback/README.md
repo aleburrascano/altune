@@ -29,7 +29,7 @@ The door gives `src/web` four pieces that the frame places: `PlayerPanelProvider
 
 The panel and the options dialog carry the player's extras, in memory only (nothing is saved across a reload):
 
-- Lyrics: `GET /v1/discovery/lyrics` through `LyricsPort`, cached a day by react-query. Synced lines follow the position and seek when pressed; plain text, credits, loading, empty and error (with a retry) states. The line rules are `core/lyrics.ts`.
+- Lyrics: `GET /v1/playback/lyrics` through `LyricsPort`, cached a day by react-query. Synced lines follow the position and seek when pressed; plain text, credits, loading, empty and error (with a retry) states. The line rules are `core/lyrics.ts`.
 - Playback speed (0.75 to 2) is set on the audio element and as its default, so it survives the next track. The Media Session position state reports it.
 - Sleep timer (15, 30, 45, 60 minutes): `shell/sleepTimer.ts` in a lifetime from `@shared/lifetime`; it wakes whenever the minutes left change, then pauses and turns itself off. Sign out clears it.
 - Volume is the audio element's volume, 0 to 1. Sign out puts speed and volume back to 1x and full, as it clears the sleep timer.

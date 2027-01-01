@@ -30,9 +30,9 @@ struct RefreshMessageTests {
         await rig.search.onSearch { _ in Fixture.page([track]) }
         let model = rig.feature.makeTrackDetail(try Rig.target(track))
         await model.load()
-        await rig.detail.set(related: .failure(.refused(.server)))
+        await rig.search.onSearch { _ in .failure(.refused(.server)) }
         await model.refresh()
-        await rig.detail.set(related: .failure(.cancelled))
+        await rig.search.onSearch { _ in .failure(.cancelled) }
 
         await model.refresh()
         model.stopPolling()
@@ -47,9 +47,24 @@ struct RefreshMessageTests {
         let model = rig.feature.makeArtistDetail(try Rig.target(artist))
         await model.load()
         await rig.search.onSearch { _ in .failure(.cancelled) }
-        await rig.detail.set(content: .failure(.refused(.server)))
+        await rig.detail.set(artistPage: .failure(.refused(.server)))
 
         await model.refresh()
+
+        #expect(model.refreshFailure == failed)
+    }
+
+    @Test("an album pull whose library read fails says so")
+    func albumLibraryFailure() async throws {
+        let album = Fixture.album("a1")
+        await rig.detail.set(
+            albumPage: .success(AlbumPage(album: album, tracks: [Fixture.track("t1")])))
+        let model = rig.feature.makeAlbumDetail(try Rig.target(album))
+        await model.load()
+        await rig.detail.set(library: .failure(.refused(.server)))
+
+        await model.refresh()
+        model.stopPolling()
 
         #expect(model.refreshFailure == failed)
     }

@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"reflect"
-	"strings"
 	"testing"
 )
 
@@ -60,43 +59,5 @@ func TestListOwnedTracks_ReturnsTheCatalogError(t *testing.T) {
 
 	if !errors.Is(err, cause) || tracks != nil {
 		t.Errorf("tracks = %v, err = %v; want none and %v", tracks, err, cause)
-	}
-}
-
-type recordingSetter struct {
-	calls   int
-	lastNum int
-	lastId  string
-	err     error
-}
-
-func (r *recordingSetter) Execute(_ context.Context, _ ids.UserId, trackId library.TrackId, n int) (bool, error) {
-	r.calls++
-	r.lastNum = n
-	r.lastId = trackId.String()
-	return r.err == nil, r.err
-}
-
-func TestFillTrackNumber_PassesIdAndPositionThrough(t *testing.T) {
-	setter := &recordingSetter{}
-	filler := searchfromlibrary.NewTrackNumberFiller(setter)
-
-	id := ids.TrackIdFromUUID(ids.Real())
-	if err := filler.FillTrackNumber(t.Context(), testUser(), id, 7); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if setter.calls != 1 || setter.lastNum != 7 || setter.lastId != id.String() {
-		t.Errorf("setter calls=%d lastNum=%d lastId=%q, want 1/7/%q", setter.calls, setter.lastNum, setter.lastId, id)
-	}
-}
-
-func TestFillTrackNumber_WrapsTheSettersError(t *testing.T) {
-	cause := errors.New("db down")
-	filler := searchfromlibrary.NewTrackNumberFiller(&recordingSetter{err: cause})
-
-	err := filler.FillTrackNumber(t.Context(), testUser(), ids.TrackIdFromUUID(ids.Real()), 3)
-
-	if !errors.Is(err, cause) || !strings.Contains(err.Error(), "fill track number") {
-		t.Fatalf("err = %v, want it to wrap %v under %q", err, cause, "fill track number")
 	}
 }

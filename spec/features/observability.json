@@ -34,9 +34,6 @@
       "id": "GET /observe/postgres"
     },
     {
-      "id": "GET /observe/quality/discography"
-    },
-    {
       "id": "GET /observe/slos"
     },
     {

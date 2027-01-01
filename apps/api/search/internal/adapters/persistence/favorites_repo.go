@@ -2,6 +2,7 @@ package persistence
 
 import (
 	"altune/api/search/internal/core"
+	favoritecore "altune/api/search/internal/core/favorite"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/ids"
 	"context"
@@ -26,23 +27,23 @@ func NewPostgresFavoritesRepository(pool *pgxpool.Pool) *PostgresFavoritesReposi
 	return &PostgresFavoritesRepository{pool: pool}
 }
 
-func (r *PostgresFavoritesRepository) Add(ctx context.Context, userId ids.UserId, fav core.Favorite) (core.Favorite, error) {
+func (r *PostgresFavoritesRepository) Add(ctx context.Context, userId ids.UserId, fav favoritecore.Favorite) (favoritecore.Favorite, error) {
 	rows, err := r.pool.Query(ctx, addFavoriteBelowCapSQL,
 		userId.UUID(), fav.Kind.String(), fav.Key, fav.Title, fav.Subtitle, fav.ImageURL, fav.Provider.String(), string(fav.ExternalID), ports.MaxFavoritesPerUser,
 	)
 	if err != nil {
-		return core.Favorite{}, fmt.Errorf("insert favorite: %w", err)
+		return favoritecore.Favorite{}, fmt.Errorf("insert favorite: %w", err)
 	}
 	stored, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[storedFavorite])
 	if errors.Is(err, pgx.ErrNoRows) {
-		return core.Favorite{}, fmt.Errorf("insert favorite: %w", core.ErrFavoritesFull)
+		return favoritecore.Favorite{}, fmt.Errorf("insert favorite: %w", favoritecore.ErrFavoritesFull)
 	}
 	if err != nil {
-		return core.Favorite{}, fmt.Errorf("insert favorite: %w", err)
+		return favoritecore.Favorite{}, fmt.Errorf("insert favorite: %w", err)
 	}
 	added, ok := stored.favorite()
 	if !ok {
-		return core.Favorite{}, fmt.Errorf("insert favorite: stored kind %q does not parse", stored.Kind)
+		return favoritecore.Favorite{}, fmt.Errorf("insert favorite: stored kind %q does not parse", stored.Kind)
 	}
 	return added, nil
 }
@@ -82,7 +83,7 @@ func (r *PostgresFavoritesRepository) EraseRowsOfDeletedIdentities(ctx context.C
 		"erase favorites of deleted identities", eraseFavoritesOfDeletedIdentitiesSQL)
 }
 
-func (r *PostgresFavoritesRepository) ListForUser(ctx context.Context, userId ids.UserId) ([]core.Favorite, error) {
+func (r *PostgresFavoritesRepository) ListForUser(ctx context.Context, userId ids.UserId) ([]favoritecore.Favorite, error) {
 	rows, err := r.pool.Query(ctx,
 		`SELECT kind, entity_key, title, subtitle, image_url, provider, external_id, created_at
 		FROM search_favorites WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2`,
@@ -95,7 +96,7 @@ func (r *PostgresFavoritesRepository) ListForUser(ctx context.Context, userId id
 	if err != nil {
 		return nil, fmt.Errorf("scan favorites: %w", err)
 	}
-	favorites := []core.Favorite{}
+	favorites := []favoritecore.Favorite{}
 	for _, f := range stored {
 		if favorite, known := f.favorite(); known {
 			favorites = append(favorites, favorite)
@@ -115,12 +116,12 @@ type storedFavorite struct {
 	CreatedAt  time.Time
 }
 
-func (f storedFavorite) favorite() (core.Favorite, bool) {
+func (f storedFavorite) favorite() (favoritecore.Favorite, bool) {
 	kind, err := core.ParseResultKind(f.Kind)
 	if err != nil {
-		return core.Favorite{}, false
+		return favoritecore.Favorite{}, false
 	}
-	fav := core.Favorite{
+	fav := favoritecore.Favorite{
 		Kind:      kind,
 		Key:       f.EntityKey,
 		Title:     f.Title,

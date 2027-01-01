@@ -39,10 +39,11 @@ struct FailedReadRuleTests {
 
     @Test("a cancelled next page leaves load more idle, a failed one says why")
     func morePages() {
-        #expect(MorePages.loading.after(.cancelled) == .idle)
+        let saying = { (reason: String) in "Couldn't load more. \(reason) Try again." }
+        #expect(MorePages.loading.after(.cancelled, saying: saying) == .idle)
         #expect(
-            MorePages.loading.after(.offline)
-                == .failed("Couldn't load more results. You seem to be offline. Try again."))
+            MorePages.loading.after(.offline, saying: saying)
+                == .failed("Couldn't load more. You seem to be offline. Try again."))
     }
 
     @Test("a read again drops a failed next page once no next page is left, and nothing else")
@@ -55,14 +56,5 @@ struct FailedReadRuleTests {
         #expect(MorePages.loading.after(reread: true) == .loading)
         #expect(MorePages.idle.after(reread: false) == .idle)
         #expect(MorePages.idle.after(reread: true) == .idle)
-    }
-
-    @Test("an enrichment read with a cancelled half is not kept, so it is asked again")
-    func enrichment() {
-        #expect(Enrichment.read(year: .failure(.cancelled), guests: .success(["A"])) == nil)
-        #expect(Enrichment.read(year: .success(1999), guests: .failure(.cancelled)) == nil)
-        #expect(
-            Enrichment.read(year: .success(1999), guests: .failure(.offline))
-                == Enrichment(releaseYear: 1999, lookedUpGuests: []))
     }
 }

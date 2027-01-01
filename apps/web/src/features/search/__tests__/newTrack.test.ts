@@ -29,13 +29,9 @@ describe('what is sent to save a track', () => {
     expect(toNewTrack(hitOf({ durationSeconds: null })).durationSeconds).toBeNull();
   });
 
-  it('sends the guests by name, and every source that has an id', () => {
+  it('sends every source that has an id', () => {
     const track = toNewTrack(
       hitOf({
-        featuredArtists: [
-          { name: 'Bo', role: 'featured' },
-          { name: 'Cy', role: 'unknown' },
-        ],
         sources: [
           { provider: 'deezer', externalId: '1' },
           { provider: 'itunes', externalId: '' },
@@ -44,7 +40,6 @@ describe('what is sent to save a track', () => {
       }),
     );
 
-    expect(track.featuredArtists).toEqual(['Bo', 'Cy']);
     expect(track.sources).toEqual([
       { provider: 'deezer', externalId: '1' },
       { provider: 'spotify', externalId: '3' },

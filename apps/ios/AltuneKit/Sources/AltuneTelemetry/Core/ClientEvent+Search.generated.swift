@@ -41,26 +41,6 @@ public struct EventResultsShownResultsRow: EventValue, Sendable {
     }
 }
 
-public struct EventResultsShownProvidersRow: EventValue, Sendable {
-    public let provider: EventProviderID??
-    public let providerStatus: EventProviderStatusID??
-
-    public init(
-        provider: EventProviderID?? = nil,
-        providerStatus: EventProviderStatusID?? = nil
-    ) {
-        self.provider = provider
-        self.providerStatus = providerStatus
-    }
-
-    var json: JSONValue {
-        EventPayload.row([
-            "provider": EventPayload.field(provider),
-            "provider_status": EventPayload.field(providerStatus),
-        ])
-    }
-}
-
 public enum ResultsShownStart: JourneyStart {
     public typealias Step = ResultsShownStep
     public static let eventType = EventType.resultsShown
@@ -80,25 +60,49 @@ public enum SearchSubmittedStart: JourneyStart {
 }
 
 public enum SearchSubmittedStep: String, Sendable {
-    case providerWaitMs = "provider_wait_ms"
     case renderMs = "render_ms"
     case tapToRequestMs = "tap_to_request_ms"
 }
 
-public enum SuggestRequestedStart: JourneyStart {
-    public typealias Step = SuggestRequestedStep
-    public static let eventType = EventType.suggestRequested
+public enum EventResultPickedKind: String, EventValue, Sendable {
+    case track
+    case album
+    case artist
+    case unreleased
 }
 
-public enum SuggestRequestedStep: String, Sendable {
-    case debounceWaitMs = "debounce_wait_ms"
-    case renderMs = "render_ms"
+public enum EventResultPickedSection: String, EventValue, Sendable {
+    case top
+    case tracks
+    case albums
+    case artists
+    case discover
+}
+
+public enum EventResultPickedVia: String, EventValue, Sendable {
+    case click
+    case libraryAdd = "library_add"
+}
+
+public protocol SearchEndedStarts: JourneyStart {}
+
+extension ResultsShownStart: SearchEndedStarts {}
+
+public enum ResultTappedStart: JourneyStart {
+    public typealias Step = ResultTappedStep
+    public static let eventType = EventType.resultTapped
+}
+
+public enum ResultTappedStep: String, Sendable {
+    case artworkMs = "artwork_ms"
+    case contentFetchMs = "content_fetch_ms"
+    case enrichmentFetchMs = "enrichment_fetch_ms"
+    case handoffRenderMs = "handoff_render_ms"
 }
 
 extension ClientEvent {
     private static let resultsShownStepLimits: [String: Int] = [
         "tap_to_request_ms": 86_400_000,
-        "provider_wait_ms": 86_400_000,
         "render_ms": 86_400_000,
     ]
 
@@ -107,7 +111,6 @@ extension ClientEvent {
         results: [EventResultsShownResultsRow]?? = nil,
         tapToRequestMs: Int?? = nil,
         serverFirstByteMs: Int?? = nil,
-        providerWaitMs: Int?? = nil,
         renderMs: Int?? = nil,
         failed: Bool?? = nil,
         errorCode: EventResultsShownErrorCode?? = nil,
@@ -116,12 +119,7 @@ extension ClientEvent {
         resultCount: Int?? = nil,
         corrected: Bool?? = nil,
         requests: Int?? = nil,
-        suggestRequestsPerQuery: Int?? = nil,
         pagesLoaded: Int?? = nil,
-        providerCalls: Int?? = nil,
-        cacheHit: Bool?? = nil,
-        circuitOpenSkips: Int?? = nil,
-        providers: [EventResultsShownProvidersRow]?? = nil,
         searchID: String? = nil
     ) -> ClientEvent? {
         guard let elapsedMs = journey.finish() else { return nil }
@@ -133,7 +131,6 @@ extension ClientEvent {
                 "results": EventPayload.field(results),
                 "tap_to_request_ms": EventPayload.field(tapToRequestMs),
                 "server_first_byte_ms": EventPayload.field(serverFirstByteMs),
-                "provider_wait_ms": EventPayload.field(providerWaitMs),
                 "render_ms": EventPayload.field(renderMs),
                 "failed": EventPayload.field(failed),
                 "error_code": EventPayload.field(errorCode),
@@ -142,12 +139,7 @@ extension ClientEvent {
                 "result_count": EventPayload.field(resultCount),
                 "corrected": EventPayload.field(corrected),
                 "requests": EventPayload.field(requests),
-                "suggest_requests_per_query": EventPayload.field(suggestRequestsPerQuery),
                 "pages_loaded": EventPayload.field(pagesLoaded),
-                "provider_calls": EventPayload.field(providerCalls),
-                "cache_hit": EventPayload.field(cacheHit),
-                "circuit_open_skips": EventPayload.field(circuitOpenSkips),
-                "providers": EventPayload.field(providers),
                 "elapsed_ms": min(elapsedMs, 86_400_000).json,
             ])
         )
@@ -159,7 +151,6 @@ extension ClientEvent {
         results: [EventResultsShownResultsRow]?? = nil,
         tapToRequestMs: Int?? = nil,
         serverFirstByteMs: Int?? = nil,
-        providerWaitMs: Int?? = nil,
         renderMs: Int?? = nil,
         failed: Bool?? = nil,
         errorCode: EventResultsShownErrorCode?? = nil,
@@ -168,12 +159,7 @@ extension ClientEvent {
         resultCount: Int?? = nil,
         corrected: Bool?? = nil,
         requests: Int?? = nil,
-        suggestRequestsPerQuery: Int?? = nil,
         pagesLoaded: Int?? = nil,
-        providerCalls: Int?? = nil,
-        cacheHit: Bool?? = nil,
-        circuitOpenSkips: Int?? = nil,
-        providers: [EventResultsShownProvidersRow]?? = nil,
         searchID: String? = nil
     ) -> StartedJourney<ResultsShownStart> {
         let journey = Journey<ResultsShownStart>(env: env)
@@ -187,7 +173,6 @@ extension ClientEvent {
                     "results": EventPayload.field(results),
                     "tap_to_request_ms": EventPayload.field(tapToRequestMs),
                     "server_first_byte_ms": EventPayload.field(serverFirstByteMs),
-                    "provider_wait_ms": EventPayload.field(providerWaitMs),
                     "render_ms": EventPayload.field(renderMs),
                     "failed": EventPayload.field(failed),
                     "error_code": EventPayload.field(errorCode),
@@ -196,12 +181,7 @@ extension ClientEvent {
                     "result_count": EventPayload.field(resultCount),
                     "corrected": EventPayload.field(corrected),
                     "requests": EventPayload.field(requests),
-                    "suggest_requests_per_query": EventPayload.field(suggestRequestsPerQuery),
                     "pages_loaded": EventPayload.field(pagesLoaded),
-                    "provider_calls": EventPayload.field(providerCalls),
-                    "cache_hit": EventPayload.field(cacheHit),
-                    "circuit_open_skips": EventPayload.field(circuitOpenSkips),
-                    "providers": EventPayload.field(providers),
                 ])
             )
         )
@@ -213,7 +193,6 @@ extension ClientEvent {
         results: [EventResultsShownResultsRow]?? = nil,
         tapToRequestMs: Int?? = nil,
         serverFirstByteMs: Int?? = nil,
-        providerWaitMs: Int?? = nil,
         renderMs: Int?? = nil,
         failed: Bool?? = nil,
         errorCode: EventResultsShownErrorCode?? = nil,
@@ -222,12 +201,7 @@ extension ClientEvent {
         resultCount: Int?? = nil,
         corrected: Bool?? = nil,
         requests: Int?? = nil,
-        suggestRequestsPerQuery: Int?? = nil,
         pagesLoaded: Int?? = nil,
-        providerCalls: Int?? = nil,
-        cacheHit: Bool?? = nil,
-        circuitOpenSkips: Int?? = nil,
-        providers: [EventResultsShownProvidersRow]?? = nil,
         searchID: String? = nil
     ) -> StartedJourney<ResultsShownStart>? {
         guard let elapsedMs = journey.finish() else { return nil }
@@ -242,7 +216,6 @@ extension ClientEvent {
                     "results": EventPayload.field(results),
                     "tap_to_request_ms": EventPayload.field(tapToRequestMs),
                     "server_first_byte_ms": EventPayload.field(serverFirstByteMs),
-                    "provider_wait_ms": EventPayload.field(providerWaitMs),
                     "render_ms": EventPayload.field(renderMs),
                     "failed": EventPayload.field(failed),
                     "error_code": EventPayload.field(errorCode),
@@ -251,12 +224,7 @@ extension ClientEvent {
                     "result_count": EventPayload.field(resultCount),
                     "corrected": EventPayload.field(corrected),
                     "requests": EventPayload.field(requests),
-                    "suggest_requests_per_query": EventPayload.field(suggestRequestsPerQuery),
                     "pages_loaded": EventPayload.field(pagesLoaded),
-                    "provider_calls": EventPayload.field(providerCalls),
-                    "cache_hit": EventPayload.field(cacheHit),
-                    "circuit_open_skips": EventPayload.field(circuitOpenSkips),
-                    "providers": EventPayload.field(providers),
                     "elapsed_ms": min(elapsedMs, 86_400_000).json,
                 ])
             )
@@ -278,15 +246,59 @@ extension ClientEvent {
         )
     }
 
-    public static func beginSuggestRequested(
+    public static func buildResultPicked(
+        position: Int?? = nil,
+        kind: EventResultPickedKind?? = nil,
+        section: EventResultPickedSection?? = nil,
+        wasTopResult: Bool?? = nil,
+        via: EventResultPickedVia?? = nil,
+        resultSignature: String?? = nil,
+        searchID: String? = nil
+    ) -> ClientEvent {
+        ClientEvent(
+            type: .resultPicked,
+            searchID: searchID,
+            payload: EventPayload.object([
+                "position": EventPayload.field(position),
+                "kind": EventPayload.field(kind),
+                "section": EventPayload.field(section),
+                "was_top_result": EventPayload.field(wasTopResult),
+                "via": EventPayload.field(via),
+                "result_signature": EventPayload.field(resultSignature),
+            ])
+        )
+    }
+
+    private static let searchEndedStepLimits: [String: Int] = ["refined_ms": 86_400_000]
+
+    public static func endSearchEnded<Start: SearchEndedStarts>(
+        journey: Journey<Start>,
+        refinedMs: Int?? = nil,
+        noPick: Bool?? = nil,
+        searchID: String? = nil
+    ) -> ClientEvent? {
+        guard journey.finish() != nil else { return nil }
+        let event = ClientEvent(
+            type: .searchEnded,
+            searchID: searchID,
+            correlationID: journey.correlationID,
+            payload: EventPayload.object([
+                "refined_ms": EventPayload.field(refinedMs),
+                "no_pick": EventPayload.field(noPick),
+            ])
+        )
+        return journey.withSteps(event, limits: Self.searchEndedStepLimits)
+    }
+
+    public static func beginResultTapped(
         env: JourneyEnv,
         searchID: String? = nil
-    ) -> StartedJourney<SuggestRequestedStart> {
-        let journey = Journey<SuggestRequestedStart>(env: env)
+    ) -> StartedJourney<ResultTappedStart> {
+        let journey = Journey<ResultTappedStart>(env: env)
         return StartedJourney(
             journey: journey,
             event: ClientEvent(
-                type: .suggestRequested,
+                type: .resultTapped,
                 searchID: searchID,
                 correlationID: journey.correlationID
             )

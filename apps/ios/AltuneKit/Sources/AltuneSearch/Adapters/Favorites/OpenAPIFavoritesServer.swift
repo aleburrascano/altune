@@ -6,7 +6,7 @@ struct OpenAPIFavoritesServer: FavoritesServer {
 
     func list() async throws(RequestFailure) -> FavoriteList {
         let wire = try await api.call {
-            try await api.client.getV1DiscoveryFavorites(.init()).ok.body.json
+            try await api.client.getV1SearchFavorites(.init()).ok.body.json
         }
         let entries = wire.items.compactMap(WireMapping.favorite)
         return FavoriteList(entries: entries, total: wire.total)
@@ -16,9 +16,9 @@ struct OpenAPIFavoritesServer: FavoritesServer {
         _ ref: FavoriteRef,
         _ writing: Writing
     ) async throws(RequestFailure) -> FavoriteAddOutcome {
-        let input = Operations.PutV1DiscoveryFavorites.Input(body: .json(Self.body(ref)))
+        let input = Operations.PutV1SearchFavorites.Input(body: .json(Self.body(ref)))
         do throws(RequestFailure) {
-            _ = try await api.call { try await api.client.putV1DiscoveryFavorites(input).ok }
+            _ = try await api.call { try await api.client.putV1SearchFavorites(input).ok }
             return .added
         } catch .refused(.conflict) {
             return .full
@@ -26,8 +26,8 @@ struct OpenAPIFavoritesServer: FavoritesServer {
     }
 
     func remove(_ ref: FavoriteRef, _ writing: Writing) async throws(RequestFailure) {
-        let input = Operations.DeleteV1DiscoveryFavorites.Input(body: .json(Self.body(ref)))
-        _ = try await api.call { try await api.client.deleteV1DiscoveryFavorites(input).noContent }
+        let input = Operations.DeleteV1SearchFavorites.Input(body: .json(Self.body(ref)))
+        _ = try await api.call { try await api.client.deleteV1SearchFavorites(input).noContent }
     }
 
     private static func body(_ ref: FavoriteRef) -> Wire.FavoriteRequest {

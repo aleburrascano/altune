@@ -8,20 +8,29 @@ import (
 )
 
 type Routes struct {
-	discovery *DiscoveryHandler
+	parts Parts
 }
 
-func NewRoutes(discovery *DiscoveryHandler) Routes { return Routes{discovery: discovery} }
+func NewRoutes(parts Parts) Routes {
+	return Routes{parts: parts}
+}
 
 func (rt Routes) Bounded(r chi.Router) {
-	r.Mount("/discovery", rt.discovery.Routes())
+	rt.parts.History.Mount(r)
+	rt.parts.Favorite.Mount(r)
+	rt.parts.Event.Mount(r)
+	rt.parts.Find.Mount(r)
+	rt.parts.Artist.Mount(r)
+	rt.parts.Album.Mount(r)
+	if rt.parts.Unreleased != nil {
+		rt.parts.Unreleased.Mount(r)
+	}
 }
 
 func (rt Routes) LongLived(chi.Router) {}
 
 const (
 	rateSearch          = "search"
-	rateSuggest         = "suggest"
 	rateSearchHistory   = "search-history"
 	rateDiscoveryEvents = "discovery-events"
 	rateFavorites       = "favorites"
@@ -48,17 +57,5 @@ func bodyErrors(extra ...apierror.Code) apispec.Option {
 	return discoveryErrors(append([]apierror.Code{
 		apierror.CodeDiscoveryInvalidBody,
 		apierror.CodeRequestTooLarge,
-	}, extra...)...)
-}
-
-func contentErrors(extra ...apierror.Code) apispec.Option {
-	return discoveryErrors(append([]apierror.Code{
-		apierror.CodeDiscoveryInvalidProvider,
-		apierror.CodeDiscoveryInvalidParam,
-		apierror.CodeDiscoveryContentUnserved,
-		apierror.CodeDiscoveryProviderTimeout,
-		apierror.CodeDiscoveryProviderRateLimited,
-		apierror.CodeDiscoveryProviderCircuitOpen,
-		apierror.CodeDiscoveryProviderError,
 	}, extra...)...)
 }

@@ -2,7 +2,6 @@ import { QueryBox } from '@features/search/view/searchBox/QueryBox';
 import { RecentSearches } from '@features/search/view/searchBox/RecentSearches';
 import { useQueryHistory } from '@features/search/view/searchBox/useQueryHistory';
 import { tooShortHint, useSubmitSearch } from '@features/search/view/searchBox/useSubmitSearch';
-import { useSuggestBox } from '@features/search/view/searchBox/useSuggestJourney';
 import { strings } from '@generated/strings';
 import { Icon } from '@shared/icons';
 import { searchPath } from '@shared/routes';
@@ -23,8 +22,6 @@ export function DiscoverLanding() {
     void navigate(searchPath(query));
   }
 
-  const suggestBox = useSuggestBox({ text, committed: '', submit });
-
   return (
     <div className="sx-wrap">
       <section aria-labelledby="discover-title" className="sx-hero">
@@ -33,12 +30,10 @@ export function DiscoverLanding() {
         <QueryBox
           value={text}
           hint={tooShortHint(text)}
-          suggestions={suggestBox.suggestions}
           onChange={setText}
           onSubmit={() => {
             submit(text);
           }}
-          onPick={suggestBox.pick}
           onClear={() => {
             setText('');
           }}

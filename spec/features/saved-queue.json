@@ -31,6 +31,23 @@
       }
     }
   ],
+  "errors": [
+    "playback.current_idx_out_of_range",
+    "playback.current_track_id_missing",
+    "playback.malformed_track_id",
+    "playback.natural_order_mismatch",
+    "playback.position_ms_negative",
+    "playback.queue_position_mismatch",
+    "playback.queue_too_long",
+    "playback.rate_limited",
+    "playback.stale_queue_write",
+    "playback.string_contains_nul",
+    "playback.string_too_long",
+    "playback.unavailable",
+    "playback.unknown_repeat_mode",
+    "playback.unknown_source_kind",
+    "playback.unrecognized_source_id"
+  ],
   "cases": [
     "spec/cases/playback/saved-queue.json"
   ]

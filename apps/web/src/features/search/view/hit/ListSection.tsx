@@ -23,7 +23,7 @@ interface ListCaptionsProps {
   view: ItemsView;
 }
 
-export function ListCaptions({ view }: ListCaptionsProps) {
+function ListCaptions({ view }: ListCaptionsProps) {
   return (
     <>
       {view.provider !== null && (

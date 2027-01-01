@@ -118,50 +118,6 @@ struct WaitingReadBoundTests {
         #expect(model.recent.list == .entries([new]))
     }
 
-    @Test("two saves on different pages while a pull is held each read their own page")
-    func savesOfDifferentRowsKeepTheirOwnReads() async throws {
-        let first = Fixture.track("t1")
-        let second = Fixture.track("t2")
-        let firstSaved = Fixture.track("t1", owned: Fixture.owned(.pending))
-        let secondSaved = Fixture.track("t2", owned: Fixture.owned(.pending))
-        await rig.search.onSearch {
-            $0.offset == 0
-                ? Fixture.page([first]) { $0.hasMore = true }
-                : Fixture.page([second]) { $0.offset = 1 }
-        }
-        let model = rig.searchModel()
-        await model.submit("daft")
-        let results = try #require(model.results)
-        await results.loadMore()
-        let gate = Gate()
-        await rig.search.onSearch { _ in
-            await gate.pass()
-            return Fixture.page([first]) { $0.hasMore = true }
-        }
-        let unreleasedBefore = await rig.search.log.count(matching: { $0.isUnreleased })
-        let pulling = Task { await model.refresh() }
-        try await rig.search.log.waitForCalls(3, matching: { $0.isSearch })
-        try await rig.search.log.waitForCalls(unreleasedBefore + 1, matching: { $0.isUnreleased })
-        await rig.search.onSearch {
-            $0.offset == 0
-                ? Fixture.page([firstSaved]) { $0.hasMore = true }
-                : Fixture.page([secondSaved]) { $0.offset = 1 }
-        }
-
-        let savingFirst = Task { await model.rows.save(first) }
-        try await rig.search.log.waitForCalls(unreleasedBefore + 2, matching: { $0.isUnreleased })
-        let savingSecond = Task { await model.rows.save(second) }
-        try await rig.search.log.waitForCalls(unreleasedBefore + 3, matching: { $0.isUnreleased })
-        await gate.open()
-        await ended(pulling)
-        await ended(savingFirst)
-        await ended(savingSecond)
-        model.disappear()
-        results.select(.track)
-
-        #expect(results.filteredHits == [firstSaved, secondSaved])
-    }
-
     @Test("a hearts read waiting with a favourites page load behind it still clears its failure")
     func heartsReadKeepsItsOwnPlace() async throws {
         let feature = rig.feature

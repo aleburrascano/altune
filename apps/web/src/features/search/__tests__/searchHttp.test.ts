@@ -1,12 +1,10 @@
 import { ContractError } from '@shared/failure';
 import {
-  discoverySearchResponseFactory,
-  resultSectionFactory,
+  findResponseFactory,
+  findSectionFactory,
+  foundItemFactory,
   searchHistoryItemFactory,
   searchHistoryResponseFactory,
-  searchResultFactory,
-  suggestionFactory,
-  suggestResponseFactory,
 } from '@testing/factories';
 import { emptyReply, jsonReply } from '@testing/scriptedFetch';
 import { API_BASE, httpSearchPorts } from '@testing/searchFakes';
@@ -15,67 +13,156 @@ import { describe, expect, it } from 'vitest';
 const STATUS_OK = 200;
 const BASE = API_BASE;
 const PAGE_SIZE = 20;
-const OFFSET = 20;
-const DURATION = 215.5;
-const OWNED_COUNT = 3;
+const DURATION_SECONDS = 215;
 
 describe('the search port over HTTP', () => {
-  it('asks without saving history and reads the page, the owned fields and the sections', async () => {
-    const owned = searchResultFactory.build({
-      extras: {
-        owned_track_id: 'lib-1',
-        owned_acquisition_status: 'ready',
-        duration: DURATION,
-        featured_artists: [{ name: 'Bo', role: 'featured' }],
-        owned_count: OWNED_COUNT,
-      },
+  it('asks /v1/search with the typed words and reads the top result and the sections', async () => {
+    const top = foundItemFactory.build({ kind: 'artist', title: 'Ada Artist', artists: [] });
+    const song = foundItemFactory.build({
+      album: 'Dawn',
+      duration_seconds: DURATION_SECONDS,
+      image_url: 'https://i.ytimg.com/first-light.jpg',
     });
-    const body = discoverySearchResponseFactory.build({
-      results: [owned],
-      top_result: owned,
-      sections: [resultSectionFactory.build({ has_more: true, items: [owned] })],
-      has_more: true,
-      corrected_query: 'beatles',
-      original_query: 'beatels',
+    const body = findResponseFactory.build({
+      top_result: top,
+      sections: [findSectionFactory.build({ kind: 'track', has_more: true, items: [song] })],
     });
     const { script, search } = httpSearchPorts([jsonReply(STATUS_OK, body)]);
 
     const page = await search.search({
       q: 'first light',
-      offset: OFFSET,
+      offset: 0,
       limit: PAGE_SIZE,
-      searchId: 's-1',
+      searchId: null,
+      kinds: [],
+    });
+
+    expect(script.requests[0]?.url).toBe(`${BASE}/v1/search?q=first+light`);
+    expect(page.topResult).toMatchObject({ kind: 'artist', title: 'Ada Artist', subtitle: null });
+    expect(page.sections).toEqual([expect.objectContaining({ kind: 'track', hasMore: true })]);
+    expect(page.results).toEqual([page.topResult, page.sections[0]?.items[0]]);
+    expect(page.sections[0]?.items[0]).toMatchObject({
+      kind: 'track',
+      title: 'First Light',
+      subtitle: 'Ada Artist',
+      album: 'Dawn',
+      durationSeconds: DURATION_SECONDS,
+      imageUrl: 'https://i.ytimg.com/first-light.jpg',
+      sources: [{ provider: 'youtube', externalId: 'v1' }],
+      links: [{ provider: 'youtube', url: 'https://music.youtube.com/watch?v=v1' }],
+    });
+    expect(page).toMatchObject({ hasMore: false, offset: 0, total: 2 });
+  });
+
+  it('keeps the search id the server sent, so the picks and the end of the search name it', async () => {
+    const body = findResponseFactory.build({ search_id: '5ea2c41d-0000-4000-8000-0000000000aa' });
+    const { search } = httpSearchPorts([jsonReply(STATUS_OK, body)]);
+
+    const page = await search.search({
+      q: 'first light',
+      offset: 0,
+      limit: PAGE_SIZE,
+      searchId: null,
+      kinds: [],
+    });
+
+    expect(page.searchId).toBe('5ea2c41d-0000-4000-8000-0000000000aa');
+  });
+
+  it('keys each found hit by the library and favourite keys the server sent', async () => {
+    const artist = foundItemFactory.build({
+      kind: 'artist',
+      title: 'Ada Artist',
+      artists: [],
+      identity_key: 'ada artist',
+      favorite_key: 'ada artist',
+    });
+    const song = foundItemFactory.build({
+      identity_key: 'first light|ada artist',
+      favorite_key: 'ada artist|first light',
+    });
+    const body = findResponseFactory.build({
+      top_result: artist,
+      sections: [findSectionFactory.build({ items: [song] })],
+    });
+    const { search } = httpSearchPorts([jsonReply(STATUS_OK, body)]);
+
+    const page = await search.search({
+      q: 'ada',
+      offset: 0,
+      limit: PAGE_SIZE,
+      searchId: null,
+      kinds: [],
+    });
+
+    expect(
+      page.results.map(({ identityKey, favoriteKey }) => ({ identityKey, favoriteKey })),
+    ).toEqual([
+      { identityKey: 'ada artist', favoriteKey: 'ada artist' },
+      { identityKey: 'first light|ada artist', favoriteKey: 'ada artist|first light' },
+    ]);
+  });
+
+  it('marks a found song the listener saved with the owned track the server sent', async () => {
+    const saved = foundItemFactory.build({ owned: { track_id: 'lib-1', status: 'ready' } });
+    const other = foundItemFactory.build({ title: 'Second Light' });
+    const body = findResponseFactory.build({
+      top_result: saved,
+      sections: [findSectionFactory.build({ items: [other] })],
+    });
+    const { search } = httpSearchPorts([jsonReply(STATUS_OK, body)]);
+
+    const page = await search.search({
+      q: 'first light',
+      offset: 0,
+      limit: PAGE_SIZE,
+      searchId: null,
+      kinds: [],
+    });
+
+    expect(
+      page.results.map(({ inLibrary, ownedTrackId, ownedStatus }) => ({
+        inLibrary,
+        ownedTrackId,
+        ownedStatus,
+      })),
+    ).toEqual([
+      { inLibrary: true, ownedTrackId: 'lib-1', ownedStatus: 'ready' },
+      { inLibrary: false, ownedTrackId: null, ownedStatus: null },
+    ]);
+  });
+
+  it('keeps only the kinds it was asked for', async () => {
+    const body = findResponseFactory.build({
+      top_result: foundItemFactory.build({ kind: 'artist', title: 'Ada Artist' }),
+      sections: [
+        findSectionFactory.build({ kind: 'track', items: [foundItemFactory.build()] }),
+        findSectionFactory.build({
+          kind: 'album',
+          items: [foundItemFactory.build({ kind: 'album', title: 'Dawn' })],
+        }),
+      ],
+    });
+    const { search } = httpSearchPorts([jsonReply(STATUS_OK, body)]);
+
+    const page = await search.search({
+      q: 'dawn',
+      offset: 0,
+      limit: 1,
+      searchId: null,
       kinds: ['album'],
     });
 
-    expect(script.requests[0]?.url).toBe(
-      `${BASE}/v1/discovery/search?q=first+light&kinds=album&limit=20&offset=20&save_history=false&search_id=s-1`,
-    );
-    expect(page.hasMore).toBe(true);
-    expect(page.correctedQuery).toBe('beatles');
-    expect(page.sections[0]).toMatchObject({ kind: 'track', hasMore: true });
-    expect(page.results[0]).toMatchObject({
-      kind: 'track',
-      identityKey: 'id-1',
-      ownedTrackId: 'lib-1',
-      ownedStatus: 'ready',
-      durationSeconds: DURATION,
-      featuredArtists: [{ name: 'Bo', role: 'featured' }],
-      ownedCount: OWNED_COUNT,
-      sources: [{ provider: 'deezer', externalId: '100' }],
-    });
+    expect(page.topResult).toBeNull();
+    expect(page.sections.map((section) => section.kind)).toEqual(['album']);
+    expect(page.results.map((hit) => hit.title)).toEqual(['Dawn']);
   });
 
-  it('reads a kind or status it does not know as a fallback, never as a known one', async () => {
-    const newerServerResult = {
-      ...searchResultFactory.build(),
-      kind: 'podcast',
-      extras: { owned_track_id: 'lib-1', owned_acquisition_status: 'paused' },
-    };
+  it('reads a kind it does not know as a fallback, never as a known one', async () => {
     const { search } = httpSearchPorts([
       jsonReply(STATUS_OK, {
-        ...discoverySearchResponseFactory.build(),
-        results: [newerServerResult],
+        ...findResponseFactory.build(),
+        top_result: { ...foundItemFactory.build(), kind: 'podcast' },
       }),
     ]);
 
@@ -87,12 +174,12 @@ describe('the search port over HTTP', () => {
       kinds: [],
     });
 
-    expect(page.results[0]).toMatchObject({ kind: 'other', ownedStatus: 'unknown' });
+    expect(page.topResult).toMatchObject({ kind: 'other' });
   });
 
   it('drops an image address that is not http or https', async () => {
-    const body = discoverySearchResponseFactory.build({
-      results: [searchResultFactory.build({ image_url: 'javascript:alert(1)' })],
+    const body = findResponseFactory.build({
+      top_result: foundItemFactory.build({ image_url: 'javascript:alert(1)' }),
     });
     const { search } = httpSearchPorts([jsonReply(STATUS_OK, body)]);
 
@@ -104,7 +191,7 @@ describe('the search port over HTTP', () => {
       kinds: [],
     });
 
-    expect(page.results[0]?.imageUrl).toBeNull();
+    expect(page.topResult?.imageUrl).toBeNull();
   });
 
   it('refuses a reply that is not a search page, naming the field', async () => {
@@ -125,7 +212,7 @@ describe('the search port over HTTP', () => {
 
     expect(script.requests[0]).toMatchObject({
       method: 'POST',
-      url: `${BASE}/v1/discovery/search-history`,
+      url: `${BASE}/v1/search/history`,
       body: { query: 'a b' },
     });
   });
@@ -143,7 +230,7 @@ describe('the search port over HTTP', () => {
 
     const entries = await search.listHistory();
 
-    expect(script.requests[0]?.url).toBe(`${BASE}/v1/discovery/search-history?limit=20`);
+    expect(script.requests[0]?.url).toBe(`${BASE}/v1/search/history?limit=20`);
     expect(entries).toEqual([{ query: 'a b', executedAt: 'now' }]);
   });
 
@@ -154,57 +241,7 @@ describe('the search port over HTTP', () => {
 
     expect(script.requests[0]).toMatchObject({
       method: 'DELETE',
-      url: `${BASE}/v1/discovery/search-history`,
+      url: `${BASE}/v1/search/history`,
     });
-  });
-
-  it('asks for eight suggestions for what is typed', async () => {
-    const { script, search } = httpSearchPorts([
-      jsonReply(
-        STATUS_OK,
-        suggestResponseFactory.build({ suggestions: [suggestionFactory.build({ text: 'Ada' })] }),
-      ),
-    ]);
-
-    const suggestions = await search.suggest('ad a');
-
-    expect(script.requests[0]?.url).toBe(`${BASE}/v1/discovery/suggest?q=ad+a&limit=8`);
-    expect(suggestions).toEqual([{ text: 'Ada', kind: 'artist' }]);
-  });
-});
-
-describe('what a search asks the server', () => {
-  it('asks the first page of every kind with no offset or kinds', async () => {
-    const { script, search } = httpSearchPorts([
-      jsonReply(STATUS_OK, discoverySearchResponseFactory.build()),
-    ]);
-
-    await search.search({
-      q: 'dawn',
-      offset: 0,
-      limit: PAGE_SIZE,
-      searchId: null,
-      kinds: [],
-    });
-
-    expect(script.requests[0]?.url).toBe(
-      `${BASE}/v1/discovery/search?q=dawn&limit=20&save_history=false`,
-    );
-  });
-
-  it('joins several kinds with commas', async () => {
-    const { script, search } = httpSearchPorts([
-      jsonReply(STATUS_OK, discoverySearchResponseFactory.build()),
-    ]);
-
-    await search.search({
-      q: 'dawn',
-      offset: 0,
-      limit: PAGE_SIZE,
-      searchId: null,
-      kinds: ['artist', 'track'],
-    });
-
-    expect(script.requests[0]?.url).toContain('kinds=artist%2Ctrack');
   });
 });

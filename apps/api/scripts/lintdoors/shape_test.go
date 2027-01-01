@@ -531,6 +531,18 @@ func TestShapeAcceptsWhatTheTemplateAllows(t *testing.T) {
 	}
 }
 
+func TestShapeAcceptsTheModulesGeneratedDiagramsAtItsRoot(t *testing.T) {
+	dir := shapeTree(t)
+	writeFile(t, dir, "lib/diagrams.md", "# lib diagrams\n")
+	writeFile(t, dir, "platform/small/diagrams.md", "# small diagrams\n")
+
+	code, out := shape(t, dir)
+
+	if code != 0 {
+		t.Fatalf("exit = %d, want 0; output:\n%s", code, out)
+	}
+}
+
 func TestShapeLetsAppHoldItsLayersAndBridges(t *testing.T) {
 	dir := shapeTree(t)
 	for _, layer := range []string{"jobs", "server", "shutdown"} {

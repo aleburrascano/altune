@@ -22,7 +22,7 @@ final class SearchCaptureTests: CaptureTestCase {
     ) throws -> DetailTarget {
         let results = try XCTUnwrap(model.results, "searching found no results")
         let hit = try XCTUnwrap(
-            results.firstPage?.results.first { $0.kind == kind && $0.title == title },
+            results.page?.results.first { $0.kind == kind && $0.title == title },
             "no \(kind) named \(title) in the results")
         return try XCTUnwrap(DetailTarget(hit: hit), "\(title) cannot be opened")
     }
@@ -145,6 +145,16 @@ final class SearchCaptureTests: CaptureTestCase {
             let track = try target(.track, titled: ScreenFixtures.trackTitle, in: model)
             return Shot(
                 discover(services, model: model, path: [SearchRoute(track)]), settling: .moving)
+        }
+    }
+
+    func testCapturesTheArtistPageWithTheServersSections() async throws {
+        try await capture("search-artist") { _ in
+            let services = CaptureFixtures.services()
+            let model = await searched(services)
+            let artist = try target(.artist, titled: ScreenFixtures.artistName, in: model)
+            return Shot(
+                discover(services, model: model, path: [SearchRoute(artist)]), settling: .moving)
         }
     }
 

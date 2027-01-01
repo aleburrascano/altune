@@ -64,6 +64,27 @@ type DeletedUserDataCleaner interface {
 	ReapErasedStates(ctx context.Context) (int64, error)
 }
 
+type LyricsSource interface {
+	ResolveTrackID(ctx context.Context, artist, title string) (string, error)
+	Lookup(ctx context.Context, trackID string) (core.Lyrics, error)
+}
+
+type LyricsMetrics interface {
+	LyricsRateLimited()
+}
+
+type LyricsCacheMetrics interface {
+	LyricsCacheHit()
+	LyricsCacheMiss()
+}
+
+type LyricsCache interface {
+	Get(ctx context.Context, key string) (core.Lyrics, bool, error)
+	Set(ctx context.Context, key string, lyrics core.Lyrics) error
+	GetNegative(ctx context.Context, key string) (bool, error)
+	SetNegative(ctx context.Context, key string) error
+}
+
 type ErasureSweepMetrics interface {
 	SweepIdle()
 	QueueStateErased(n int)

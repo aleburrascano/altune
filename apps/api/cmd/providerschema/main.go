@@ -27,7 +27,7 @@ type source interface {
 }
 
 func main() {
-	provider := flag.String("provider", "", "provider whose schema to refresh, e.g. applemusic")
+	provider := flag.String("provider", "", "provider whose schema to refresh, e.g. itunes")
 	schema := flag.String("schema", "", "schema file to refresh (default docs/providers/schema/<provider>.yaml)")
 	envFile := flag.String("env", "", "KEY=VALUE file to read provider keys from, e.g. .env.development")
 	flag.Parse()

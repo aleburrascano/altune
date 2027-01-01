@@ -205,9 +205,9 @@ func TestPacer_ABackgroundSuccessNeverReopensAHaltedHost(t *testing.T) {
 			t.Fatal(err)
 		}
 		background := live.Clone(pacing.Background(t.Context()))
-		p.Observe(live, http.StatusTooManyRequests)
+		p.Observe(live, http.StatusTooManyRequests, 0)
 
-		p.Observe(background, http.StatusOK)
+		p.Observe(background, http.StatusOK, 0)
 
 		if r := waitOn(pacing.Background(t.Context()), t, p, "api.deezer.com"); !errors.Is(r.err, pacing.ErrBackgroundHalted) {
 			t.Fatalf("err = %v after a background success, want the host still halted until a live success", r.err)
@@ -222,7 +222,7 @@ func TestPacer_AHaltedHostStaysHaltedWhileItIsIdleAndOtherHostsAreCalled(t *test
 		if err != nil {
 			t.Fatal(err)
 		}
-		p.Observe(refused, http.StatusTooManyRequests)
+		p.Observe(refused, http.StatusTooManyRequests, 0)
 		for range 3 {
 			if err := clock.Sleep(t.Context(), 11*time.Minute); err != nil {
 				t.Fatal(err)
@@ -540,7 +540,7 @@ func TestPacer_APatientRequestIsNeverSentToAHostThatRefusedUs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		p.Observe(req, http.StatusTooManyRequests)
+		p.Observe(req, http.StatusTooManyRequests, 0)
 
 		r := waitOn(pacing.PatientBackground(t.Context()), t, p, "api.deezer.com")
 
@@ -638,6 +638,70 @@ func TestPacer_ACancelledWaitIsCanceledNotAQueueTimeoutAndFreesItsSlot(t *testin
 		}
 		if next := waitOn(t.Context(), t, p, "musicbrainz.org"); next.err != nil || next.elapsed != time.Second/2 {
 			t.Errorf("the next caller waited %v (err %v), want the 500ms left of the first interval, so the cancelled caller kept no slot", next.elapsed, next.err)
+		}
+	})
+}
+
+func refuseLive(t *testing.T, p *pacing.Pacer, host string, retryAfter time.Duration) {
+	t.Helper()
+	live, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://"+host+"/x", http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Observe(live, http.StatusServiceUnavailable, retryAfter)
+}
+
+func TestPacer_ARefusedHostTakesBackgroundRequestsAgainOnceItsRetryAfterHasPassed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newPacer(t)
+		refuseLive(t, p, "musicbrainz.org", 5*time.Second)
+
+		if err := clock.Sleep(t.Context(), 4*time.Second); err != nil {
+			t.Fatal(err)
+		}
+		early := waitOn(pacing.Background(t.Context()), t, p, "musicbrainz.org")
+		if err := clock.Sleep(t.Context(), time.Second); err != nil {
+			t.Fatal(err)
+		}
+		late := waitOn(pacing.Background(t.Context()), t, p, "musicbrainz.org")
+
+		if !errors.Is(early.err, pacing.ErrBackgroundHalted) || late.err != nil {
+			t.Fatalf("errs = %v at 4s and %v at 5s, want halted until the Retry-After of 5s has passed, then open", early.err, late.err)
+		}
+	})
+}
+
+func TestPacer_ARefusalWithoutARetryAfterHoldsTheBackgroundLaneForAnHour(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newPacer(t)
+		refuseLive(t, p, "musicbrainz.org", 0)
+
+		if err := clock.Sleep(t.Context(), 59*time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		early := waitOn(pacing.Background(t.Context()), t, p, "musicbrainz.org")
+		if err := clock.Sleep(t.Context(), time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		late := waitOn(pacing.Background(t.Context()), t, p, "musicbrainz.org")
+
+		if !errors.Is(early.err, pacing.ErrBackgroundHalted) || late.err != nil {
+			t.Fatalf("errs = %v at 59m and %v at 60m, want halted for an hour, then open", early.err, late.err)
+		}
+	})
+}
+
+func TestPacer_ARetryAfterPastAnHourHoldsTheBackgroundLaneForAnHourOnly(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newPacer(t)
+		refuseLive(t, p, "musicbrainz.org", 3*time.Hour)
+
+		if err := clock.Sleep(t.Context(), time.Hour); err != nil {
+			t.Fatal(err)
+		}
+
+		if r := waitOn(pacing.Background(t.Context()), t, p, "musicbrainz.org"); r.err != nil {
+			t.Fatalf("err = %v after an hour, want a Retry-After of 3h held for an hour at most", r.err)
 		}
 	})
 }

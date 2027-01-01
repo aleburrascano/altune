@@ -77,11 +77,11 @@ root=$(tree good "$good")
 expect 0 "a valid catalog is generated" "wrote apps/api/platform/monitoring/internal/core/event_types.generated.go" "$root"
 expect 0 "a second generation finds every file current" "were already current" "$root"
 expect 0 "--check passes on fresh files" "match spec/" --check "$root"
-for accepted in "$root/apps/api/platform/monitoring/internal/core/event_types.generated.go" "$root/apps/api/search/internal/core/event_types.generated.go"; do
+for accepted in "$root/apps/api/platform/monitoring/internal/core/event_types.generated.go" "$root/apps/api/search/internal/core/event/event_types.generated.go"; do
   if grep -q 'not_yet_sent' "$accepted"; then fail "an event nobody sends was accepted by $accepted"; fi
   grep -q 'user_action' "$accepted" || fail "a legacy event was not accepted by $accepted"
 done
-printf '%s\n' "package core" >"$root/apps/api/search/internal/core/event_types.generated.go"
+printf '%s\n' "package event" >"$root/apps/api/search/internal/core/event/event_types.generated.go"
 expect 1 "--check fails on a file that was edited" "event_types.generated.go differs from a fresh generation" --check "$root"
 if grep -q 'results_shown' "$root/apps/api/platform/monitoring/internal/core/event_types.generated.go"; then fail "a discovery event leaked into the operational file"; fi
 
@@ -272,7 +272,7 @@ expect 1 "two codes that make one TypeScript name are refused" "both make the Ty
 
 root=$(errors_tree unknown-kind)
 mutate "$root" '"kind": "not_found", "go": "CodeCatalogTrackNotFound"' '"kind": "gone", "go": "CodeCatalogTrackNotFound"'
-expect 1 "an undeclared kind is refused with the entry and field" "codes[30] (library.track_not_found).kind" "$root"
+expect 1 "an undeclared kind is refused with the entry and field" "codes[29] (library.track_not_found).kind" "$root"
 
 root=$(errors_tree unknown-field)
 mutate "$root" '"title": "Track not found"' '"title": "Track not found", "status": 404'

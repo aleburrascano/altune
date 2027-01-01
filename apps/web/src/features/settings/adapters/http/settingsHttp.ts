@@ -21,7 +21,7 @@ export function createHttpSettingsPort(client: ApiClient): SettingsPort {
       return parseBackfillPage(await client.send('POST', path));
     },
     clearSearchHistory: async () => {
-      await client.send('DELETE', route('/v1/discovery/search-history'));
+      await client.send('DELETE', route('/v1/search/history'));
     },
   };
 }

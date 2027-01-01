@@ -42,15 +42,18 @@ func NewQueueHandler(d QueueHandlerDeps) (*QueueHandler, error) {
 }
 
 type Routes struct {
-	queue *QueueHandler
+	queue  *QueueHandler
+	lyrics *LyricsHandler
 }
 
-func NewRoutes(queue *QueueHandler) Routes {
-	return Routes{queue: queue}
+func NewRoutes(queue *QueueHandler, lyrics *LyricsHandler) Routes {
+	return Routes{queue: queue, lyrics: lyrics}
 }
 
 func (rt Routes) Bounded(r chi.Router) {
-	r.Mount("/playback", rt.queue.Routes())
+	playback := rt.queue.Routes()
+	rt.lyrics.mount(playback)
+	r.Mount("/playback", playback)
 }
 
 func (rt Routes) LongLived(chi.Router) {}

@@ -2,14 +2,14 @@ import { sseText } from '@testing/downloadFakes';
 import {
   acquisitionFailedFrameFactory,
   acquisitionStartedFrameFactory,
-  discoverySearchResponseFactory,
   errorBodyFactory,
   favoritesResponseFactory,
+  findResponseFactory,
+  findSectionFactory,
+  foundItemFactory,
   listTracksResponseFactory,
   problemFactory,
-  resultSectionFactory,
   searchHistoryResponseFactory,
-  searchResultFactory,
   tokenBodyFactory,
   trackDtoFactory,
 } from '@testing/factories';
@@ -66,11 +66,11 @@ describe('mount', () => {
 
 const FAILED_SONG = trackDtoFactory.build({ acquisition_status: 'failed', title: TITLE });
 const ONE_FAILED_SONG = listTracksResponseFactory.build({ items: [FAILED_SONG], total: 1 });
-const FAILED_HIT = searchResultFactory.build({
+const FAILED_HIT = foundItemFactory.build({
   title: TITLE,
-  extras: { owned_track_id: 'track-1', owned_acquisition_status: 'failed' },
+  owned: { track_id: 'track-1', status: 'failed' },
 });
-const UNSAVED_HIT = searchResultFactory.build({ title: TITLE });
+const UNSAVED_HIT = foundItemFactory.build({ title: TITLE });
 
 function replyFor(path: string, isSaved: boolean): Response {
   const hit = isSaved ? FAILED_HIT : UNSAVED_HIT;
@@ -81,18 +81,14 @@ function replyFor(path: string, isSaved: boolean): Response {
       return jsonReply(STATUS_OK, isSaved ? ONE_FAILED_SONG : listTracksResponseFactory.build());
     case '/v1/playlists':
       return jsonReply(STATUS_OK, listTracksResponseFactory.build());
-    case '/v1/discovery/favorites':
+    case '/v1/search/favorites':
       return jsonReply(STATUS_OK, favoritesResponseFactory.build());
-    case '/v1/discovery/search-history':
+    case '/v1/search/history':
       return jsonReply(STATUS_OK, searchHistoryResponseFactory.build());
-    case '/v1/discovery/search':
+    case '/v1/search':
       return jsonReply(
         STATUS_OK,
-        discoverySearchResponseFactory.build({
-          results: [hit],
-          sections: [resultSectionFactory.build({ items: [hit] })],
-          total: 1,
-        }),
+        findResponseFactory.build({ sections: [findSectionFactory.build({ items: [hit] })] }),
       );
     default:
       return jsonReply(NOT_FOUND, problemFactory.build({ status: NOT_FOUND }));
@@ -172,7 +168,7 @@ async function retryInLibrary({ user }: App): Promise<void> {
 async function searchForSong({ user }: App): Promise<void> {
   const rail = screen.getByRole('complementary', { name: 'Main' });
   await user.click(within(rail).getByRole('link', { name: 'Search' }));
-  await user.type(await screen.findByRole('combobox'), 'first light{Enter}');
+  await user.type(await screen.findByRole('searchbox'), 'first light{Enter}');
 }
 
 async function retryInSearch({ user }: App): Promise<void> {

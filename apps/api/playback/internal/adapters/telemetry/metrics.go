@@ -13,6 +13,9 @@ const (
 	QueueStateStaleWritesVar       = "playback_queue_state_stale_writes_total"
 	NowPlayingLookupTimeoutsVar    = "playback_now_playing_lookup_timeouts_total"
 	QueueStateRateLimitedVar       = "playback_queue_state_rate_limited_total"
+	LyricsRateLimitedVar           = "playback_lyrics_rate_limited_total"
+	LyricsCacheHitsVar             = "playback_lyrics_cache_hits_total"
+	LyricsCacheMissesVar           = "playback_lyrics_cache_misses_total"
 	ErasureSweepIdleVar            = "playback_erasure_sweep_idle_total"
 	QueueStateErasedVar            = "playback_queue_state_erased_total"
 	ErasureOwnerScanTimeoutsVar    = "playback_erasure_owner_scan_timeouts_total"
@@ -35,6 +38,9 @@ type RegistryPlaybackMetrics struct {
 	queueStateStaleWrites       *telemetry.Counter
 	nowPlayingLookupTimeouts    *telemetry.Counter
 	queueStateRateLimited       *telemetry.Counter
+	lyricsRateLimited           *telemetry.Counter
+	lyricsCacheHits             *telemetry.Counter
+	lyricsCacheMisses           *telemetry.Counter
 	erasureSweepIdle            *telemetry.Counter
 	queueStateErased            *telemetry.Counter
 	erasureOwnerScanTimeouts    *telemetry.Counter
@@ -48,6 +54,9 @@ var (
 	_ ports.EnrichmentMetrics = RegistryPlaybackMetrics{}
 	_ ports.QueueStateMetrics = RegistryPlaybackMetrics{}
 	_ ports.RateLimitMetrics  = RegistryPlaybackMetrics{}
+	_ ports.LyricsMetrics     = RegistryPlaybackMetrics{}
+
+	_ ports.LyricsCacheMetrics = RegistryPlaybackMetrics{}
 
 	_ ports.ErasureSweepMetrics = RegistryPlaybackMetrics{}
 )
@@ -61,6 +70,9 @@ func NewPlaybackMetrics(reg *telemetry.Registry) RegistryPlaybackMetrics {
 		queueStateStaleWrites:       reg.Counter(QueueStateStaleWritesVar),
 		nowPlayingLookupTimeouts:    reg.Counter(NowPlayingLookupTimeoutsVar),
 		queueStateRateLimited:       reg.Counter(QueueStateRateLimitedVar),
+		lyricsRateLimited:           reg.Counter(LyricsRateLimitedVar),
+		lyricsCacheHits:             reg.Counter(LyricsCacheHitsVar),
+		lyricsCacheMisses:           reg.Counter(LyricsCacheMissesVar),
 		erasureSweepIdle:            reg.Counter(ErasureSweepIdleVar),
 		queueStateErased:            reg.Counter(QueueStateErasedVar),
 		erasureOwnerScanTimeouts:    reg.Counter(ErasureOwnerScanTimeoutsVar),
@@ -78,6 +90,9 @@ func (m RegistryPlaybackMetrics) QueueStateOpFailedTransient() { m.queueStateTra
 func (m RegistryPlaybackMetrics) QueueStateStaleWrite()        { m.queueStateStaleWrites.Add(1) }
 func (m RegistryPlaybackMetrics) NowPlayingLookupTimedOut()    { m.nowPlayingLookupTimeouts.Add(1) }
 func (m RegistryPlaybackMetrics) QueueStateRateLimited()       { m.queueStateRateLimited.Add(1) }
+func (m RegistryPlaybackMetrics) LyricsRateLimited()           { m.lyricsRateLimited.Add(1) }
+func (m RegistryPlaybackMetrics) LyricsCacheHit()              { m.lyricsCacheHits.Add(1) }
+func (m RegistryPlaybackMetrics) LyricsCacheMiss()             { m.lyricsCacheMisses.Add(1) }
 
 func (m RegistryPlaybackMetrics) SweepIdle()             { m.erasureSweepIdle.Add(1) }
 func (m RegistryPlaybackMetrics) QueueStateErased(n int) { m.queueStateErased.Add(int64(n)) }
@@ -103,6 +118,8 @@ func ReadSnapshot(reg *telemetry.Registry) Snapshot {
 		QueueStateStaleWrites:       reg.Counter(QueueStateStaleWritesVar).Value(),
 		NowPlayingLookupTimeouts:    reg.Counter(NowPlayingLookupTimeoutsVar).Value(),
 		QueueStateRateLimited:       reg.Counter(QueueStateRateLimitedVar).Value(),
+		LyricsCacheHits:             reg.Counter(LyricsCacheHitsVar).Value(),
+		LyricsCacheMisses:           reg.Counter(LyricsCacheMissesVar).Value(),
 		ErasureSweepIdle:            reg.Counter(ErasureSweepIdleVar).Value(),
 		QueueStateErased:            reg.Counter(QueueStateErasedVar).Value(),
 		ErasureOwnerScanTimeouts:    reg.Counter(ErasureOwnerScanTimeoutsVar).Value(),
@@ -121,6 +138,8 @@ type Snapshot struct {
 	QueueStateStaleWrites       int64 `json:"queue_state_stale_writes_total"`
 	NowPlayingLookupTimeouts    int64 `json:"now_playing_lookup_timeouts_total"`
 	QueueStateRateLimited       int64 `json:"queue_state_rate_limited_total"`
+	LyricsCacheHits             int64 `json:"lyrics_cache_hits_total"`
+	LyricsCacheMisses           int64 `json:"lyrics_cache_misses_total"`
 	ErasureSweepIdle            int64 `json:"erasure_sweep_idle_total"`
 	QueueStateErased            int64 `json:"queue_state_erased_total"`
 	ErasureOwnerScanTimeouts    int64 `json:"erasure_owner_scan_timeouts_total"`

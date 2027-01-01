@@ -30,7 +30,6 @@ type Deps struct {
 	Events      *shell.EventFeed
 	Acquisition ports.AcquisitionReader
 	LiveMetrics LiveMetricsSource
-	Discography ports.DiscographyQualityReader
 	SLOs        ports.SLOReportReader
 	Postgres    ports.PostgresHealthReader
 	Coverage    ports.CoverageReader
@@ -139,35 +138,6 @@ func (h *Handler) servePostgresHealth(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Handler) serveDiscographyQuality(w http.ResponseWriter, r *http.Request) {
-	windowDays, ok := httpserver.QueryInt(w, r, "window_days", defaultQualityWindowDays, 1, maxQualityWindowDays, apierror.CodeObserveInvalidWindowDays)
-	if !ok {
-		return
-	}
-	groupBy, err := groupByFromQuery(httpserver.QueryString(r, "by"))
-	if err != nil {
-		httpserver.HandleServiceError(w, r, err)
-		return
-	}
-	resp := emptyDiscographyQualityResponse(windowDays, groupBy)
-	if h.deps.Discography == nil {
-		httpserver.WriteJSON(w, http.StatusOK, resp)
-		return
-	}
-	since := h.now.UTC().AddDate(0, 0, -windowDays)
-	queryCtx, cancel := context.WithTimeout(r.Context(), defaultQualityTimeout)
-	defer cancel()
-	result, err := queryDiscographyQuality(queryCtx, h.deps.Discography, since, groupBy, qualityLatestN)
-	if err != nil {
-		httpserver.HandleServiceError(w, r, err)
-		return
-	}
-	resp.Cases = result.cases
-	resp.SuspectRate = result.suspectRate
-	resp.LastSampleAt = result.lastSample
-	httpserver.WriteJSON(w, http.StatusOK, resp)
-}
-
 func (h *Handler) serveAcquisition(w http.ResponseWriter, r *http.Request) {
 	httpserver.WriteJSON(w, http.StatusOK, readAcquisitionStatus(r.Context(), h.deps.Acquisition))
 }
@@ -200,10 +170,6 @@ func (h *Handler) registerReads(r chi.Router) {
 	apispec.Get(r, "/metrics/live", h.serveMetricsLive, operatorOnly(), unlimited(), apispec.Returns[liveMetricsResponse](http.StatusOK), observeErrors())
 	apispec.Get(r, "/eval", h.serveEval, operatorOnly(), unlimited(), apispec.Returns[evalStatusDTO](http.StatusOK), observeErrors())
 	apispec.Get(r, "/acquisition", h.serveAcquisition, operatorOnly(), unlimited(), apispec.Returns[acquisitionStatusDTO](http.StatusOK), observeErrors())
-	apispec.Get(r, "/quality/discography", h.serveDiscographyQuality, apispec.Query[discographyQualityQuery](),
-		operatorOnly(), unlimited(),
-		apispec.Returns[discographyQualityResponse](http.StatusOK),
-		observeErrors(apierror.CodeObserveInvalidGroupBy, apierror.CodeObserveInvalidWindowDays, apierror.CodeObserveQualityTimeout))
 	apispec.Get(r, "/slos", h.serveSLOs, operatorOnly(), unlimited(), apispec.Returns[slosResponse](http.StatusOK), observeErrors())
 	apispec.Get(r, "/telemetry/coverage", h.serveCoverage, apispec.Query[coverageQuery](), operatorOnly(), unlimited(),
 		apispec.Returns[coverageResponse](http.StatusOK), observeErrors(apierror.CodeObserveInvalidWindowDays, apierror.CodeObserveQualityTimeout))

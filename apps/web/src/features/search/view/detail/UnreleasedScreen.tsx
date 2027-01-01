@@ -41,7 +41,7 @@ function UnreleasedBody({ hit, source }: BodyProps) {
   const [typed, setTyped] = useState('');
   const q = useDebouncedValue(committableQuery(typed), SEARCH_DEBOUNCE_MS);
   const client = useQueryClient();
-  const options = artistUnreleasedOptions(detail, source, hit.title, q);
+  const options = artistUnreleasedOptions(detail, source, q, null);
   const list = useQuery({ ...options, placeholderData: keepPreviousData });
   const updates = usePollUpdates(options.queryKey);
   const artistPath = detailPath(hit);
@@ -118,11 +118,11 @@ interface FoundListProps {
 }
 
 function FoundList({ found, q, searching, artistName, spent, onCheckAgain }: FoundListProps) {
-  const { items, pending } = found;
+  const { items, count, pending } = found;
   return (
     <>
       <p className="muted num" aria-live="polite">
-        {strings.search.unreleased.count({ count: items.length })}
+        {strings.search.unreleased.count({ count })}
       </p>
       {items.length === 0 && !pending && !searching && (
         <div className="empty">

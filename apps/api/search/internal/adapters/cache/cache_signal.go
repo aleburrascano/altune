@@ -29,7 +29,6 @@ const (
 	opEncode cacheOp = "encode"
 
 	kindUnknown CacheKind = "unknown"
-	kindVocab   CacheKind = "discovery:vocab"
 
 	errorLogInterval = 30 * time.Second
 

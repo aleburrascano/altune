@@ -26,9 +26,9 @@ describe('the favourites over HTTP', () => {
     await favorites.remove(ref);
 
     expect(script.requests.map((request) => `${request.method ?? 'GET'} ${request.url}`)).toEqual([
-      `GET ${API_BASE}/v1/discovery/favorites`,
-      `PUT ${API_BASE}/v1/discovery/favorites`,
-      `DELETE ${API_BASE}/v1/discovery/favorites`,
+      `GET ${API_BASE}/v1/search/favorites`,
+      `PUT ${API_BASE}/v1/search/favorites`,
+      `DELETE ${API_BASE}/v1/search/favorites`,
     ]);
   });
 

@@ -27,16 +27,9 @@ type rawField struct {
 }
 
 var providers = map[string]provider{
-	"applemusic":  appleMusicProvider(),
 	"deezer":      deezerProvider(),
-	"discogs":     discogsProvider(),
-	"fanarttv":    fanartTVProvider(),
 	"genius":      geniusProvider(),
-	"itunes":      itunesProvider(),
 	"musicbrainz": musicBrainzProvider(),
-	"soundcloud":  soundCloudProvider(),
-	"spotify":     spotifyProvider(),
-	"theaudiodb":  theAudioDBProvider(),
 	"trackers":    trackersProvider(),
 	"ytmusic":     ytMusicProvider(),
 }

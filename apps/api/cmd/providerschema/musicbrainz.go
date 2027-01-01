@@ -26,17 +26,12 @@ type musicBrainzEndpoint struct {
 }
 
 var musicBrainzEndpoints = map[string]musicBrainzEndpoint{
-	"search_recording":      {"mbRecordingResponse", "/recording/?query=%s&fmt=json&limit=15&inc=isrcs", url.QueryEscape},
-	"search_artist":         {"mbArtistResponse", "/artist/?query=%s&fmt=json&limit=15", url.QueryEscape},
-	"search_release_group":  {"mbReleaseGroupResponse", "/release-group/?query=%s&fmt=json&limit=15", url.QueryEscape},
-	"isrc":                  {"mbRecordingResponse", "/isrc/%s?fmt=json", url.PathEscape},
-	"recording_detail":      {"mbRecordingDetailResponse", "/recording/%s?inc=isrcs+artist-credits+releases&fmt=json", url.PathEscape},
-	"recording":             {"mbRecording", "/recording/%s?inc=isrcs+artist-credits&fmt=json", url.PathEscape},
-	"recording_works":       {"mbRecordingWorkRels", "/recording/%s?inc=work-rels+artist-credits&fmt=json", url.PathEscape},
-	"work":                  {"mbWorkRecordingRels", "/work/%s?inc=recording-rels+artist-credits&fmt=json", url.PathEscape},
-	"artist":                {"mbLookupArtist", "/artist/%s?inc=genres+ratings+url-rels&fmt=json", url.PathEscape},
-	"release_group":         {"mbLookupReleaseGroup", "/release-group/%s?inc=genres+ratings&fmt=json", url.PathEscape},
-	"browse_release_groups": {"mbReleaseGroupResponse", "/release-group?artist=%s&type=album%%7Cep%%7Csingle&fmt=json&limit=100&offset=0", url.QueryEscape},
+	"search_recording": {"mbRecordingResponse", "/recording/?query=%s&fmt=json&limit=15&inc=isrcs", url.QueryEscape},
+	"isrc":             {"mbRecordingResponse", "/isrc/%s?fmt=json", url.PathEscape},
+	"recording_detail": {"mbRecordingDetailResponse", "/recording/%s?inc=isrcs+artist-credits+releases&fmt=json", url.PathEscape},
+	"recording":        {"mbRecording", "/recording/%s?inc=isrcs+artist-credits&fmt=json", url.PathEscape},
+	"recording_works":  {"mbRecordingWorkRels", "/recording/%s?inc=work-rels+artist-credits&fmt=json", url.PathEscape},
+	"work":             {"mbWorkRecordingRels", "/work/%s?inc=recording-rels+artist-credits&fmt=json", url.PathEscape},
 }
 
 func musicBrainzProvider() provider {

@@ -80,7 +80,6 @@ function createTrackBody(track: NewTrack): Schemas['CreateTrackRequest'] {
     track_number: track.trackNumber,
     mbid: track.mbid,
     explicit: track.explicit,
-    featured_artists: track.featuredArtists.map((name) => ({ name })),
     sources: track.sources.map((source) => ({
       provider: source.provider,
       external_id: source.externalId,

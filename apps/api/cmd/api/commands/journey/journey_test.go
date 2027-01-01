@@ -4,12 +4,11 @@ import (
 	"altune/api/cmd/api/commands/journey"
 	"altune/api/download"
 	"altune/api/download/downloadtest"
-	"altune/api/search"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/config"
 	"altune/api/shared/errtest"
-	"altune/api/shared/ids"
+	"altune/api/shared/music"
 	"bytes"
 	"context"
 	"errors"
@@ -21,17 +20,18 @@ import (
 )
 
 type fakeJourneySearcher struct {
-	results int
-	err     error
-	gotUser ids.UserId
+	results  int
+	err      error
+	gotText  string
+	gotLimit int
 }
 
-func (f *fakeJourneySearcher) Execute(_ context.Context, userId ids.UserId, _ *search.SearchQuery) (*search.SearchOutput, error) {
-	f.gotUser = userId
+func (f *fakeJourneySearcher) FindRecordings(_ context.Context, text string, limit int) ([]music.RecordingIdentity, error) {
+	f.gotText, f.gotLimit = text, limit
 	if f.err != nil {
 		return nil, f.err
 	}
-	return &search.SearchOutput{Results: make([]search.SearchResult, f.results)}, nil
+	return make([]music.RecordingIdentity, f.results), nil
 }
 
 type fakeJourneyDownloader struct {
@@ -70,9 +70,9 @@ func TestRun(t *testing.T) {
 		},
 		{
 			name:       "fails when the search errors",
-			searcher:   &fakeJourneySearcher{err: errors.New("deezer 503")},
+			searcher:   &fakeJourneySearcher{err: errors.New("youtube music 503")},
 			downloader: &fakeJourneyDownloader{payload: []byte("x")},
-			wantErr:    "journey-check: search failed: execute: deezer 503",
+			wantErr:    "journey-check: search failed: find recordings: youtube music 503",
 		},
 		{
 			name:       "fails when the search returns zero results",
@@ -115,13 +115,13 @@ func TestRun(t *testing.T) {
 	}
 }
 
-func TestRunSearchesAsTheSystemUser(t *testing.T) {
+func TestRunFindsTheRecordingsOfBohemianRhapsody(t *testing.T) {
 	searcher := &fakeJourneySearcher{results: 1}
 
 	_ = journey.Run(context.Background(), searcher, &fakeJourneyDownloader{payload: []byte("x")}, &bytes.Buffer{})
 
-	if searcher.gotUser != ids.SystemUserId() {
-		t.Errorf("Execute(user=%v), want user=%v", searcher.gotUser, ids.SystemUserId())
+	if searcher.gotText != "Bohemian Rhapsody" || searcher.gotLimit != 10 {
+		t.Errorf("FindRecordings(%q, %d), want Bohemian Rhapsody and 10", searcher.gotText, searcher.gotLimit)
 	}
 }
 
@@ -131,10 +131,10 @@ type deadlineRecordingSearcher struct {
 	hasDeadline bool
 }
 
-func (d *deadlineRecordingSearcher) Execute(ctx context.Context, userId ids.UserId, query *search.SearchQuery) (*search.SearchOutput, error) {
+func (d *deadlineRecordingSearcher) FindRecordings(ctx context.Context, text string, limit int) ([]music.RecordingIdentity, error) {
 	deadline, ok := ctx.Deadline()
 	d.hasDeadline, d.remaining = ok, deadline.Sub(clock.Now())
-	return d.fakeJourneySearcher.Execute(ctx, userId, query)
+	return d.fakeJourneySearcher.FindRecordings(ctx, text, limit)
 }
 
 func TestRunBoundsTheSearchWithAMinuteDeadline(t *testing.T) {
@@ -217,19 +217,19 @@ func TestRunPassesAOneByteDownload(t *testing.T) {
 	}
 }
 
-func TestRankingOnlySearcherComesFromTheDiscoveryTable(t *testing.T) {
-	searcher, err := journey.RankingOnlySearcher(t.Context(), &config.Config{BackgroundMaxInFlight: 64}, nil)
+func TestTrackFinderIsTheNewFindOfTracks(t *testing.T) {
+	finder, err := journey.TrackFinder(t.Context(), &config.Config{BackgroundMaxInFlight: 64}, nil)
 	if err != nil {
-		t.Fatalf("RankingOnlySearcher: %v", err)
+		t.Fatalf("TrackFinder: %v", err)
 	}
-	if searcher == nil {
-		t.Error("searcher = nil, want the table's ranking-only search service")
+	if finder == nil {
+		t.Error("finder = nil, want search's find of tracks")
 	}
 }
 
-func TestRankingOnlySearcherRefusesABackgroundCapBelowOne(t *testing.T) {
-	_, err := journey.RankingOnlySearcher(t.Context(), &config.Config{}, nil)
+func TestTrackFinderRefusesABackgroundCapBelowOne(t *testing.T) {
+	_, err := journey.TrackFinder(t.Context(), &config.Config{}, nil)
 	if !errors.Is(err, background.ErrTrackerLimit) {
-		t.Fatalf("RankingOnlySearcher = %v, want runloop.ErrTrackerLimit", err)
+		t.Fatalf("TrackFinder = %v, want runloop.ErrTrackerLimit", err)
 	}
 }

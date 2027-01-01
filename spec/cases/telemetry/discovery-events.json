@@ -124,9 +124,9 @@
     },
     {
       "name": "a refused call with no correlation id carries none",
-      "source": "suggest",
+      "source": "unreleased_search",
       "error": { "kind": "api", "status": 400 },
-      "expect": { "type": "search_failed", "payload": { "source": "suggest", "status": 400 } }
+      "expect": { "type": "search_failed", "payload": { "source": "unreleased_search", "status": 400 } }
     },
     {
       "name": "an error that is not an API refusal carries only its source",

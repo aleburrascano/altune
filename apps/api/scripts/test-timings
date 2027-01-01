@@ -2,7 +2,6 @@
 ./auth/internal/adapters/handler 109
 ./library/internal/adapters/handler 81
 ./scripts/featurefacts 78
-./search/internal/learning 36
 ./scripts/nocomments 30
 ./search/internal/adapters/persistence 26
 ./library/internal/adapters/persistence 25
@@ -29,7 +28,6 @@
 ./download/internal/shell/pipeline 6
 ./app/internal/adapters/downloadfromlibrary 5
 ./platform/outbound/internal/adapters/youtubemusic 5
-./search/internal/adapters/artworkfallback 5
 ./cmd/providerschema 4
 ./library/internal/adapters/storage 4
 ./search 4

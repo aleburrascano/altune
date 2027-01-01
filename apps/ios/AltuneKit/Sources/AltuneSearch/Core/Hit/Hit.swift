@@ -14,14 +14,10 @@ public struct Hit: Equatable, Sendable {
     package var durationSeconds: Int?
     package var explicit: Bool?
     package var album: String?
-    package var isrc: ISRC?
-    package var genre: String?
     package var mbid: MBID?
     package var trackNumber: Int?
     package var previewURL: URL?
-    package var featuredArtists: [String] = []
     package var trackCount: Int?
-    package var recordType: RecordType = .unknown
     package var ownership: Ownership?
     package var ownedCount: Int?
     public package(set) var resultSignature: ResultSignature?

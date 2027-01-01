@@ -15,7 +15,7 @@ extension SearchModelSuite {
         await rig.search.log.calls.filter(\.isSearch)
     }
 
-    nonisolated func firstPage(_ query: Query) -> FakeSearchServer.Call {
-        .search(SearchRequest(query: query, limit: 20))
+    nonisolated func find(_ query: Query) -> FakeSearchServer.Call {
+        .search(SearchRequest(query: query))
     }
 }

@@ -120,7 +120,7 @@ struct OpenAPIMaintenanceServer: MaintenanceServer {
 
     func clearSearchHistory() async throws(RequestFailure) {
         _ = try await api.call {
-            try await api.client.deleteV1DiscoverySearchHistory(.init()).noContent
+            try await api.client.deleteV1SearchHistory(.init()).noContent
         }
     }
 }

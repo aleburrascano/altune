@@ -188,7 +188,10 @@ becomes worth the membership + key-management cost. **Out of scope for the keyle
 Built and on `main`, **unconditionally wired** (no config gate — the public API needs no key,
 like Deezer):
 
-- `apps/api/search/internal/adapters/itunes/adapter.go` — `ITunesAdapter`: `Search`
+- Superseded by #4481: search no longer asks iTunes. It serves only the store fill's covers and
+  credits, from `apps/api/search/internal/adapters/itunes/store_credits.go`. What follows is the
+  old search adapter.
+- `ITunesAdapter` (removed): `Search`
   (track/album/artist via `/search`), `Resolve` (`ArtworkResolver`, **now 1500px hero** via
   `iTunesHeroArtworkSize`; search-list thumbnails at `iTunesListArtworkSize` = 600), `LookupAlbum`
   (album-contamination consensus → verdict + `artistId`), `upscaleArtwork` (the

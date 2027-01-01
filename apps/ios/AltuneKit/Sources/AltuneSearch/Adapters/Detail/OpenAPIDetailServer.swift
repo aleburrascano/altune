@@ -3,71 +3,52 @@ import AltuneShared
 import OpenAPIRuntime
 
 struct OpenAPIDetailServer: DetailServer {
-    static let artistAlbumsLimit = 50
-    static let artistTracksLimit = 10
-    static let albumTracksLimit = 250
-    static let relatedTracksLimit = 20
-
     let api: SearchAPI
 
-    func albumTracks(
-        of source: HitSource,
-        hint: AlbumHint
-    ) async throws(RequestFailure) -> HitList {
-        let input = Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Input(
-            path: .init(provider: source.provider.name, externalId: source.externalID.value),
-            query: .init(artist: hint.artist, limit: Self.albumTracksLimit, title: hint.title)
-        )
-        return try await api.read(
-            {
-                try await api.client.getV1DiscoveryAlbumsProviderExternalIdTracks(input)
-                    .ok.body.json
-            },
-            as: WireMapping.hitList, unserved: .unserved)
+    func albumPage(of source: HitSource) async throws(RequestFailure) -> AlbumPage? {
+        guard source.provider == .youtube else { return nil }
+        let input = Operations.GetV1SearchAlbumsAlbum.Input(
+            path: .init(album: source.externalID.value))
+        do throws(RequestFailure) {
+            let wire = try await api.call {
+                try await api.client.getV1SearchAlbumsAlbum(input).ok.body.json
+            }
+            return WireMapping.albumPage(wire)
+        } catch .refused(.notFound), .refused(.rejected) {
+            return nil
+        }
     }
 
-    func relatedTracks(of source: HitSource) async throws(RequestFailure) -> HitList {
-        let input = Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Input(
-            path: .init(provider: source.provider.name, externalId: source.externalID.value),
-            query: .init(limit: Self.relatedTracksLimit)
-        )
-        return try await api.read(
-            {
-                try await api.client.getV1DiscoveryTracksProviderExternalIdRelated(input)
-                    .ok.body.json
-            },
-            as: WireMapping.hitList, unserved: .unserved)
-    }
-
-    func artistContent(of source: HitSource) async throws(RequestFailure) -> ArtistContent {
-        let input = Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Input(
-            path: .init(provider: source.provider.name, externalId: source.externalID.value),
-            query: .init(albumsLimit: Self.artistAlbumsLimit, tracksLimit: Self.artistTracksLimit)
-        )
-        return try await api.read(
-            {
-                try await api.client.getV1DiscoveryArtistsProviderExternalIdContent(input)
-                    .ok.body.json
-            },
-            as: WireMapping.artistContent,
-            unserved: ArtistContent(topTracks: .unserved, albums: .unserved))
+    func artistPage(of source: HitSource) async throws(RequestFailure) -> ArtistPage {
+        guard source.provider == .youtube else { return .unserved }
+        let input = Operations.GetV1SearchArtistsChannel.Input(
+            path: .init(channel: source.externalID.value))
+        do throws(RequestFailure) {
+            return try await api.read(
+                { try await api.client.getV1SearchArtistsChannel(input).ok.body.json },
+                as: WireMapping.artistPage, unserved: .unserved)
+        } catch .refused(.rejected) {
+            return .unserved
+        }
     }
 
     func artistUnreleased(
         of source: HitSource,
-        artistName: String,
+        limit: Int?,
         matching query: String
     ) async throws(RequestFailure) -> UnreleasedList {
-        let input = Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Input(
-            path: .init(provider: source.provider.name, externalId: source.externalID.value),
-            query: .init(name: artistName, q: query.isEmpty ? nil : query)
+        guard source.provider == .youtube else { return .unserved }
+        let input = Operations.GetV1SearchArtistsChannelUnreleased.Input(
+            path: .init(channel: source.externalID.value),
+            query: .init(limit: limit, q: query.isEmpty ? nil : query)
         )
-        return try await api.read(
-            {
-                try await api.client.getV1DiscoveryArtistsProviderExternalIdUnreleased(input)
-                    .ok.body.json
-            },
-            as: WireMapping.unreleasedList, unserved: .unserved)
+        do throws(RequestFailure) {
+            return try await api.read(
+                { try await api.client.getV1SearchArtistsChannelUnreleased(input).ok.body.json },
+                as: WireMapping.unreleasedList, unserved: .unserved)
+        } catch .refused(.rejected) {
+            return .unserved
+        }
     }
 
     func libraryTracks(
@@ -89,33 +70,6 @@ struct OpenAPIDetailServer: DetailServer {
         )
     }
 
-    func releaseYear(of lookup: EnrichmentLookup) async throws(RequestFailure) -> Int? {
-        let input = Operations.GetV1DiscoveryEnrichment.Input(
-            query: .init(
-                kind: WireMapping.name(lookup.kind).rawValue,
-                mbid: lookup.mbid?.value,
-                subtitle: lookup.subtitle,
-                title: lookup.title
-            )
-        )
-        let wire = try await api.call {
-            try await api.client.getV1DiscoveryEnrichment(input).ok.body.json
-        }
-        return wire.hasContent && wire.year > 0 ? wire.year : nil
-    }
-
-    func guestArtists(of lookup: EnrichmentLookup) async throws(RequestFailure) -> [String] {
-        let input = Operations.GetV1DiscoveryEnrichmentDeezer.Input(
-            query: .init(
-                kind: WireMapping.name(lookup.kind).rawValue, subtitle: lookup.subtitle,
-                title: lookup.title)
-        )
-        let wire = try await api.call {
-            try await api.client.getV1DiscoveryEnrichmentDeezer(input).ok.body.json
-        }
-        return wire.hasContent ? (wire.featuredArtists ?? []).map(\.name) : []
-    }
-
     func reportWrongAlbum(
         _ report: WrongAlbumReport, _ writing: Writing
     ) async throws(RequestFailure) {
@@ -130,7 +84,7 @@ struct OpenAPIDetailServer: DetailServer {
             _type: .wrongAlbum
         )
         _ = try await api.call {
-            try await api.client.postV1DiscoveryEvents(.init(body: .json(body))).noContent
+            try await api.client.postV1SearchEvents(.init(body: .json(body))).noContent
         }
     }
 

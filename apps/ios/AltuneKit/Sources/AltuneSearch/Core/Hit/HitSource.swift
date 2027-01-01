@@ -1,4 +1,6 @@
 public struct Provider: Equatable, Hashable, Sendable {
+    static let youtube = Provider("youtube")
+
     public let name: String
 
     package init(_ name: String) {

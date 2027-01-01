@@ -1,10 +1,3 @@
-export type SuggestionKind = 'artist' | 'track' | 'album' | 'query' | 'other';
-
-export interface Suggestion {
-  readonly text: string;
-  readonly kind: SuggestionKind;
-}
-
 export interface HistoryEntry {
   readonly query: string;
   readonly executedAt: string;

@@ -41,7 +41,7 @@ function demo(overrides: Partial<UnreleasedHit> = {}): UnreleasedHit {
 }
 
 function listOf(items: readonly UnreleasedHit[], pending = false): UnreleasedList {
-  return { items, pending };
+  return { items, count: items.length, pending };
 }
 
 describe('the unreleased list of an artist', () => {
@@ -81,6 +81,27 @@ describe('the unreleased list of an artist', () => {
     );
   });
 
+  it('asks for every song and names the count the server sent, not the rows it shows', async () => {
+    const items = [demo(), demo({ identityKey: 'u-2', title: 'Second Idea', versions: [] })];
+    const limits: (number | null)[] = [];
+    renderDetail(
+      PATH,
+      portsResolving(ARTIST, {
+        detail: {
+          artistUnreleased: (_source, _q, limit) => {
+            limits.push(limit);
+            return Promise.resolve({ ...listOf(items), count: 41 });
+          },
+        },
+      }),
+    );
+
+    await screen.findByText('Second Idea', OUTSIDE_ARTWORK);
+    expect(screen.queryByText('41 songs')).not.toBeNull();
+    expect(screen.getByText('41 songs')).toBeVisible();
+    expect(limits).toEqual([null]);
+  });
+
   describe('searching inside the list asks the server once the typing stops', () => {
     afterEach(() => {
       vi.useRealTimers();
@@ -91,7 +112,7 @@ describe('the unreleased list of an artist', () => {
       renderDetail(
         PATH,
         portsResolving(ARTIST, {
-          detail: { artistUnreleased: (_source, _name, q) => answer(q) },
+          detail: { artistUnreleased: (_source, q) => answer(q) },
         }),
       );
     }

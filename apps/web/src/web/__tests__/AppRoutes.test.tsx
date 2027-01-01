@@ -133,7 +133,7 @@ describe('AppRoutes', () => {
     expect(rail()).toHaveTextContent('Altune');
     expect(screen.getByRole('button', { name: 'Account' })).toBeInTheDocument();
     expect(screen.getByRole('main')).not.toHaveTextContent('Nothing here yet');
-    expect(screen.getByRole('combobox')).toBeInTheDocument();
+    expect(screen.getByRole('searchbox')).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Recent searches' })).toBeInTheDocument();
   });
 
@@ -154,17 +154,17 @@ describe('AppRoutes', () => {
     });
 
     expect(await screen.findByRole('button', { name: 'daft punk' })).toBeInTheDocument();
-    await user.type(screen.getByRole('combobox'), 'radiohead{Enter}');
+    await user.type(screen.getByRole('searchbox'), 'radiohead{Enter}');
 
     expect(await screen.findByRole('heading', { name: 'Search' })).toBeInTheDocument();
-    expect(screen.getByRole('combobox')).toHaveValue('radiohead');
+    expect(screen.getByRole('searchbox')).toHaveValue('radiohead');
     expect(recorded).toEqual(['radiohead']);
   });
 
   it('asks for two characters instead of searching a one-letter query', async () => {
     const user = renderAt('/', fakeAuthSource({ session: signedInRead() }));
 
-    await user.type(await screen.findByRole('combobox'), 'a{Enter}');
+    await user.type(await screen.findByRole('searchbox'), 'a{Enter}');
 
     expect(screen.getByText('Type at least 2 characters to search.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Search' })).toBeInTheDocument();
@@ -176,7 +176,7 @@ describe('AppRoutes', () => {
     await user.click(await within(await findRail()).findByRole('link', { name: 'Search' }));
 
     expect(await screen.findByRole('heading', { name: 'Search' })).toBeInTheDocument();
-    expect(screen.getByRole('combobox')).toBeInTheDocument();
+    expect(screen.getByRole('searchbox')).toBeInTheDocument();
   });
 
   it('reaches the library from the main navigation and shows its sections', async () => {

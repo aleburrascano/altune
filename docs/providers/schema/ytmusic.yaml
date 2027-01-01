@@ -255,7 +255,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].itemSectionRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items
         type: array
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].itemSectionRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer
         type: object
@@ -332,7 +333,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].itemSectionRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer.navigationEndpoint.modalEndpoint.modal.modalWithTitleAndButtonRenderer.button.buttonRenderer
         type: object
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].itemSectionRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer.navigationEndpoint.modalEndpoint.modal.modalWithTitleAndButtonRenderer.button.buttonRenderer.isDisabled
         type: boolean
@@ -452,7 +454,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].itemSectionRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer.navigationEndpoint.watchEndpoint.params
         type: string
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].itemSectionRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer.navigationEndpoint.watchEndpoint.playerParams
         type: string
@@ -492,7 +495,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].itemSectionRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer.navigationEndpoint.watchPlaylistEndpoint.params
         type: string
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].itemSectionRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer.navigationEndpoint.watchPlaylistEndpoint.playlistId
         type: string
@@ -568,7 +572,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].itemSectionRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].menuServiceItemDownloadRenderer.serviceEndpoint.offlineVideoEndpoint.onAddCommand.getDownloadActionCommand.params
         type: string
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].itemSectionRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].menuServiceItemDownloadRenderer.serviceEndpoint.offlineVideoEndpoint.onAddCommand.getDownloadActionCommand.videoId
         type: string
@@ -796,7 +801,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].itemSectionRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].toggleMenuServiceItemRenderer.defaultServiceEndpoint.modalEndpoint.modal.modalWithTitleAndButtonRenderer.button.buttonRenderer
         type: object
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].itemSectionRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].toggleMenuServiceItemRenderer.defaultServiceEndpoint.modalEndpoint.modal.modalWithTitleAndButtonRenderer.button.buttonRenderer.isDisabled
         type: boolean
@@ -1002,7 +1008,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].itemSectionRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.topLevelButtons[].likeButtonRenderer.dislikeNavigationEndpoint.modalEndpoint.modal.modalWithTitleAndButtonRenderer.button.buttonRenderer
         type: object
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].itemSectionRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.topLevelButtons[].likeButtonRenderer.dislikeNavigationEndpoint.modalEndpoint.modal.modalWithTitleAndButtonRenderer.button.buttonRenderer.isDisabled
         type: boolean
@@ -1117,7 +1124,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].itemSectionRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.topLevelButtons[].likeButtonRenderer.likeCommand.modalEndpoint.modal.modalWithTitleAndButtonRenderer.button.buttonRenderer
         type: object
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].itemSectionRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.topLevelButtons[].likeButtonRenderer.likeCommand.modalEndpoint.modal.modalWithTitleAndButtonRenderer.button.buttonRenderer.isDisabled
         type: boolean
@@ -1444,7 +1452,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].itemSectionRenderer.contents[].musicResponsiveListItemRenderer.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer.playNavigationEndpoint.showDialogCommand.panelLoadingStrategy.requestTemplate.params
         type: string
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: the Premium upsell dialog (panelId PApremium_upsell) YouTube opens instead of playing, with its logging metadata; altune never plays in YouTube's player
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].itemSectionRenderer.contents[].musicResponsiveListItemRenderer.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer.playNavigationEndpoint.showDialogCommand.panelLoadingStrategy.screenVe
         type: number
@@ -1459,7 +1468,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].itemSectionRenderer.contents[].musicResponsiveListItemRenderer.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer.playNavigationEndpoint.watchEndpoint.params
         type: string
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: player params, playlist context and logging blob for YouTube's player; the videoId beside them is what altune keeps
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].itemSectionRenderer.contents[].musicResponsiveListItemRenderer.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer.playNavigationEndpoint.watchEndpoint.playerParams
         type: string
@@ -1494,7 +1504,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].itemSectionRenderer.contents[].musicResponsiveListItemRenderer.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer.playNavigationEndpoint.watchPlaylistEndpoint.params
         type: string
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: playlist or radio id (PL..., RDAMVM...) and params the Play or Mix action would start; altune starts no YouTube playback
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].itemSectionRenderer.contents[].musicResponsiveListItemRenderer.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer.playNavigationEndpoint.watchPlaylistEndpoint.playlistId
         type: string
@@ -1535,7 +1546,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].itemSectionRenderer.contents[].musicResponsiveListItemRenderer.playlistItemData
         type: object
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: wrapper repeating the row's videoId; for songs and videos the title run carries the same id and the adapter takes it from there (only podcast episodes, which the adapter skips, lack it in the title run)
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].itemSectionRenderer.contents[].musicResponsiveListItemRenderer.playlistItemData.videoId
         type: string
@@ -1615,7 +1627,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.buttons[].buttonRenderer
         type: object
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: the top card's Play, Save and Shuffle buttons with their sign-in modal and playback commands; YouTube player actions
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.buttons[].buttonRenderer.accessibility
         type: object
@@ -1675,7 +1688,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.buttons[].buttonRenderer.command.modalEndpoint.modal.modalWithTitleAndButtonRenderer.button.buttonRenderer
         type: object
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: the top card's Play, Save and Shuffle buttons with their sign-in modal and playback commands; YouTube player actions
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.buttons[].buttonRenderer.command.modalEndpoint.modal.modalWithTitleAndButtonRenderer.button.buttonRenderer.isDisabled
         type: boolean
@@ -1765,7 +1779,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.buttons[].buttonRenderer.command.watchEndpoint.params
         type: string
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: the top card's Play, Save and Shuffle buttons with their sign-in modal and playback commands; YouTube player actions
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.buttons[].buttonRenderer.command.watchEndpoint.playerParams
         type: string
@@ -1800,7 +1815,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.buttons[].buttonRenderer.command.watchPlaylistEndpoint.params
         type: string
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: the top card's Play, Save and Shuffle buttons with their sign-in modal and playback commands; YouTube player actions
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.buttons[].buttonRenderer.command.watchPlaylistEndpoint.playlistId
         type: string
@@ -2047,7 +2063,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items
         type: array
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer
         type: object
@@ -2124,7 +2141,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer.navigationEndpoint.modalEndpoint.modal.modalWithTitleAndButtonRenderer.button.buttonRenderer
         type: object
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer.navigationEndpoint.modalEndpoint.modal.modalWithTitleAndButtonRenderer.button.buttonRenderer.isDisabled
         type: boolean
@@ -2244,7 +2262,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer.navigationEndpoint.watchEndpoint.params
         type: string
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer.navigationEndpoint.watchEndpoint.playlistId
         type: string
@@ -2340,7 +2359,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].menuServiceItemDownloadRenderer.serviceEndpoint.offlineVideoEndpoint.onAddCommand.getDownloadActionCommand.params
         type: string
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].menuServiceItemDownloadRenderer.serviceEndpoint.offlineVideoEndpoint.onAddCommand.getDownloadActionCommand.videoId
         type: string
@@ -2543,7 +2563,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].toggleMenuServiceItemRenderer.defaultServiceEndpoint.modalEndpoint.modal.modalWithTitleAndButtonRenderer.button.buttonRenderer
         type: object
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].toggleMenuServiceItemRenderer.defaultServiceEndpoint.modalEndpoint.modal.modalWithTitleAndButtonRenderer.button.buttonRenderer.isDisabled
         type: boolean
@@ -2877,7 +2898,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.contents[].musicResponsiveListItemRenderer.playlistItemData
         type: object
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: wrapper repeating the row's videoId; for songs and videos the title run carries the same id and the adapter takes it from there (only podcast episodes, which the adapter skips, lack it in the title run)
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.contents[].musicResponsiveListItemRenderer.playlistItemData.videoId
         type: string
@@ -2978,7 +3000,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.menu.menuRenderer.items
         type: array
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer
         type: object
@@ -3055,7 +3078,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer.navigationEndpoint.modalEndpoint.modal.modalWithTitleAndButtonRenderer.button.buttonRenderer
         type: object
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer.navigationEndpoint.modalEndpoint.modal.modalWithTitleAndButtonRenderer.button.buttonRenderer.isDisabled
         type: boolean
@@ -3175,7 +3199,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer.navigationEndpoint.watchEndpoint.params
         type: string
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer.navigationEndpoint.watchEndpoint.playlistId
         type: string
@@ -3210,7 +3235,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer.navigationEndpoint.watchPlaylistEndpoint.params
         type: string
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer.navigationEndpoint.watchPlaylistEndpoint.playlistId
         type: string
@@ -3286,7 +3312,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.menu.menuRenderer.items[].menuServiceItemDownloadRenderer.serviceEndpoint.offlineVideoEndpoint.onAddCommand.getDownloadActionCommand.params
         type: string
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.menu.menuRenderer.items[].menuServiceItemDownloadRenderer.serviceEndpoint.offlineVideoEndpoint.onAddCommand.getDownloadActionCommand.videoId
         type: string
@@ -3514,7 +3541,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.menu.menuRenderer.items[].toggleMenuServiceItemRenderer.defaultServiceEndpoint.modalEndpoint.modal.modalWithTitleAndButtonRenderer.button.buttonRenderer
         type: object
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.menu.menuRenderer.items[].toggleMenuServiceItemRenderer.defaultServiceEndpoint.modalEndpoint.modal.modalWithTitleAndButtonRenderer.button.buttonRenderer.isDisabled
         type: boolean
@@ -3745,7 +3773,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.subtitle
         type: object
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'GAP: the top card''s subtitle runs (''Song • Subnation • 6:13'', ''Video • Kendrick Lamar • 1.1B views • 3:04''): result type, artist and duration; addCardHeader never reads them and keeps only artist and album cards, so a top-result song or video is dropped'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.subtitle.accessibility
         type: object
@@ -3810,7 +3839,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.subtitleBadges
         type: array
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'GAP: the explicit badge (iconType MUSIC_EXPLICIT_BADGE, label ''Explicit'') on the top-result card; addCardHeader never reads card badges, so a card album loses its explicit flag and a card song is dropped'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicCardShelfRenderer.subtitleBadges[].musicInlineBadgeRenderer
         type: object
@@ -4186,7 +4216,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.header
         type: object
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: the filter chips (Songs, Videos, Albums, Community playlists...) with the search params each would send, and their style; altune sends its own filter params
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.header.chipCloudRenderer
         type: object
@@ -4241,7 +4272,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.header.chipCloudRenderer.chips[].chipCloudChipRenderer.navigationEndpoint.searchEndpoint.params
         type: string
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: the filter chips (Songs, Videos, Albums, Community playlists...) with the search params each would send, and their style; altune sends its own filter params
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.header.chipCloudRenderer.chips[].chipCloudChipRenderer.navigationEndpoint.searchEndpoint.query
         type: string
@@ -4346,7 +4378,8 @@ entities:
       - path: responseContext.serviceTrackingParams[].params
         type: array
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'innertube response metadata: cache max-age (120), response id, visitor-data cookie and service tracking params echoing our client name and version; not catalog data'
       - path: responseContext.serviceTrackingParams[].params[].key
         type: string
@@ -4580,7 +4613,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicShelfRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items
         type: array
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicShelfRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer
         type: object
@@ -4657,7 +4691,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicShelfRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer.navigationEndpoint.modalEndpoint.modal.modalWithTitleAndButtonRenderer.button.buttonRenderer
         type: object
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicShelfRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer.navigationEndpoint.modalEndpoint.modal.modalWithTitleAndButtonRenderer.button.buttonRenderer.isDisabled
         type: boolean
@@ -4762,7 +4797,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicShelfRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer.navigationEndpoint.watchPlaylistEndpoint.params
         type: string
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicShelfRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer.navigationEndpoint.watchPlaylistEndpoint.playlistId
         type: string
@@ -4990,7 +5026,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicShelfRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].toggleMenuServiceItemRenderer.defaultServiceEndpoint.modalEndpoint.modal.modalWithTitleAndButtonRenderer.button.buttonRenderer
         type: object
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicShelfRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].toggleMenuServiceItemRenderer.defaultServiceEndpoint.modalEndpoint.modal.modalWithTitleAndButtonRenderer.button.buttonRenderer.isDisabled
         type: boolean
@@ -5373,7 +5410,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicShelfRenderer.contents[].musicResponsiveListItemRenderer.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer.playNavigationEndpoint.showDialogCommand.panelLoadingStrategy.requestTemplate.params
         type: string
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: the Premium upsell dialog (panelId PApremium_upsell) YouTube opens instead of playing, with its logging metadata; altune never plays in YouTube's player
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicShelfRenderer.contents[].musicResponsiveListItemRenderer.overlay.musicItemThumbnailOverlayRenderer.content.musicPlayButtonRenderer.playNavigationEndpoint.showDialogCommand.panelLoadingStrategy.screenVe
         type: number
@@ -5534,7 +5572,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.header
         type: object
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: the filter chips (Songs, Videos, Albums, Community playlists...) with the search params each would send, and their style; altune sends its own filter params
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.header.chipCloudRenderer
         type: object
@@ -5601,7 +5640,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.header.chipCloudRenderer.chips[].chipCloudChipRenderer.navigationEndpoint.searchEndpoint.params
         type: string
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: the filter chips (Songs, Videos, Albums, Community playlists...) with the search params each would send, and their style; altune sends its own filter params
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.header.chipCloudRenderer.chips[].chipCloudChipRenderer.navigationEndpoint.searchEndpoint.query
         type: string
@@ -5706,7 +5746,8 @@ entities:
       - path: responseContext.serviceTrackingParams[].params
         type: array
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'innertube response metadata: cache max-age (120), response id, visitor-data cookie and service tracking params echoing our client name and version; not catalog data'
       - path: responseContext.serviceTrackingParams[].params[].key
         type: string
@@ -5875,7 +5916,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicShelfRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items
         type: array
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicShelfRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer
         type: object
@@ -5927,7 +5969,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicShelfRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer.navigationEndpoint.watchPlaylistEndpoint.params
         type: string
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'the row''s or card''s action menu (Start mix, Play next, Add to queue, Save, Like, Share, Go to album/artist, View song credits): icons, sign-in modals, share token, queue, like and mix-playlist endpoints that drive YouTube player actions altune does not offer'
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.contents[].musicShelfRenderer.contents[].musicResponsiveListItemRenderer.menu.menuRenderer.items[].menuNavigationItemRenderer.navigationEndpoint.watchPlaylistEndpoint.playlistId
         type: string
@@ -6087,7 +6130,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.header
         type: object
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: the filter chips (Songs, Videos, Albums, Community playlists...) with the search params each would send, and their style; altune sends its own filter params
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.header.chipCloudRenderer
         type: object
@@ -6154,7 +6198,8 @@ entities:
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.header.chipCloudRenderer.chips[].chipCloudChipRenderer.navigationEndpoint.searchEndpoint.params
         type: string
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: the filter chips (Songs, Videos, Albums, Community playlists...) with the search params each would send, and their style; altune sends its own filter params
       - path: contents.tabbedSearchResultsRenderer.tabs[].tabRenderer.content.sectionListRenderer.header.chipCloudRenderer.chips[].chipCloudChipRenderer.navigationEndpoint.searchEndpoint.query
         type: string
@@ -6259,7 +6304,8 @@ entities:
       - path: responseContext.serviceTrackingParams[].params
         type: array
         seen: [live]
-        read: false
+        read: true
+        by_key: true
         unused: 'innertube response metadata: cache max-age (120), response id, visitor-data cookie and service tracking params echoing our client name and version; not catalog data'
       - path: responseContext.serviceTrackingParams[].params[].key
         type: string

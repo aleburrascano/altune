@@ -5,12 +5,12 @@ import (
 	"altune/api/download"
 	"altune/api/library"
 	"altune/api/platform/monitoring"
+	"altune/api/platform/outbound"
 	"altune/api/search"
 	"altune/api/shared/clock"
 	"altune/api/shared/config"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/telemetry"
-	"context"
 	"log/slog"
 	"net/http"
 	"time"
@@ -20,22 +20,19 @@ import (
 
 const (
 	searchProviderTimeout = 10 * time.Second
-	searchChartTimeout    = 15 * time.Second
 	searchCacheOpsName    = "discovery_cache_ops"
 )
 
-func searchBaseDeps(ctx context.Context, cfg *config.Config, transport http.RoundTripper, metrics *telemetry.Registry) search.Deps {
+func searchBaseDeps(cfg *config.Config, transport http.RoundTripper, metrics *telemetry.Registry) search.Deps {
 	return search.Deps{
-		Shutdown:        ctx.Done(),
-		Logger:          slog.Default(),
-		Transport:       transport,
-		ProviderTimeout: searchProviderTimeout,
-		ChartTimeout:    searchChartTimeout,
-		CacheOps:        metrics.LabeledCounter(searchCacheOpsName),
-		Providers:       searchProviderSettings(cfg),
-		Search:          searchSettings(cfg),
-		RateLimits:      search.DefaultDiscoveryRateLimits,
-		Unreleased:      search.UnreleasedSettings{ServeFromCache: cfg.UnreleasedSource == "cache", Tuning: searchUnreleasedConfig(cfg)},
+		Logger:           slog.Default(),
+		Transport:        transport,
+		CatalogTransport: outbound.NewGuardedTransport(),
+		ProviderTimeout:  searchProviderTimeout,
+		CacheOps:         metrics.LabeledCounter(searchCacheOpsName),
+		Providers:        searchProviderSettings(cfg),
+		Search:           searchSettings(cfg),
+		RateLimits:       search.DefaultDiscoveryRateLimits,
 	}
 }
 
@@ -128,10 +125,8 @@ func DownloadSettings(cfg *config.Config) download.Settings {
 func searchProviderSettings(cfg *config.Config) search.ProviderSettings {
 	return search.ProviderSettings{
 		MusicBrainzUserAgent: cfg.MusicBrainzUserAgent,
-		DiscogsToken:         cfg.DiscogsToken,
-		FanartTVAPIKey:       cfg.FanartTVAPIKey,
+		MusicBrainzToken:     cfg.MusicBrainzToken,
 		GeniusAccessToken:    cfg.GeniusAccessToken,
-		TheAudioDBAPIKey:     cfg.TheAudioDBAPIKey,
 		GoogleSheetsAPIKey:   cfg.GoogleSheetsAPIKey,
 		TrackerHubSheetID:    cfg.TrackerHubSheetID,
 	}
@@ -139,24 +134,8 @@ func searchProviderSettings(cfg *config.Config) search.ProviderSettings {
 
 func searchSettings(cfg *config.Config) search.SearchSettings {
 	return search.SearchSettings{
-		Deadline:          cfg.DiscoverySearchDeadline,
-		ProviderCacheTTL:  cfg.DiscoveryProviderCacheTTL,
-		FactsTimeout:      cfg.DiscoveryFactsTimeout,
-		FactsWriteTimeout: cfg.DiscoveryFactsWriteTimeout,
-		FactsQueueSize:    cfg.DiscoveryFactsQueueSize,
-		ModelReload:       cfg.DiscoveryModelReloadInterval,
-	}
-}
-
-func searchUnreleasedConfig(cfg *config.Config) search.UnreleasedConfig {
-	return search.UnreleasedConfig{
-		MaxPages:          cfg.GeniusUnreleasedMaxPages,
-		MaxDetails:        cfg.GeniusUnreleasedMaxDetails,
-		DetailConcurrency: cfg.GeniusUnreleasedDetailConcurrency,
-		TTL:               cfg.GeniusUnreleasedTTL,
-		EmptyTTL:          cfg.GeniusUnreleasedEmptyTTL,
-		Wait:              cfg.GeniusUnreleasedWait,
-		JobTimeout:        cfg.GeniusUnreleasedJobTimeout,
+		StoreRead:  cfg.SearchStoreReadTimeout,
+		StoreWrite: cfg.SearchStoreWriteTimeout,
 	}
 }
 

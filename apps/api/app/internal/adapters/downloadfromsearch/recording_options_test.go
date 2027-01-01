@@ -6,14 +6,11 @@ import (
 	"altune/api/download/downloadtest"
 	"altune/api/search"
 	"altune/api/search/searchtest"
-	"altune/api/shared/clock"
-	"altune/api/shared/errtest"
 	"altune/api/shared/ids"
 	"altune/api/shared/music"
 	"context"
 	"slices"
 	"sync"
-	"sync/atomic"
 	"testing"
 )
 
@@ -28,28 +25,13 @@ const (
 	pinLookup       = "RecordingByMBID " + catalogPin
 )
 
-type countingProvider struct {
-	searchtest.FakeProvider
-	searches atomic.Int32
-}
-
-func (p *countingProvider) Search(ctx context.Context, query string, kinds map[search.ResultKind]bool) ([]search.SearchResult, error) {
-	p.searches.Add(1)
-	return errtest.SurfaceValue(p.FakeProvider.Search(ctx, query, kinds))
-}
-
-func searchFinding(t *testing.T, p *countingProvider) *search.SearchService {
+func linkedFind(t *testing.T) (*search.Module, func() int) {
 	t.Helper()
-	p.Provider = searchtest.ProviderDeezer
-	p.Results = []search.SearchResult{searchtest.NewResult(
-		search.ResultKindTrack,
-		unfoundTitle,
-		searchtest.WithSubtitle(unfoundArtist),
-		searchtest.WithISRCCode(unfoundISRC),
-		searchtest.WithRecordingMBID(searchOnlyMBID),
-		searchtest.WithSources([]searchtest.ProviderLink{{Provider: searchtest.ProviderDeezer, ExternalID: "unfound-1"}}),
-	)}
-	return searchtest.NewSearchService(t, searchtest.NewTracker(t), []searchtest.SearchProvider{p}, searchtest.NewCircuitBreaker(clock.Now))
+	tracks, asked := searchtest.NewCountedTracks(t, searchtest.FoundTrack{
+		Title: unfoundTitle, Artists: []string{unfoundArtist}, YouTube: "o6t7yRlTGRs",
+		MusicBrainz: searchOnlyMBID, ISRCs: []string{unfoundISRC},
+	})
+	return &search.Module{Tracks: tracks}, asked
 }
 
 type musicBrainzLog struct {
@@ -112,13 +94,14 @@ func acquireUnfoundTrack(t *testing.T, disc *search.Module, catalogMBID *downloa
 }
 
 func TestRecordingOptions_WithSearchAndMusicBrainzTheRunAnchorsTheISRCAndLooksForARerecordingOfTheSearchHit(t *testing.T) {
-	provider := &countingProvider{}
+	disc, finds := linkedFind(t)
 	musicBrainz := &musicBrainzLog{}
+	disc.Recordings = musicBrainz
 
-	acquireUnfoundTrack(t, &search.Module{Search: searchFinding(t, provider), Recordings: musicBrainz}, nil)
+	acquireUnfoundTrack(t, disc, nil)
 
-	if provider.searches.Load() == 0 {
-		t.Error("discovery search was never asked, want the resolver to search for the track")
+	if finds() == 0 {
+		t.Error("find was never asked, want the resolver to search for the track")
 	}
 	asked := musicBrainz.asked()
 	if !slices.Contains(asked, isrcLookup) {
@@ -133,7 +116,10 @@ func TestRecordingOptions_WithSearchAndMusicBrainzTheResolverLooksUpTheCatalogPi
 	musicBrainz := &musicBrainzLog{}
 	pin := download.MBID(catalogPin)
 
-	acquireUnfoundTrack(t, &search.Module{Search: searchFinding(t, &countingProvider{}), Recordings: musicBrainz}, &pin)
+	disc, _ := linkedFind(t)
+	disc.Recordings = musicBrainz
+
+	acquireUnfoundTrack(t, disc, &pin)
 
 	if asked := musicBrainz.asked(); !slices.Contains(asked, pinLookup) {
 		t.Errorf("MusicBrainz was asked %q, want the resolver's recording lookup asked for the catalog pin %s", asked, catalogPin)
@@ -141,12 +127,12 @@ func TestRecordingOptions_WithSearchAndMusicBrainzTheResolverLooksUpTheCatalogPi
 }
 
 func TestRecordingOptions_WithSearchAloneTheRunStillResolvesThroughSearch(t *testing.T) {
-	provider := &countingProvider{}
+	disc, asked := linkedFind(t)
 
-	acquireUnfoundTrack(t, &search.Module{Search: searchFinding(t, provider)}, nil)
+	acquireUnfoundTrack(t, disc, nil)
 
-	if provider.searches.Load() == 0 {
-		t.Error("discovery search was never asked, want the resolver wired without MusicBrainz")
+	if asked() == 0 {
+		t.Error("find was never asked, want the resolver wired without MusicBrainz")
 	}
 }
 
@@ -156,6 +142,6 @@ func TestRecordingOptions_WithoutSearchMusicBrainzIsNeverAsked(t *testing.T) {
 	acquireUnfoundTrack(t, &search.Module{Recordings: musicBrainz}, nil)
 
 	if asked := musicBrainz.asked(); len(asked) != 0 {
-		t.Errorf("MusicBrainz was asked %q, want nothing: without discovery search there are no recording options", asked)
+		t.Errorf("MusicBrainz was asked %q, want nothing: without find there are no recording options", asked)
 	}
 }

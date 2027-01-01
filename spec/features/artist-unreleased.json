@@ -26,10 +26,10 @@
   ],
   "routes": [
     {
-      "id": "GET /v1/discovery/artists/{provider}/{externalId}/unreleased"
+      "id": "GET /v1/search/artists/{channel}/unreleased"
     },
     {
-      "id": "GET /v1/discovery/unreleased/search"
+      "id": "GET /v1/search/unreleased"
     }
   ],
   "strings": [

@@ -4,10 +4,8 @@ import (
 	"altune/api/app/internal/shutdown"
 	"altune/api/platform/leader"
 	"altune/api/platform/leader/leadertest"
-	"altune/api/search"
 	"altune/api/search/searchtest"
 	"altune/api/shared/background"
-	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
@@ -102,13 +100,11 @@ func TestDetachedTasksStep_DrainingTheTrackerWaitsForInFlightSearchWork(t *testi
 	bg := searchtest.NewTracker(t)
 	drain := func(ctx context.Context) { bg.Drain(ctx) }
 	store := &gatedStore{entered: make(chan struct{}), release: make(chan struct{})}
-	svc := searchtest.NewSearchServiceWith(t, bg, nil, searchtest.NewCircuitBreaker(clock.Now), func(c *searchtest.Collaborators) { c.Events = store })
-	query, err := search.NewSearchQuery("humble", searchtest.AllKinds(), 10)
-	if err != nil {
-		t.Fatal(err)
-	}
+	find := searchtest.NewRecordingFind(t, bg, store)
 	ctx, cancel := context.WithCancel(t.Context())
-	_, _ = svc.Execute(ctx, ids.NewUserId(ids.Real()), query)
+	if err := find(ctx, ids.NewUserId(ids.Real()), "humble"); err != nil {
+		t.Fatalf("find: %v", err)
+	}
 	<-store.entered
 
 	inFlight := runOne(t, shutdown.DetachedTasks, 50*time.Millisecond, drain)

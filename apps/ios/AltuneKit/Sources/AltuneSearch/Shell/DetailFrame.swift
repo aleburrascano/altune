@@ -33,18 +33,25 @@ final class DetailFrame {
             isShown: { true },
             readAfterChange: { [weak self] _ in await self?.owner?.refresh() }))
     private(set) lazy var resolution: HitResolution = HitResolution(
-        target: target, search: search, onFound: rows.rowsRead)
+        target: target, find: find, setup: search.setup, onFound: rows.rowsRead)
     let poll: Poll
 
     private weak var owner: (any DetailPageModel)?
     private let target: DetailTarget
     private let search: SearchAccess
     private let parts: Parts
+    private let find: HitResolution.Find
 
-    init(target: DetailTarget, search: SearchAccess, parts: Parts) {
+    init(
+        target: DetailTarget,
+        search: SearchAccess,
+        parts: Parts,
+        find: @escaping HitResolution.Find
+    ) {
         self.target = target
         self.search = search
         self.parts = parts
+        self.find = find
         poll = Poll(clock: parts.clock, budget: .acquisition)
     }
 

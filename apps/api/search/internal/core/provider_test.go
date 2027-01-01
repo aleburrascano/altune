@@ -29,11 +29,6 @@ var persistedProviders = []struct {
 	{core.ProviderYTMusic, "ytmusic"},
 }
 
-var searchableProviders = []core.Provider{
-	core.ProviderDeezer, core.ProviderMusicBrainz, core.ProviderSoundCloud, core.ProviderITunes, core.ProviderTheAudioDB,
-	core.ProviderDiscogs, core.ProviderYouTube, core.ProviderAppleMusic, core.ProviderSpotify,
-}
-
 func TestProvider_PersistedTextForms(t *testing.T) {
 	for _, tt := range persistedProviders {
 		if got := tt.provider.String(); got != tt.text {
@@ -72,40 +67,10 @@ func TestParseProvider_RejectsUnknownText(t *testing.T) {
 	}
 }
 
-func TestParseSearchProvider_AcceptsOnlySearchProviders(t *testing.T) {
-	searchable := map[core.Provider]bool{}
-	for _, p := range searchableProviders {
-		searchable[p] = true
-	}
-	for _, tt := range persistedProviders {
-		got, err := core.ParseSearchProvider(tt.text)
-		if (err == nil) != searchable[tt.provider] {
-			t.Errorf("ParseSearchProvider(%q) = (%q, %v), want accepted = %v", tt.text, got, err, searchable[tt.provider])
-		}
-		if err == nil && got != tt.provider {
-			t.Errorf("ParseSearchProvider(%q) = %q, want %q", tt.text, got, tt.provider)
-		}
-		if tt.provider.Searchable() != searchable[tt.provider] {
-			t.Errorf("%q.Searchable() = %v, want %v", tt.provider, tt.provider.Searchable(), searchable[tt.provider])
-		}
-	}
-}
-
-func TestProvider_EveryPersistedProviderIsClassified(t *testing.T) {
-	if len(persistedProviders) != len(searchableProviders)+6 {
-		t.Fatalf("pinned %d providers, want the %d searchable ones, unknown and 5 more", len(persistedProviders), len(searchableProviders))
-	}
-	for _, p := range searchableProviders {
-		if !p.Searchable() {
-			t.Errorf("%q.Searchable() = false, want true", p)
-		}
-	}
-}
-
-func TestProvider_ZeroValueIsNoProviderAndIsNeverSearchable(t *testing.T) {
+func TestProvider_ZeroValueIsNoProviderAndIsNotKnown(t *testing.T) {
 	var zero core.Provider
-	if zero.String() != "" || zero.Searchable() || zero == core.ProviderUnknown {
-		t.Errorf("zero provider = %q, searchable %v, want empty, not searchable and distinct from unknown", zero, zero.Searchable())
+	if _, err := core.ParseProvider(""); zero.String() != "" || err == nil || zero == core.ProviderUnknown {
+		t.Errorf("zero provider = %q, parse err %v, want empty, refused and distinct from unknown", zero, err)
 	}
 }
 

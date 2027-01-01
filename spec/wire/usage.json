@@ -45,66 +45,100 @@
       "web": "download step timings are diagnostics; iOS shows them in its debug sheet"
     }
   },
+  "AlbumDTO.copyright": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "AlbumDTO.genres": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "AlbumDTO.label": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "AlbumDTO.rating": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "AlbumDTO.release_type": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
   "AlbumGroupDTO.most_recent_added_at": {
     "retire": "#4439"
+  },
+  "AlbumRatingDTO.value": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "AlbumRatingDTO.votes": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "ArtistAboutDTO.area": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "ArtistAboutDTO.audience": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "ArtistAboutDTO.description": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "ArtistAboutDTO.genres": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "ArtistAboutDTO.image_url": {
+    "absent": {
+      "ios": "the iOS artist header shows the image of the artist the person opened from the results"
+    }
+  },
+  "ArtistAboutDTO.rating": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "ArtistAboutDTO.views": {
+    "pending": {
+      "ios": "#4436"
+    }
   },
   "ArtistGroupDTO.most_recent_added_at": {
     "retire": "#4439"
   },
+  "ArtistPageResponse.artist": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "ArtistRatingDTO.value": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
+  "ArtistRatingDTO.votes": {
+    "pending": {
+      "ios": "#4436"
+    }
+  },
   "BackfillFeaturedResponse.failed": {
     "absent": {
       "ios": "the featured-artist backfill report shows what was scanned and updated, and where to resume"
-    }
-  },
-  "CacheDTO.fetched_at": {
-    "retire": "#4439"
-  },
-  "CacheDTO.hit": {
-    "retire": "#4439"
-  },
-  "CollapsedArtistDTO.extras": {
-    "pending": {
-      "ios": "#4455",
-      "web": "#4455"
-    }
-  },
-  "CollapsedArtistDTO.image_url": {
-    "pending": {
-      "ios": "#4455",
-      "web": "#4455"
-    }
-  },
-  "CollapsedArtistDTO.sources": {
-    "pending": {
-      "ios": "#4455",
-      "web": "#4455"
-    }
-  },
-  "CollapsedArtistDTO.subtitle": {
-    "pending": {
-      "ios": "#4455",
-      "web": "#4455"
-    }
-  },
-  "CollapsedArtistDTO.title": {
-    "pending": {
-      "ios": "#4455",
-      "web": "#4455"
-    }
-  },
-  "ContentFetchResponseDTO.code": {
-    "absent": {
-      "ios": "iOS reads a content fetch by its items and status only"
-    }
-  },
-  "ContentFetchResponseDTO.partial": {
-    "absent": {
-      "ios": "iOS reads a content fetch by its items and status only"
-    }
-  },
-  "ContentFetchResponseDTO.provider_name": {
-    "pending": {
-      "ios": "#4436"
     }
   },
   "CoverageChannelDTO.channel": {
@@ -192,218 +226,10 @@
       "overseer": "scripts/ops/telemetry/coverage-report.sh reads the coverage report; the dashboard has no coverage panel"
     }
   },
-  "DeezerEnrichmentResponseDTO.bpm": {
-    "retire": "#4439"
-  },
-  "DeezerEnrichmentResponseDTO.degraded": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "DeezerEnrichmentResponseDTO.explicit": {
-    "absent": {
-      "ios": "iOS reads only the guest artists of the Deezer enrichment"
-    }
-  },
-  "DeezerEnrichmentResponseDTO.gain": {
-    "retire": "#4439"
-  },
-  "DeezerEnrichmentResponseDTO.genres": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "DeezerEnrichmentResponseDTO.label": {
-    "absent": {
-      "ios": "iOS reads only the guest artists of the Deezer enrichment"
-    }
-  },
-  "DeezerEnrichmentResponseDTO.record_type": {
-    "retire": "#4439"
-  },
-  "DeezerEnrichmentResponseDTO.upc": {
-    "retire": "#4439"
-  },
-  "DiscoverySearchResponse.cache": {
-    "retire": "#4439"
-  },
-  "DiscoverySearchResponse.exploration": {
-    "retire": "#4439"
-  },
-  "DiscoverySearchResponse.providers": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "DiscoverySearchResponse.query_norm": {
-    "retire": "#4439"
-  },
-  "DiscoverySearchResponse.related": {
-    "absent": {
-      "ios": "iOS maps a search page without its related groups"
-    }
-  },
-  "DiscoverySearchResponse.total": {
-    "absent": {
-      "ios": "iOS pages search results by has_more and offset and shows no result count"
-    }
-  },
-  "EnrichmentResponseDTO.artwork_url": {
-    "absent": {
-      "ios": "iOS reads only the year of an enrichment"
-    }
-  },
-  "EnrichmentResponseDTO.degraded": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "EnrichmentResponseDTO.external_ids": {
-    "retire": "#4439"
-  },
-  "EnrichmentResponseDTO.genres": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "EnrichmentResponseDTO.mbid": {
-    "pending": {
-      "ios": "#4455",
-      "web": "#4455"
-    }
-  },
-  "EnrichmentResponseDTO.primary_type": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "EnrichmentResponseDTO.rating": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "EnrichmentResponseDTO.rating_votes": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "EnrichmentResponseDTO.secondary_types": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
   "ErrorBody.code": {
     "absent": {
       "ios": "iOS reads the refusal by its error_code and msg, not by the numeric code"
     }
-  },
-  "ExtrasDTO.apple_digital_master": {
-    "retire": "#4439"
-  },
-  "ExtrasDTO.area": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "ExtrasDTO.artist_type": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "ExtrasDTO.artwork_path": {
-    "retire": "#4439"
-  },
-  "ExtrasDTO.bio": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "ExtrasDTO.collapsed_artists": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "ExtrasDTO.composer": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "ExtrasDTO.copyright": {
-    "absent": {
-      "ios": "iOS shows the copyright on the lyrics sheet only, from the lyrics response"
-    }
-  },
-  "ExtrasDTO.disambiguation": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "ExtrasDTO.disc_number": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "ExtrasDTO.genre_id": {
-    "retire": "#4439"
-  },
-  "ExtrasDTO.has_lyrics": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "ExtrasDTO.likes_count": {
-    "retire": "#4439"
-  },
-  "ExtrasDTO.mb_tags": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "ExtrasDTO.nb_fan": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "ExtrasDTO.playback_count": {
-    "retire": "#4439"
-  },
-  "ExtrasDTO.rank": {
-    "pending": {
-      "ios": "#4455",
-      "web": "#4455"
-    }
-  },
-  "ExtrasDTO.record_label": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "ExtrasDTO.release_date": {
-    "absent": {
-      "ios": "iOS shows release dates on unreleased cards, not from a result extras"
-    }
-  },
-  "ExtrasDTO.reposts_count": {
-    "retire": "#4439"
-  },
-  "ExtrasDTO.resolution_tier": {
-    "retire": "#4439"
-  },
-  "ExtrasDTO.secondary_types": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "ExtrasDTO.source": {
-    "absent": {
-      "ios": "iOS reads ownership from owned_track_id and owned_acquisition_status, not from the source marker"
-    }
-  },
-  "ExtrasDTO.top_pick": {
-    "retire": "#4439"
-  },
-  "ExtrasDTO.upc": {
-    "retire": "#4439"
   },
   "FeaturedArtistDTO.deezer_id": {
     "retire": "#4439"
@@ -416,7 +242,7 @@
   },
   "FeaturedArtistDTO.name": {
     "absent": {
-      "ios": "iOS takes guest artists from the search extras and the Deezer enrichment, never from a library track"
+      "ios": "iOS takes guest artists only from the old search extras, never from a library track"
     }
   },
   "IdentityBody.created_at": {
@@ -507,44 +333,9 @@
   "Problem.type": {
     "keep": "an RFC 9457 member; a generic HTTP client or log reader expects it"
   },
-  "ProviderLink.external_id": {
-    "pending": {
-      "web": "#4440"
-    },
-    "absent": {
-      "ios": "iOS reads source links from SourceRefDTO and AudioLinkDTO; nothing reads the collapsed artists links"
-    }
-  },
-  "ProviderLink.provider": {
-    "pending": {
-      "web": "#4440"
-    },
-    "absent": {
-      "ios": "iOS reads source links from SourceRefDTO and AudioLinkDTO; nothing reads the collapsed artists links"
-    }
-  },
   "ProviderLink.url": {
-    "pending": {
-      "web": "#4440"
-    },
     "absent": {
-      "ios": "iOS reads source links from SourceRefDTO and AudioLinkDTO; nothing reads the collapsed artists links"
-    }
-  },
-  "ProviderStatusDTO.latency_ms": {
-    "retire": "#4439"
-  },
-  "ProviderStatusDTO.provider": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "ProviderStatusDTO.result_count": {
-    "retire": "#4439"
-  },
-  "ProviderStatusDTO.status": {
-    "pending": {
-      "ios": "#4436"
+      "ios": "iOS opens a source by its provider and external id; it offers no Open in YouTube Music link"
     }
   },
   "QueueSourceLibraryDTO.kind": {
@@ -564,21 +355,6 @@
   },
   "QueueStateResponse.source_id": {
     "retire": "#4439"
-  },
-  "RelatedGroupDTO.items": {
-    "absent": {
-      "ios": "iOS maps a search page without its related groups"
-    }
-  },
-  "RelatedGroupDTO.related_to": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
-  "RelatedGroupDTO.relationship": {
-    "pending": {
-      "ios": "#4436"
-    }
   },
   "RequestMetricsLiveDTO.flush_carried_rows": {
     "pending": {
@@ -600,20 +376,6 @@
       "overseer": "#4648"
     }
   },
-  "SearchFeaturedArtistDTO.deezer_id": {
-    "retire": "#4439"
-  },
-  "SearchFeaturedArtistDTO.mbid": {
-    "pending": {
-      "ios": "#4455",
-      "web": "#4455"
-    }
-  },
-  "SearchFeaturedArtistDTO.role": {
-    "pending": {
-      "ios": "#4436"
-    }
-  },
   "SearchHistoryItemDTO.executed_at": {
     "absent": {
       "ios": "iOS lists recent searches by their words alone, in the server's order, with no time"
@@ -627,17 +389,6 @@
       "ios": "#4455",
       "web": "#4455"
     }
-  },
-  "SearchResultDTO.artwork_source": {
-    "retire": "#4439"
-  },
-  "SourceRefDTO.url": {
-    "absent": {
-      "ios": "iOS opens a result by its provider and external id, and builds no link from the url"
-    }
-  },
-  "SuggestionDTO.popularity": {
-    "retire": "#4439"
   },
   "SyncedLineDTO.duration": {
     "absent": {
@@ -692,9 +443,6 @@
   "TrackAddedToPlaylist.correlation_id": {
     "retire": "#4439"
   },
-  "TrackDeleted.correlation_id": {
-    "retire": "#4439"
-  },
   "TrackDTO.failure_message": {
     "absent": {
       "ios": "iOS lists library tracks by title, artist, album, artwork, duration and status"
@@ -737,16 +485,13 @@
       "ios": "iOS lists library tracks by title, artist, album, artwork, duration and status"
     }
   },
+  "TrackDeleted.correlation_id": {
+    "retire": "#4439"
+  },
   "TrackRemovedFromPlaylist.correlation_id": {
     "retire": "#4439"
   },
   "TrackReplaceFailed.correlation_id": {
-    "retire": "#4439"
-  },
-  "TracksAddedToPlaylist.correlation_id": {
-    "retire": "#4439"
-  },
-  "TracksRemovedFromPlaylist.correlation_id": {
     "retire": "#4439"
   },
   "TrackStatusResponse.id": {
@@ -755,64 +500,30 @@
       "web": "#4455"
     }
   },
-  "UnreleasedArtistDTO.external_id": {
-    "pending": {
-      "ios": "#4455",
-      "web": "#4455"
-    }
-  },
-  "UnreleasedArtistDTO.provider": {
-    "pending": {
-      "ios": "#4455",
-      "web": "#4455"
-    }
-  },
-  "UnreleasedItemDTO.genius_id": {
+  "TracksAddedToPlaylist.correlation_id": {
     "retire": "#4439"
   },
-  "UnreleasedItemDTO.has_media": {
+  "TracksRemovedFromPlaylist.correlation_id": {
+    "retire": "#4439"
+  },
+  "UnreleasedSongDTO.has_media": {
     "pending": {
       "ios": "#4436"
     }
   },
-  "UnreleasedItemDTO.quality_rank": {
-    "retire": "#4439"
-  },
-  "UnreleasedItemDTO.tracker_key": {
-    "retire": "#4439"
-  },
-  "UnreleasedSearchItemDTO.genius_id": {
-    "retire": "#4439"
-  },
-  "UnreleasedSearchItemDTO.has_media": {
-    "pending": {
-      "ios": "#4436"
+  "UnreleasedSongVersion.audio_links": {
+    "absent": {
+      "ios": "the iOS versions sheet lists each version's label and quality; a song plays and opens by its own links"
     }
   },
-  "UnreleasedSearchItemDTO.quality_rank": {
-    "retire": "#4439"
-  },
-  "UnreleasedSearchItemDTO.tracker_key": {
-    "retire": "#4439"
-  },
-  "UnreleasedVersionDTO.audio_links": {
+  "UnreleasedSongVersion.open_host": {
     "absent": {
-      "ios": "iOS reads a version by its title, label and quality; links and ownership come from the item"
+      "ios": "the iOS versions sheet lists each version's label and quality; a song plays and opens by its own links"
     }
   },
-  "UnreleasedVersionDTO.extras": {
+  "UnreleasedSongVersion.open_url": {
     "absent": {
-      "ios": "iOS reads a version by its title, label and quality; links and ownership come from the item"
-    }
-  },
-  "UnreleasedVersionDTO.open_host": {
-    "absent": {
-      "ios": "iOS reads a version by its title, label and quality; links and ownership come from the item"
-    }
-  },
-  "UnreleasedVersionDTO.open_url": {
-    "absent": {
-      "ios": "iOS reads a version by its title, label and quality; links and ownership come from the item"
+      "ios": "the iOS versions sheet lists each version's label and quality; a song plays and opens by its own links"
     }
   },
   "UserBody.app_metadata": {

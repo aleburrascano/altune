@@ -2,7 +2,6 @@ package handler
 
 import (
 	"altune/api/platform/monitoring/internal/core"
-	"altune/api/platform/monitoring/internal/ports"
 	"altune/api/platform/monitoring/internal/shell"
 	"altune/api/shared/events"
 	"time"
@@ -19,14 +18,6 @@ const (
 	AcquisitionJobStateRetrying  AcquisitionJobState = "retrying"
 	AcquisitionJobStateKept      AcquisitionJobState = "kept"
 )
-
-type discographyQualityResponse struct {
-	WindowDays   int                  `json:"window_days"`
-	GroupBy      string               `json:"group_by"`
-	Cases        []discographyCaseDTO `json:"cases"`
-	SuspectRate  float64              `json:"suspect_rate"`
-	LastSampleAt time.Time            `json:"last_sample_at"`
-}
 
 type SLOTier string
 
@@ -237,22 +228,6 @@ type healthResponse struct {
 	HeapMB     uint64 `json:"heap_mb"`
 }
 
-type discographyCaseDTO struct {
-	Artist                     string         `json:"artist"`
-	ArtistRef                  string         `json:"artist_ref"`
-	Releases                   int            `json:"releases"`
-	SingleProvider             int            `json:"single_provider"`
-	SingleProviderUnidentified int            `json:"single_provider_no_id"`
-	ProviderCounts             map[string]int `json:"provider_counts"`
-	LastSeen                   time.Time      `json:"last_seen"`
-}
-
-type discographyQualityResult struct {
-	cases       []discographyCaseDTO
-	suspectRate float64
-	lastSample  time.Time
-}
-
 const eventStreamMedia = "text/event-stream"
 
 type CoverageChannelName string
@@ -306,11 +281,6 @@ type coverageResponse struct {
 	Until       time.Time             `json:"until"`
 	QueryMs     int64                 `json:"query_ms"`
 	Platforms   []coveragePlatformDTO `json:"platforms"`
-}
-
-type discographyQualityQuery struct {
-	WindowDays int                      `query:"window_days" default:"30" minimum:"1" maximum:"365"`
-	By         ports.DiscographyGroupBy `query:"by"`
 }
 
 type providerOutcomesDTO struct {

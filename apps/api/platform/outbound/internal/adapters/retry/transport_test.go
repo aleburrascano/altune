@@ -778,3 +778,25 @@ func TestTransport_FirstAttemptSuccessLogsNothing(t *testing.T) {
 		t.Fatalf("first-attempt success wrote %d Warn records and %d retries, want none", len(logs.warns), len(retried))
 	}
 }
+
+func TestTransport_TheRetryAfterOfARefusalHoldsTheBackgroundLaneThatLong(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeRT{steps: []fakeStep{{status: 503, header: http.Header{"Retry-After": []string{"120"}}}, {status: 200}}}
+		rt := newTransport(t, f, retry.Options{Now: clock.Now})
+		background := pacing.Background(t.Context())
+
+		first := statusOf(t, rt, hostReq(t, background, "musicbrainz.org"))
+		if err := clock.Sleep(t.Context(), 119*time.Second); err != nil {
+			t.Fatal(err)
+		}
+		held := errOf(rt, hostReq(t, background, "musicbrainz.org"))
+		if err := clock.Sleep(t.Context(), time.Second); err != nil {
+			t.Fatal(err)
+		}
+		open := statusOf(t, rt, hostReq(t, background, "musicbrainz.org"))
+
+		if first != 503 || !errors.Is(held, pacing.ErrBackgroundHalted) || open != 200 {
+			t.Fatalf("first=%d at 119s=%v at 120s=%d, want the lane held for the 120s the host asked, then open", first, held, open)
+		}
+	})
+}

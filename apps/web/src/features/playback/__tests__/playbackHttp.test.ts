@@ -355,7 +355,7 @@ describe('the lyrics port', () => {
     const found = await lyrics.get({ title: 'Song & Dance', artist: 'Ada Artist' });
 
     const url = new URL(script.requests[0]?.url ?? '');
-    expect(url.pathname).toBe('/v1/discovery/lyrics');
+    expect(url.pathname).toBe('/v1/playback/lyrics');
     expect(Object.fromEntries(url.searchParams)).toEqual({
       kind: 'track',
       title: 'Song & Dance',

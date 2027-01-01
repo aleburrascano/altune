@@ -8,13 +8,17 @@
       "apps/ios/AltuneKit/Sources/AltunePlayback"
     ],
     "server": [
-      "apps/api/search"
+      "apps/api/playback"
     ]
   },
   "routes": [
     {
-      "id": "GET /v1/discovery/lyrics"
+      "id": "GET /v1/playback/lyrics"
     }
+  ],
+  "errors": [
+    "playback.invalid_lyrics_query",
+    "playback.lyrics_rate_limited"
   ],
   "strings": [
     "playback.lyrics"

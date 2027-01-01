@@ -545,19 +545,6 @@ func TestGetJSON_malformedBodyIsMarkedBadPayload(t *testing.T) {
 	}
 }
 
-func TestGetJSON_bare403IsNotMarkedPersistent(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusForbidden)
-	}))
-	defer srv.Close()
-
-	var dst map[string]any
-	err := egress.GetJSON(t.Context(), srv.Client(), srv.URL, &dst)
-	if _, marked := err.(interface{ PersistentAuthFailure() bool }); err == nil || marked {
-		t.Fatalf("err = %v, want a plain 403 without the persistent marker", err)
-	}
-}
-
 func TestGetText_200ReturnsBodyAndSendsUserAgent(t *testing.T) {
 	var gotUA string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

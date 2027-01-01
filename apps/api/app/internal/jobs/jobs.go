@@ -18,20 +18,20 @@ const (
 	AlertMonitor            Name = "alert monitor"
 	OrphanedAudioReconcile  Name = "orphaned audio reconcile"
 	DiscographyEventPrune   Name = "discography event prune"
-	SpellingHintsRefresh    Name = "vocabulary refresh"
 	DeletedUserDataErasure  Name = "deleted identity erasure"
 	AcquisitionSourceCanary Name = "acquisition source canary"
 	StreamRecovery          Name = "stream recovery"
 	AcquisitionPrune        Name = "acquisition prune"
 	AcquisitionUpgrade      Name = "acquisition upgrade"
-	UnreleasedRefresh       Name = "unreleased refresh"
 	AcquisitionRequeue      Name = "acquisition requeue"
 	PipelineEventRelay      Name = "pipeline event relay"
 	SLOLive                 Name = "slo live eval"
 	SLORollup               Name = "slo rollup"
 	RouteOutcomeFlush       Name = "route outcome flush"
 	TelemetryRefusalFlush   Name = "telemetry refusal flush"
-	TrainingCapture         Name = "training capture"
+	SearchStoreFill         Name = "search store fill"
+	SearchCatalogFeed       Name = "search catalog feed"
+	SearchUnreleasedBuild   Name = "search unreleased build"
 )
 
 type jobSpec struct {
@@ -44,20 +44,20 @@ type jobSpec struct {
 var jobTable = []jobSpec{
 	{name: OrphanedAudioReconcile, alertable: true, switchable: true},
 	{name: DiscographyEventPrune, alertable: true, switchable: true},
-	{name: SpellingHintsRefresh, alertable: true, switchable: true},
 	{name: DeletedUserDataErasure, alertable: true, switchable: false},
 	{name: AcquisitionSourceCanary, alertable: true, switchable: true},
 	{name: StreamRecovery, alertable: false, switchable: true},
 	{name: AcquisitionPrune, alertable: true, switchable: true},
 	{name: AcquisitionUpgrade, alertable: true, switchable: true},
-	{name: UnreleasedRefresh, alertable: true, switchable: true},
 	{name: AcquisitionRequeue, alertable: true, switchable: true},
 	{name: PipelineEventRelay, alertable: true, switchable: true},
 	{name: SLOLive, alertable: false, switchable: true},
 	{name: SLORollup, alertable: false, switchable: true},
 	{name: RouteOutcomeFlush, alertable: false, switchable: true, everyInstance: true},
 	{name: TelemetryRefusalFlush, alertable: true, switchable: true, everyInstance: true},
-	{name: TrainingCapture, alertable: false, switchable: true},
+	{name: SearchStoreFill, alertable: false, switchable: true},
+	{name: SearchCatalogFeed, alertable: false, switchable: true},
+	{name: SearchUnreleasedBuild, alertable: false, switchable: true},
 }
 
 func AlertableJobs() []Name { return namesWhere(func(s jobSpec) bool { return s.alertable }) }

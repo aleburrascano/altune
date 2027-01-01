@@ -20,7 +20,6 @@ import type { BuiltEvent, Row } from '@shared/telemetry/core/events';
 export type QueryFailureSource =
   | 'search'
   | 'unreleased_search'
-  | 'suggest'
   | 'history'
   | 'record_history'
   | 'clear_history';

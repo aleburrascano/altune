@@ -7,13 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 )
 
 const (
-	deezerAPIURL   = "https://api.deezer.com"
 	deezerAuthURL  = "https://auth.deezer.com/login/anonymous?jo=p&rto=c&i=c"
 	deezerPipeURL  = "https://pipe.deezer.com/api"
 	deezerInterval = 200 * time.Millisecond
@@ -40,34 +38,22 @@ type deezerEndpoint struct {
 type deezerFetch func(deezer *deezerSession, ctx context.Context, id string) (json.RawMessage, error)
 
 var deezerEndpoints = map[string]deezerEndpoint{
-	"search_track":   {"deezerSearchResponse", deezerAPI("/search/track?q=%s&limit=15&order=RANKING", deezerSearchTerms("track"))},
-	"search_album":   {"deezerSearchResponse", deezerAPI("/search/album?q=%s&limit=15&order=RANKING", deezerSearchTerms("album"))},
-	"search_artist":  {"deezerSearchResponse", deezerAPI("/search/artist?q=%s&limit=15&order=RANKING", deezerSearchTerms("artist"))},
-	"chart_tracks":   {"deezerSearchResponse", deezerAPI("/chart/0/tracks?limit=%s", url.QueryEscape)},
-	"chart_albums":   {"deezerSearchResponse", deezerAPI("/chart/0/albums?limit=%s", url.QueryEscape)},
-	"chart_artists":  {"deezerSearchResponse", deezerAPI("/chart/0/artists?limit=%s", url.QueryEscape)},
-	"album_tracks":   {"deezerSearchResponse", deezerAPI("/album/%s/tracks?limit=100&index=0", url.PathEscape)},
-	"artist_albums":  {"deezerSearchResponse", deezerAPI("/artist/%s/albums?limit=100&index=0", url.PathEscape)},
-	"artist_top":     {"deezerSearchResponse", deezerAPI("/artist/%s/top?limit=10", url.PathEscape)},
-	"track":          {"lookupTrackDetail.detail", deezerAPI("/track/%s", url.PathEscape)},
-	"album":          {"lookupAlbumDetail.detail", deezerAPI("/album/%s", url.PathEscape)},
-	"auth_anonymous": {"resolve.out", (*deezerSession).anonymous},
+	"auth_anonymous": {"fetch.out", (*deezerSession).anonymous},
 	"lyrics":         {"parseSynchronizedLyrics.env", (*deezerSession).lyrics},
 }
 
 func deezerProvider() provider {
 	return provider{
-		adapter:   adapterRoot + "deezer",
+		adapter:   "apps/api/playback/internal/adapters/deezer",
 		decodedAs: decodedTypes(deezerEndpoints),
 		source: func(client *http.Client) (source, error) {
-			urls := deezerURLs{api: deezerAPIURL, auth: deezerAuthURL, pipe: deezerPipeURL}
+			urls := deezerURLs{auth: deezerAuthURL, pipe: deezerPipeURL}
 			return newDeezerSource(client, urls, newIntervalGate(clock.Now, deezerInterval)), nil
 		},
 	}
 }
 
 type deezerURLs struct {
-	api  string
 	auth string
 	pipe string
 }
@@ -88,52 +74,6 @@ func newDeezerSource(client *http.Client, urls deezerURLs, gate *intervalGate) l
 		}
 	}
 	return fetchers
-}
-
-func deezerAPI(path string, escape func(string) string) deezerFetch {
-	return func(deezer *deezerSession, ctx context.Context, id string) (json.RawMessage, error) {
-		return deezer.api(ctx, deezer.urls.api+fmt.Sprintf(path, escape(id)))
-	}
-}
-
-func deezerSearchTerms(kind string) func(id string) string {
-	return func(id string) string { return url.QueryEscape(deezerSearchQuery(kind, id)) }
-}
-
-func deezerSearchQuery(kind, id string) string {
-	artist, title, structured := strings.Cut(id, "|")
-	if !structured {
-		return id
-	}
-	field := map[string]string{"track": "track", "album": "album"}[kind]
-	if field == "" {
-		return artist
-	}
-	return "artist:" + deezerQuote(artist) + " " + field + ":" + deezerQuote(title)
-}
-
-func deezerQuote(s string) string {
-	return `"` + strings.ReplaceAll(s, `"`, "") + `"`
-}
-
-func (deezer *deezerSession) api(ctx context.Context, target string) (json.RawMessage, error) {
-	body, err := pacedFetch(ctx, deezer.client, deezer.gate, request{method: http.MethodGet, url: target})
-	if err != nil {
-		return nil, err
-	}
-	var envelope struct {
-		Error *struct {
-			Type string `json:"type"`
-			Code int    `json:"code"`
-		} `json:"error"`
-	}
-	if err := json.Unmarshal(body, &envelope); err != nil {
-		return nil, fmt.Errorf("deezer api: %w", err)
-	}
-	if envelope.Error != nil {
-		return nil, fmt.Errorf("deezer api error %d (%s)", envelope.Error.Code, envelope.Error.Type)
-	}
-	return body, nil
 }
 
 func (deezer *deezerSession) lyrics(ctx context.Context, trackID string) (json.RawMessage, error) {

@@ -11,6 +11,7 @@ apps/api/cmd/api/commands/*.go ./cmd/api/commands
 apps/api/cmd/collabcheck/* ./cmd/collabcheck
 apps/api/overseer/internal/*.go ./overseer/internal/contracttest
 apps/api/search/internal/adapters/*.go ./cmd/providerschema
+apps/api/playback/internal/adapters/deezer/*.go ./cmd/providerschema
 docs/providers/schema/* ./cmd/providerschema
 apps/api/README.md ./scripts/lintdoors
 apps/api/.env.example ./shared/config
@@ -50,7 +51,7 @@ spec/cases/telemetry/* none
 spec/cases/playback/saved-queue.json ./playback/internal/core
 spec/errors/codes.json none
 spec/events/catalog.json ./platform/monitoring/internal/core
-spec/events/catalog.json ./search/internal/core
+spec/events/catalog.json ./search/internal/core/event
 spec/features/* none
 spec/slo/* ./platform/requestmetrics
 spec/wire/* none

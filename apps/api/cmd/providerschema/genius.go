@@ -19,9 +19,8 @@ type geniusEndpoint struct {
 }
 
 var geniusEndpoints = map[string]geniusEndpoint{
-	"search":       {"searchGenius.body", geniusSearchPath},
-	"search_songs": {"searchHits.body", geniusSearchPath},
-	"artist_songs": {"songsPage.body", geniusArtistSongsPath},
+	"search":       {"FindArtist.body", geniusSearchPath},
+	"artist_songs": {"ArtistSongs.body", geniusArtistSongsPath},
 	"song":         {"geniusSongDetailBody", geniusSongPath},
 }
 

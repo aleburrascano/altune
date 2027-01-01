@@ -3,51 +3,8 @@ import AltuneShared
 import Foundation
 import Testing
 
-@Suite(
-    "Extras and wrong-album reports reach the enrichment and events API", .timeLimit(.minutes(1)))
+@Suite("Wrong-album reports reach the events API", .timeLimit(.minutes(1)))
 struct OpenAPIEnrichmentServerTests {
-
-    @Test("MusicBrainz's year is used only when it has content and a real year")
-    func releaseYear() async throws {
-        let lookup = EnrichmentLookup(kind: .album, title: "Discovery") {
-            $0.subtitle = "Daft Punk"
-            $0.mbid = "mb-1"
-        }
-
-        let found = StubTransport(wire: WireBody.musicBrainz(year: 2001))
-        let year = try await Rig.liveServers(found).catalog.detail.releaseYear(of: lookup)
-        let empty = StubTransport(wire: WireBody.musicBrainz(year: 2001, hasContent: false))
-        let none = try await Rig.liveServers(empty).catalog.detail.releaseYear(of: lookup)
-        let zero = StubTransport(wire: WireBody.musicBrainz(year: 0))
-        let unknown = try await Rig.liveServers(zero).catalog.detail.releaseYear(of: lookup)
-
-        #expect(year == 2001)
-        #expect(none == nil)
-        #expect(unknown == nil)
-        let sent = try #require(found.requests.first)
-        #expect(sent.path == "/v1/discovery/enrichment")
-        #expect(
-            sent.query == [
-                "kind": "album", "title": "Discovery", "subtitle": "Daft Punk", "mbid": "mb-1",
-            ])
-    }
-
-    @Test("Deezer's guests are used only when it has content")
-    func guestArtists() async throws {
-        let lookup = EnrichmentLookup(kind: .track, title: "Get Lucky")
-
-        let found = StubTransport(
-            wire: WireBody.deezer(guests: ["Pharrell Williams", "Nile Rodgers"]))
-        let guests = try await Rig.liveServers(found).catalog.detail.guestArtists(of: lookup)
-        let empty = StubTransport(wire: WireBody.deezer(guests: ["Someone"], hasContent: false))
-        let none = try await Rig.liveServers(empty).catalog.detail.guestArtists(of: lookup)
-
-        #expect(guests == ["Pharrell Williams", "Nile Rodgers"])
-        #expect(none.isEmpty)
-        let sent = try #require(found.requests.first)
-        #expect(sent.path == "/v1/discovery/enrichment/deezer")
-        #expect(sent.query == ["kind": "track", "title": "Get Lucky"])
-    }
 
     @Test("a wrong-album report is one wrong_album event with its id and the result's details")
     func wrongAlbum() async throws {
@@ -64,7 +21,7 @@ struct OpenAPIEnrichmentServerTests {
 
         let sent = try #require(transport.requests.first)
         #expect(sent.method == "POST")
-        #expect(sent.path == "/v1/discovery/events")
+        #expect(sent.path == "/v1/search/events")
         let body = try #require(
             try JSONSerialization.jsonObject(with: Data(sent.body.utf8)) as? [String: Any])
         #expect(body["type"] as? String == "wrong_album")

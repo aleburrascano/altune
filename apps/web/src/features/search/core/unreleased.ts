@@ -4,7 +4,6 @@ import type { SaveState } from '@features/search/core/owned';
 import { saveStateOf } from '@features/search/core/owned';
 import { strings } from '@generated/strings';
 import type { AcquisitionStatus } from '@shared/ui';
-import { formatDuration } from '@shared/ui';
 
 export interface UnreleasedVersion {
   readonly title: string;
@@ -13,8 +12,6 @@ export interface UnreleasedVersion {
   readonly openUrl: string | null;
   readonly openHost: string | null;
   readonly audioLinks: readonly SourceLink[];
-  readonly durationSeconds: number | null;
-  readonly releaseDate: string | null;
 }
 
 export interface UnreleasedHit {
@@ -38,6 +35,7 @@ export interface UnreleasedHit {
 
 export interface UnreleasedList {
   readonly items: readonly UnreleasedHit[];
+  readonly count: number;
   readonly pending: boolean;
 }
 
@@ -94,7 +92,6 @@ export function unreleasedAsHit(hit: UnreleasedHit, artistName: string | null): 
     mbid: null,
     trackNumber: null,
     previewUrl: null,
-    featuredArtists: [],
     links: [],
     details: NO_DETAILS,
     hasLyrics: false,
@@ -128,14 +125,6 @@ export function unreleasedCardState(
   if (hit.ownedStatus === 'ready' && hit.ownedTrackId !== null) return 'play';
   if (hit.audioLinks.length === 0) return fallbackState(hit);
   return artistName === null || artistName === '' ? 'disabled' : saveCardState(track);
-}
-
-export function versionLine(version: UnreleasedVersion): string | null {
-  const parts = [
-    version.durationSeconds === null ? null : formatDuration(version.durationSeconds),
-    version.releaseDate,
-  ].filter((part) => part !== null && part !== '');
-  return parts.length === 0 ? null : parts.join(' · ');
 }
 
 export function detailLine(hit: UnreleasedHit): string {

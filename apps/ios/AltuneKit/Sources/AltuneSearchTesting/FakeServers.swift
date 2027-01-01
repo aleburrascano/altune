@@ -9,7 +9,6 @@ package typealias SearchAnswer<Input: Sendable, Output: Sendable> =
 package actor FakeSearchServer: SearchServer {
     package enum Call: Equatable, Sendable {
         case search(SearchRequest)
-        case suggest(String)
         case history
         case record(String)
         case clearHistory
@@ -19,7 +18,6 @@ package actor FakeSearchServer: SearchServer {
     package let log = CallLog<Call>()
 
     private var searchReply: SearchAnswer<SearchRequest, SearchPage> = { _ in .failure(.offline) }
-    private var suggestReply: SearchAnswer<String, [Suggestion]> = { _ in .success([]) }
     private var historyReply: @Sendable () async -> Result<[HistoryEntry], RequestFailure> = {
         .success([])
     }
@@ -35,14 +33,6 @@ package actor FakeSearchServer: SearchServer {
 
     package func onSearch(_ reply: @escaping @Sendable (SearchRequest) async -> SearchPage) {
         searchReply = { .success(await reply($0)) }
-    }
-
-    package func onSuggest(_ reply: @escaping SearchAnswer<String, [Suggestion]>) {
-        suggestReply = reply
-    }
-
-    package func onSuggest(_ reply: @escaping @Sendable (String) async -> [Suggestion]) {
-        suggestReply = { .success(await reply($0)) }
     }
 
     package func onHistory(
@@ -80,11 +70,6 @@ package actor FakeSearchServer: SearchServer {
         return try await searchReply(request).get()
     }
 
-    package func suggest(_ query: Query) async throws(RequestFailure) -> [Suggestion] {
-        await log.record(.suggest(query.text))
-        return try await suggestReply(query.text).get()
-    }
-
     package func history() async throws(RequestFailure) -> [HistoryEntry] {
         await log.record(.history)
         return try await historyReply().get()
@@ -110,55 +95,41 @@ package actor FakeSearchServer: SearchServer {
 
 package actor FakeDetailServer: DetailServer {
     package enum Call: Equatable, Sendable {
-        case albumTracks(HitSource, AlbumHint)
-        case related(HitSource)
-        case artistContent(HitSource)
-        case artistUnreleased(HitSource, String, matching: String)
+        case albumPage(HitSource)
+        case artistPage(HitSource)
+        case unreleasedPage(HitSource, limit: Int?, matching: String)
         case unreleasedCancelled(matching: String)
         case library(LibraryFilter)
-        case releaseYear(EnrichmentLookup)
-        case guestArtists(EnrichmentLookup)
         case wrongAlbum(WrongAlbumReport)
     }
 
     package let log = CallLog<Call>()
 
-    package var albumTracksReply: Result<HitList, RequestFailure> = .success(HitList(items: []))
-    package var relatedReply: Result<HitList, RequestFailure> = .success(HitList(items: []))
-    package var contentReply: Result<ArtistContent, RequestFailure> = .success(
-        ArtistContent(topTracks: HitList(items: []), albums: HitList(items: []))
-    )
+    package var albumPageReply: Result<AlbumPage?, RequestFailure> = .success(nil)
+    package var artistPageReply: Result<ArtistPage, RequestFailure> = .success(.served([]))
     package var unreleasedReply: Result<UnreleasedList, RequestFailure> = .success(
         UnreleasedList(items: [])
     )
     package var libraryReply: Result<LibraryTrackPage, RequestFailure> = .success(
         LibraryTrackPage(items: [], total: 0)
     )
-    package var releaseYearReply: Result<Int?, RequestFailure> = .success(nil)
-    package var guestArtistsReply: Result<[String], RequestFailure> = .success([])
     package var wrongAlbumReply: Result<Void, RequestFailure> = .success(())
 
     private var unreleasedByQuery: (@Sendable (String) -> Result<UnreleasedList, RequestFailure>)?
     private var unreleasedWhenAsked: (@Sendable (String) -> Result<UnreleasedList, RequestFailure>)?
     private var wrongAlbumGate: Gate?
-    private var albumTracksGate: Gate?
+    private var albumPageGate: Gate?
     private var libraryGate: Gate?
     private var unreleasedGate: (query: String, gate: Gate)?
     private var unreleasedHoldsCancelled = false
 
     package init() {}
 
-    package func set(releaseYear reply: Result<Int?, RequestFailure>) { releaseYearReply = reply }
-
-    package func set(guestArtists reply: Result<[String], RequestFailure>) {
-        guestArtistsReply = reply
-    }
-
     package func set(wrongAlbum reply: Result<Void, RequestFailure>) { wrongAlbumReply = reply }
 
     package func holdWrongAlbum(behind gate: Gate) { wrongAlbumGate = gate }
 
-    package func holdAlbumTracks(behind gate: Gate) { albumTracksGate = gate }
+    package func holdAlbumPage(behind gate: Gate) { albumPageGate = gate }
     package func holdLibrary(behind gate: Gate) { libraryGate = gate }
 
     package func holdUnreleased(
@@ -180,13 +151,13 @@ package actor FakeDetailServer: DetailServer {
         unreleasedWhenAsked = reply
     }
 
-    package func set(albumTracks reply: Result<HitList, RequestFailure>) {
-        albumTracksReply = reply
+    package func set(albumPage reply: Result<AlbumPage?, RequestFailure>) {
+        albumPageReply = reply
     }
 
-    package func set(related reply: Result<HitList, RequestFailure>) { relatedReply = reply }
-
-    package func set(content reply: Result<ArtistContent, RequestFailure>) { contentReply = reply }
+    package func set(artistPage reply: Result<ArtistPage, RequestFailure>) {
+        artistPageReply = reply
+    }
 
     package func set(unreleased reply: Result<UnreleasedList, RequestFailure>) {
         unreleasedReply = reply
@@ -196,31 +167,23 @@ package actor FakeDetailServer: DetailServer {
         libraryReply = reply
     }
 
-    package func albumTracks(
-        of source: HitSource,
-        hint: AlbumHint
-    ) async throws(RequestFailure) -> HitList {
-        await log.record(.albumTracks(source, hint))
-        await albumTracksGate?.pass()
-        return try albumTracksReply.get()
+    package func albumPage(of source: HitSource) async throws(RequestFailure) -> AlbumPage? {
+        await log.record(.albumPage(source))
+        await albumPageGate?.pass()
+        return try albumPageReply.get()
     }
 
-    package func relatedTracks(of source: HitSource) async throws(RequestFailure) -> HitList {
-        await log.record(.related(source))
-        return try relatedReply.get()
-    }
-
-    package func artistContent(of source: HitSource) async throws(RequestFailure) -> ArtistContent {
-        await log.record(.artistContent(source))
-        return try contentReply.get()
+    package func artistPage(of source: HitSource) async throws(RequestFailure) -> ArtistPage {
+        await log.record(.artistPage(source))
+        return try artistPageReply.get()
     }
 
     package func artistUnreleased(
         of source: HitSource,
-        artistName: String,
+        limit: Int?,
         matching query: String
     ) async throws(RequestFailure) -> UnreleasedList {
-        await log.record(.artistUnreleased(source, artistName, matching: query))
+        await log.record(.unreleasedPage(source, limit: limit, matching: query))
         let asked = unreleasedWhenAsked?(query)
         if let held = unreleasedGate, held.query == query {
             if unreleasedHoldsCancelled {
@@ -231,18 +194,6 @@ package actor FakeDetailServer: DetailServer {
         }
         if Task.isCancelled { await log.record(.unreleasedCancelled(matching: query)) }
         return try (asked ?? unreleasedByQuery?(query) ?? unreleasedReply).get()
-    }
-
-    package func releaseYear(of lookup: EnrichmentLookup) async throws(RequestFailure) -> Int? {
-        await log.record(.releaseYear(lookup))
-        return try releaseYearReply.get()
-    }
-
-    package func guestArtists(
-        of lookup: EnrichmentLookup
-    ) async throws(RequestFailure) -> [String] {
-        await log.record(.guestArtists(lookup))
-        return try guestArtistsReply.get()
     }
 
     package func reportWrongAlbum(

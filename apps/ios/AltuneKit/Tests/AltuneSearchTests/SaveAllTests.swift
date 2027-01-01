@@ -63,8 +63,7 @@ struct AlbumSaverTests {
     let album = Fixture.album("a1")
 
     private func page(_ tracks: [Hit]) async throws -> AlbumDetailModel {
-        await rig.search.onSearch { [album] _ in Fixture.page([album]) }
-        await rig.detail.set(albumTracks: .success(HitList(items: tracks)))
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: tracks)))
         let model = rig.feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
         await model.load()
         return model
@@ -75,7 +74,7 @@ struct AlbumSaverTests {
     }
 
     private func albumCalls() async -> Int {
-        await rig.detail.log.calls.filter(\.isAlbumTracks).count
+        await rig.detail.log.calls.filter(\.isAlbumPage).count
     }
 
     @Test("save all saves the tracks that are not owned, four at a time, and says how many")
@@ -217,12 +216,11 @@ extension AlbumSaverTests {
     func saveAllGuardsWhenTheReadFails() async throws {
         let album = Fixture.album("a1")
         let tracks = [Fixture.track("t1"), Fixture.track("t2")]
-        await rig.search.onSearch { _ in Fixture.page([album]) }
-        await rig.detail.set(albumTracks: .success(HitList(items: tracks)))
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: tracks)))
         let model = rig.feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
         await model.load()
         model.stopPolling()
-        await rig.detail.set(albumTracks: .failure(.refused(.server)))
+        await rig.detail.set(albumPage: .failure(.refused(.server)))
 
         await model.saveAll()
         await model.saveAll()

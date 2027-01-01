@@ -1,7 +1,7 @@
 package fansheets
 
 import (
-	"altune/api/search/internal/core"
+	unreleasedcore "altune/api/search/internal/core/unreleased"
 	"net/url"
 	"regexp"
 	"slices"
@@ -263,8 +263,8 @@ func (c columns) firstHTTPSLink(row gridRow) (rawURL, host string) {
 	return "", ""
 }
 
-func (c columns) audioLinks(row gridRow, read linkReader) []core.AudioLink {
-	var links []core.AudioLink
+func (c columns) audioLinks(row gridRow, read linkReader) []unreleasedcore.AudioLink {
+	var links []unreleasedcore.AudioLink
 	for _, col := range c.links {
 		for _, raw := range row.cell(col).links() {
 			if link, ok := read(raw); ok && !slices.Contains(links, link) {

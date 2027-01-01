@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-export interface FactRow {
+interface FactRow {
   readonly label: string;
   readonly value: ReactNode;
 }

@@ -4,7 +4,7 @@ It hides the server's search API: its paths, its wire shapes and the fallbacks f
 
 ## Telemetry
 
-`results_shown` differs from the web on one point: the web sends it when half of a row has been in view, while iOS sends it when the first page with results has loaded. The deployment target is iOS 17 and `onScrollVisibilityChange` needs iOS 18, so no row visibility is read.
+`results_shown` differs from the web on one point: the web sends it when half of a row has been in view, while iOS sends it when a find with results has loaded. The deployment target is iOS 17 and `onScrollVisibilityChange` needs iOS 18, so no row visibility is read.
 
 ## Must not
 

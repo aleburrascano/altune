@@ -360,16 +360,8 @@ interface PlaybackSourcePlaylistLabelArgs {
   readonly name: string;
 }
 
-interface SearchAlbumDiscTitleArgs {
-  readonly number: number;
-}
-
 interface SearchAlbumPlayAllActionArgs {
   readonly count: number;
-}
-
-interface SearchAlbumReleasedBodyArgs {
-  readonly year: string;
 }
 
 interface SearchAlbumSaveAllActionArgs {
@@ -411,11 +403,6 @@ interface SearchFavoriteRemoveLabelArgs {
   readonly title: string;
 }
 
-interface SearchFeaturingLineBodyArgs {
-  readonly artist: string;
-  readonly guests: string;
-}
-
 interface SearchHitPreviewLabelArgs {
   readonly title: string;
 }
@@ -435,11 +422,6 @@ interface SearchListProviderStatusArgs {
 
 interface SearchLoadFailedArgs {
   readonly reason: string;
-}
-
-interface SearchNamesMoreBodyArgs {
-  readonly names: string;
-  readonly name: string;
 }
 
 interface SearchOwnedCountBodyArgs {
@@ -563,10 +545,6 @@ interface SearchTopMatchFailedArgs {
 }
 
 interface SearchTopMatchNoMatchEmptyArgs {
-  readonly name: string;
-}
-
-interface SearchTrackFeaturingLabelArgs {
   readonly name: string;
 }
 
@@ -1849,14 +1827,8 @@ export const strings = {
   },
   search: {
     album: {
-      disc: {
-        title: (a: SearchAlbumDiscTitleArgs) => `Disc ${a.number}`,
-      },
       playAll: {
         action: (a: SearchAlbumPlayAllActionArgs) => `Play ${a.count}`,
-      },
-      released: {
-        body: (a: SearchAlbumReleasedBodyArgs) => `Released ${a.year}`,
       },
       saveAll: {
         action: (a: SearchAlbumSaveAllActionArgs) => `Save ${a.count}`,
@@ -1881,17 +1853,29 @@ export const strings = {
       albums: {
         empty: 'No albums found.',
       },
+      appearsOn: {
+        title: 'Appears on',
+      },
       bio: {
         title: 'About',
       },
       compilations: {
         title: 'Compilations',
       },
+      eps: {
+        title: 'EPs',
+      },
+      live: {
+        title: 'Live',
+      },
       releases: {
         title: 'Albums',
       },
-      singles: {
-        title: 'Singles and EPs',
+      similar: {
+        title: 'Fans also like',
+      },
+      singleReleases: {
+        title: 'Singles',
       },
       topTracks: {
         empty: 'No top songs found.',
@@ -1923,11 +1907,6 @@ export const strings = {
         title: "We couldn't find that",
       },
     },
-    enrichment: {
-      degraded: {
-        status: 'Some details could not be loaded right now.',
-      },
-    },
     fact: {
       album: {
         title: 'Album',
@@ -1940,9 +1919,6 @@ export const strings = {
       },
       copyright: {
         title: 'Copyright',
-      },
-      fans: {
-        title: 'Fans',
       },
       genre: {
         title: 'Genre',
@@ -1962,8 +1938,8 @@ export const strings = {
       rating: {
         title: 'Rating',
       },
-      releaseDate: {
-        title: 'Release date',
+      views: {
+        title: 'Views',
       },
       year: {
         title: 'Year',
@@ -1988,11 +1964,6 @@ export const strings = {
       },
       working: {
         status: 'Updating…',
-      },
-    },
-    featuring: {
-      line: {
-        body: (a: SearchFeaturingLineBodyArgs) => `${a.artist} feat. ${a.guests}`,
       },
     },
     filter: {
@@ -2088,11 +2059,6 @@ export const strings = {
       },
       lyrics: {
         status: 'Lyrics',
-      },
-    },
-    names: {
-      more: {
-        body: (a: SearchNamesMoreBodyArgs) => `${a.names}, ${a.name}`,
       },
     },
     owned: {
@@ -2234,6 +2200,23 @@ export const strings = {
         title: (a: SearchRelatedOtherTitleArgs) => `Related to ${a.name}`,
       },
     },
+    release: {
+      album: {
+        title: 'Album',
+      },
+      compilation: {
+        title: 'Compilation',
+      },
+      extendedPlay: {
+        title: 'EP',
+      },
+      live: {
+        title: 'Live',
+      },
+      single: {
+        title: 'Single',
+      },
+    },
     results: {
       albums: {
         empty: 'No albums found.',
@@ -2341,28 +2324,11 @@ export const strings = {
         },
       },
     },
-    suggestion: {
-      query: {
-        title: 'Search',
-      },
-    },
-    suggestions: {
-      label: 'Suggestions',
-    },
     topMatch: {
       failed: (a: SearchTopMatchFailedArgs) =>
         `Couldn't search for ${a.name}. ${a.reason} Try again.`,
       noMatch: {
         empty: (a: SearchTopMatchNoMatchEmptyArgs) => `Nothing found for ${a.name}.`,
-      },
-    },
-    track: {
-      featuring: {
-        label: (a: SearchTrackFeaturingLabelArgs) => `Songs featuring ${a.name}`,
-      },
-      related: {
-        empty: 'No related songs found.',
-        title: 'Related songs',
       },
     },
     unreleased: {

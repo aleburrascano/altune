@@ -309,7 +309,7 @@ type features struct {
 }
 
 func (a *Module) wireFeatures(ctx context.Context, transport http.RoundTripper) (features, error) {
-	disc, err := search.New(ctx, a.searchWiring.discoveryDeps(ctx, transport))
+	disc, err := search.New(ctx, a.searchWiring.discoveryDeps(transport))
 	if err != nil {
 		return features{}, fmt.Errorf("discovery: %w", err)
 	}
@@ -322,15 +322,11 @@ func (a *Module) wireFeatures(ctx context.Context, transport http.RoundTripper) 
 	if err := a.applyStartupSwitches(ctx); err != nil {
 		return features{}, fmt.Errorf("startup switches: %w", err)
 	}
-	playbackModule, err := a.playbackWiring.wirePlayback(cat.trackRepo)
+	playbackModule, err := a.playbackWiring.wirePlayback(cat.trackRepo, transport)
 	if err != nil {
 		return features{}, fmt.Errorf("playback: %w", err)
 	}
-	ownership, err := newOwnershipEnrichment(cat, a.background)
-	if err != nil {
-		return features{}, fmt.Errorf("ownership enrichment: %w", err)
-	}
-	if err := disc.AttachOwnership(ownership); err != nil {
+	if err := disc.AttachOwnership(ownedTracksOf(cat)); err != nil {
 		return features{}, fmt.Errorf("ownership enrichment: %w", err)
 	}
 	return features{discovery: disc, catalog: cat, playback: playbackModule}, nil

@@ -161,7 +161,7 @@ describe('search impressions', () => {
     const madeOnShow = visibility.watchersMade();
 
     fireEvent.change(
-      screen.getByRole('combobox', { name: 'Search for songs, albums and artists' }),
+      screen.getByRole('searchbox', { name: 'Search for songs, albums and artists' }),
       {
         target: { value: 'first ligh' },
       },

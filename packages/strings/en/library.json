@@ -39,7 +39,11 @@
     }
   },
   "library.loading.status": "Loading…",
-  "library.loadMore.action": "Load more",
+  "library.loadMore.action": {
+    "text": "Load more",
+    "platforms": ["web"],
+    "why": "An iOS library list asks its next page when its last row appears, with no button"
+  },
   "library.back.action": {
     "text": "Back",
     "platforms": ["web"],

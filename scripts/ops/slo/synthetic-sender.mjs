@@ -13,7 +13,7 @@ const DEFAULT_CATALOG = join(ROOT, 'spec/events/catalog.json');
 const OPEN_TABLE = 'open_client_events';
 const ROUTES = {
   client_events: '/v1/telemetry/events',
-  search_events: '/v1/discovery/events',
+  search_events: '/v1/search/events',
   [OPEN_TABLE]: '/v1/public/telemetry/events',
 };
 const PROBES = {
