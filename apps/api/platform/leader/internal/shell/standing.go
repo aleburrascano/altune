@@ -8,14 +8,25 @@ import (
 
 type standing interface {
 	leadership() core.Leadership
+	heldSession() ports.LockSession
 	next(to core.Leadership, won ports.LockSession) (standing, moved)
 }
 
-type moved struct {
-	began    bool
-	ended    bool
-	detached ports.LockSession
-}
+type moved uint8
+
+const (
+	stayed moved = iota
+	termBegan
+	termEnded
+	holdLost
+	termEndedAndHoldLost
+)
+
+func (m moved) began() bool { return m == termBegan }
+
+func (m moved) ended() bool { return m == termEnded || m == termEndedAndHoldLost }
+
+func (m moved) lostHold() bool { return m == holdLost || m == termEndedAndHoldLost }
 
 type hold struct {
 	session   ports.LockSession
@@ -39,43 +50,37 @@ func (l leading) leadership() core.Leadership { return core.LeadingSince(l.heldS
 
 func (s standby) next(to core.Leadership, won ports.LockSession) (standing, moved) {
 	if to.Phase() != core.Settling {
-		return s, moved{}
+		return s, stayed
 	}
-	return settling{hold{session: won, heldSince: to.HeldSince()}}, moved{}
+	return settling{hold{session: won, heldSince: to.HeldSince()}}, stayed
 }
 
 func (s settling) next(to core.Leadership, _ ports.LockSession) (standing, moved) {
 	switch to.Phase() {
 	case core.Standby:
-		return standby{}, moved{detached: s.session}
+		return standby{}, holdLost
 	case core.Settling:
-		return s, moved{}
+		return s, stayed
 	case core.Leading:
-		return leading{hold: s.hold, term: newTerm()}, moved{began: true}
+		return leading{hold: s.hold, term: newTerm()}, termBegan
 	}
-	return s, moved{}
+	return s, stayed
 }
 
 func (l leading) next(to core.Leadership, _ ports.LockSession) (standing, moved) {
 	switch to.Phase() {
 	case core.Standby:
 		l.term.end()
-		return standby{}, moved{ended: true, detached: l.session}
+		return standby{}, termEndedAndHoldLost
 	case core.Settling:
 		l.term.end()
-		return settling{l.hold}, moved{ended: true}
+		return settling{l.hold}, termEnded
 	case core.Leading:
-		return l, moved{}
+		return l, stayed
 	}
-	return l, moved{}
+	return l, stayed
 }
 
-func sessionOf(s standing) ports.LockSession {
-	switch s := s.(type) {
-	case settling:
-		return s.session
-	case leading:
-		return s.session
-	}
-	return nil
-}
+func (standby) heldSession() ports.LockSession { return nil }
+
+func (h hold) heldSession() ports.LockSession { return h.session }

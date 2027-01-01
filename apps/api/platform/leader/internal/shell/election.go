@@ -203,21 +203,37 @@ func (e *Election) reportAcquireError(base context.Context, stage string, err er
 func (e *Election) move(ev core.Event, won ports.LockSession) moved {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	to := e.standing.leadership().Next(ev, e.now(), e.interval)
-	next, m := e.standing.next(to, won)
-	if m.began {
-		close(e.termBegins)
-		e.termBegins = make(chan struct{})
-	}
-	if m.ended {
-		e.counters.termEnds.Add(1)
-	}
-	e.standing = next
+	m, _ := e.moveLocked(ev, won)
 	return m
 }
 
+func (e *Election) loseHold() ports.LockSession {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	m, before := e.moveLocked(core.Lost, nil)
+	if !m.lostHold() {
+		return nil
+	}
+	return before.heldSession()
+}
+
+func (e *Election) moveLocked(ev core.Event, won ports.LockSession) (moved, standing) {
+	before := e.standing
+	to := before.leadership().Next(ev, e.now(), e.interval)
+	next, m := before.next(to, won)
+	if m.began() {
+		close(e.termBegins)
+		e.termBegins = make(chan struct{})
+	}
+	if m.ended() {
+		e.counters.termEnds.Add(1)
+	}
+	e.standing = next
+	return m, before
+}
+
 func (e *Election) settle(ctx context.Context) {
-	if !e.move(core.Verified, nil).began {
+	if !e.move(core.Verified, nil).began() {
 		return
 	}
 	e.logger.InfoContext(ctx, "leader.term_started", "lock_key", e.key)
@@ -225,7 +241,7 @@ func (e *Election) settle(ctx context.Context) {
 
 func (e *Election) verify(base context.Context) {
 	e.mu.RLock()
-	session := sessionOf(e.standing)
+	session := e.standing.heldSession()
 	e.mu.RUnlock()
 	ctx, cancel := e.operationContext(base)
 	defer cancel()
@@ -243,7 +259,7 @@ func (e *Election) verify(base context.Context) {
 }
 
 func (e *Election) release(base context.Context) {
-	session := e.move(core.Lost, nil).detached
+	session := e.loseHold()
 	if session == nil {
 		return
 	}
