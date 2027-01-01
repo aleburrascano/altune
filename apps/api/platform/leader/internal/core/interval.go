@@ -2,10 +2,15 @@ package core
 
 import (
 	"fmt"
+	"math"
 	"time"
 )
 
-const MaxInterval = time.Hour
+const (
+	halfIntervalsPerSettle = 5
+
+	maxInterval = time.Duration(math.MaxInt64) / halfIntervalsPerSettle * 2
+)
 
 type Interval struct{ length time.Duration }
 
@@ -13,7 +18,7 @@ func NewInterval(length time.Duration) (Interval, error) {
 	if length <= 0 {
 		return Interval{}, fmt.Errorf("%w (got %v)", ErrIntervalTooLow, length)
 	}
-	if length > MaxInterval {
+	if length > maxInterval {
 		return Interval{}, fmt.Errorf("%w (got %v)", ErrIntervalTooHigh, length)
 	}
 	return Interval{length: length}, nil
