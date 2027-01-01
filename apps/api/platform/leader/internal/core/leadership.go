@@ -38,37 +38,51 @@ func LeadingSince(heldSince time.Time) Leadership {
 	return Leadership{phase: Leading, heldSince: heldSince}
 }
 
+type guard uint8
+
+const (
+	always guard = iota
+	settled
+)
+
+func (g guard) holds(l Leadership, at time.Time, interval Interval) bool {
+	if g == settled {
+		return at.Sub(l.heldSince) >= interval.Settle()
+	}
+	return true
+}
+
+type move struct {
+	from  Phase
+	event Event
+	guard guard
+	to    Phase
+}
+
+var moves = [...]move{
+	{from: Standby, event: Won, guard: always, to: Settling},
+	{from: Settling, event: Verified, guard: settled, to: Leading},
+	{from: Settling, event: Lost, guard: always, to: Standby},
+	{from: Leading, event: Lost, guard: always, to: Standby},
+	{from: Leading, event: Halted, guard: always, to: Settling},
+	{from: Standby, event: Lost, guard: always, to: Standby},
+}
+
 func (l Leadership) Next(ev Event, at time.Time, interval Interval) Leadership {
-	switch ev {
-	case Won:
-		return l.won(at)
-	case Verified:
-		return l.verified(at, interval)
-	case Lost:
-		return Leadership{}
-	case Halted:
-		return l.halted()
+	for _, m := range moves {
+		if m.from == l.phase && m.event == ev && m.guard.holds(l, at, interval) {
+			return l.enter(m.to, at)
+		}
 	}
 	return l
 }
 
-func (l Leadership) won(at time.Time) Leadership {
-	if l.phase != Standby {
-		return l
+func (l Leadership) enter(to Phase, at time.Time) Leadership {
+	switch {
+	case to == Standby:
+		return Leadership{}
+	case !l.Holding():
+		return Leadership{phase: to, heldSince: at}
 	}
-	return SettlingSince(at)
-}
-
-func (l Leadership) verified(at time.Time, interval Interval) Leadership {
-	if l.phase != Settling || at.Sub(l.heldSince) < interval.Settle() {
-		return l
-	}
-	return LeadingSince(l.heldSince)
-}
-
-func (l Leadership) halted() Leadership {
-	if l.phase != Leading {
-		return l
-	}
-	return SettlingSince(l.heldSince)
+	return Leadership{phase: to, heldSince: l.heldSince}
 }
