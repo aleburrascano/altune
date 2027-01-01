@@ -1,107 +1,118 @@
 package shell_test
 
 import (
-	"altune/api/platform/leader/internal/core"
-	"altune/api/platform/leader/internal/ports"
-	"altune/api/platform/leader/internal/shell"
+	"altune/api/platform/leader/leadertest"
+	"altune/api/shared/clock"
+	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
-var (
-	phaseWonAt    = time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
-	phaseInterval = mustPhaseInterval(time.Second)
-	settled       = phaseWonAt.Add(phaseInterval.Settle())
-)
+func TestElection_WonLockSettlesBeforeLeadership(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const interval = 200 * time.Millisecond
+		session := newSession()
+		e := startElection(t, leadertest.Deps(storeOf(session).locks(), every(interval)))
+		session.locked.wait(t, "winning the lock")
+		won := clock.Now()
 
-func mustPhaseInterval(length time.Duration) core.Interval {
-	i, err := core.NewInterval(length)
-	if err != nil {
-		panic(err)
-	}
-	return i
-}
-
-func won() shell.Move { return shell.Move{Event: core.Won, At: phaseWonAt} }
-
-func leadUp() []shell.Move { return []shell.Move{won(), {Event: core.Verified, At: settled}} }
-
-func then(before []shell.Move, ev core.Event, at time.Time) []shell.Move {
-	return append(before, shell.Move{Event: ev, At: at})
-}
-
-type wantStep struct {
-	phase    core.Phase
-	holds    bool
-	began    bool
-	ended    bool
-	detached bool
-	term     bool
-}
-
-func TestStanding_EveryPhaseChangeCarriesOnlyWhatItsPhaseHas(t *testing.T) {
-	cases := []struct {
-		name  string
-		moves []shell.Move
-		want  wantStep
-	}{
-		{"standby + Won settles with the won session", []shell.Move{won()}, wantStep{phase: core.Settling, holds: true}},
-		{"standby + Verified stays standby", []shell.Move{{Event: core.Verified, At: settled}}, wantStep{phase: core.Standby}},
-		{"standby + Lost stays standby", []shell.Move{{Event: core.Lost, At: settled}}, wantStep{phase: core.Standby}},
-		{"standby + Halted stays standby", []shell.Move{{Event: core.Halted, At: settled}}, wantStep{phase: core.Standby}},
-		{"settling + Won stays settling", then([]shell.Move{won()}, core.Won, settled), wantStep{phase: core.Settling, holds: true}},
-		{"settling + Verified inside the window stays settling", then([]shell.Move{won()}, core.Verified, settled.Add(-time.Nanosecond)), wantStep{phase: core.Settling, holds: true}},
-		{"settling + Verified at the window's end begins a term", leadUp(), wantStep{phase: core.Leading, holds: true, began: true, term: true}},
-		{"settling + Lost detaches the session", then([]shell.Move{won()}, core.Lost, settled), wantStep{phase: core.Standby, detached: true}},
-		{"settling + Halted stays settling", then([]shell.Move{won()}, core.Halted, settled), wantStep{phase: core.Settling, holds: true}},
-		{"leading + Won keeps the term", then(leadUp(), core.Won, settled), wantStep{phase: core.Leading, holds: true, term: true}},
-		{"leading + Verified keeps the term", then(leadUp(), core.Verified, settled.Add(time.Second)), wantStep{phase: core.Leading, holds: true, term: true}},
-		{"leading + Lost ends the term and detaches the session", then(leadUp(), core.Lost, settled), wantStep{phase: core.Standby, ended: true, detached: true}},
-		{"leading + Halted ends the term and keeps the session for release", then(leadUp(), core.Halted, settled), wantStep{phase: core.Settling, holds: true, ended: true}},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			session := newSession()
-			steps := shell.WalkPhases(t.Context(), phaseInterval, session, tc.moves...)
-			checkStep(t, steps[len(steps)-1], session, tc.want)
-			checkTermsOfEarlierSteps(t, steps)
-		})
-	}
-}
-
-func checkStep(t *testing.T, got shell.Step, session ports.LockSession, want wantStep) {
-	t.Helper()
-	if got.Phase != want.phase {
-		t.Errorf("phase = %v, want %v", got.Phase, want.phase)
-	}
-	if holds := got.Session == session; holds != want.holds || (!want.holds && got.Session != nil) {
-		t.Errorf("holds session %v (%v), want holding %v", holds, got.Session, want.holds)
-	}
-	if want.holds && !got.HeldSince.Equal(phaseWonAt) {
-		t.Errorf("held since %v, want %v, when the lock was won", got.HeldSince, phaseWonAt)
-	}
-	if got.Began != want.began || got.Ended != want.ended {
-		t.Errorf("began %v ended %v, want began %v ended %v", got.Began, got.Ended, want.began, want.ended)
-	}
-	if detached := got.Detached == session; detached != want.detached || (!want.detached && got.Detached != nil) {
-		t.Errorf("detached %v (%v), want detached %v", detached, got.Detached, want.detached)
-	}
-	if hasTerm := got.TermJob != nil; hasTerm != want.term {
-		t.Errorf("has a term %v, want %v", hasTerm, want.term)
-	}
-}
-
-func checkTermsOfEarlierSteps(t *testing.T, steps []shell.Step) {
-	t.Helper()
-	last := steps[len(steps)-1]
-	for i, step := range steps[:len(steps)-1] {
-		if step.TermJob == nil {
-			continue
+		if _, _, ok := e.LeaderContext(t.Context()); ok {
+			t.Fatal("LeaderContext issued inside the settle window")
 		}
-		cancelled := errors.Is(step.TermJob(), core.ErrLeadershipLost)
-		if want := last.Ended; cancelled != want {
-			t.Errorf("a job of the term of step %d: cancelled with ErrLeadershipLost %v, want %v (cause %v)", i, cancelled, want, step.TermJob())
+		if !awaitLeader(t, e, 5*time.Second) {
+			t.Fatal("election never settled into leadership after winning the lock")
 		}
-	}
+
+		if settled := clock.Now().Sub(won); settled <= predecessorDetectionIntervals*interval {
+			t.Fatalf("leadership came %v after the lock, want longer than the predecessor's %v detection window", settled, predecessorDetectionIntervals*interval)
+		}
+		if !isLeader(t, e) {
+			t.Fatal("a settled leader was refused a LeaderContext")
+		}
+	})
+}
+
+func TestElection_RegainsLeadershipAfterALostHold(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		session := newSession()
+		e := startLeader(t, leadertest.Deps(storeOf(session).locks(), every(fastInterval)))
+		session.fail(errors.New("session terminated"))
+		session.releasedAt.wait(t, "releasing the dead session")
+
+		session.heal()
+
+		if !awaitLeader(t, e, 5*time.Second) || !isLeader(t, e) {
+			t.Fatal("no second term after the lock was free again")
+		}
+		if c := e.Counters(); c.Wins != 2 || c.HoldsLost != 1 || c.TermEnds != 1 {
+			t.Fatalf("counters = %+v, want a second win after one lost hold that ended one term", c)
+		}
+	})
+}
+
+func TestElection_AwaitAnswersALeaderAtOnceEvenOnAContextThatHasEnded(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := startLeader(t, leadertest.Deps(storeOf(newSession()).locks(), every(fastInterval)))
+		ended, cancel := context.WithCancel(t.Context())
+		cancel()
+
+		for call := range 20 {
+			if !e.Await(ended) {
+				t.Fatalf("Await call %d on a leader with an ended context = false, want true: it leads now", call+1)
+			}
+		}
+	})
+}
+
+func TestElection_AwaitWaitsForTheNextTermOnceATermHasEnded(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		session := newSession()
+		e := startLeader(t, leadertest.Deps(storeOf(session).locks(), every(fastInterval)))
+		session.fail(errors.New("session terminated"))
+		session.releasedAt.wait(t, "releasing the dead session")
+
+		if awaitLeader(t, e, time.Second) {
+			t.Fatal("Await said leader after the term ended, while LeaderContext refuses")
+		}
+		session.heal()
+		if !awaitLeader(t, e, 5*time.Second) {
+			t.Fatal("Await did not see the second term")
+		}
+	})
+}
+
+func TestElection_WhenItsStartContextEndsTheTermEndsAndTheLockWaitsForShutdown(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		session := newSession()
+		e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(fastInterval)))
+		startCtx, stopServing := context.WithCancel(t.Context())
+		e.Start(startCtx)
+		if !awaitLeader(t, e, time.Minute) {
+			t.Fatal("election never settled into leadership")
+		}
+		job, release, ok := e.LeaderContext(t.Context())
+		if !ok {
+			t.Fatal("the leader was refused a LeaderContext")
+		}
+		defer release()
+
+		stopServing()
+		synctest.Wait()
+
+		if job.Err() == nil || !errors.Is(context.Cause(job), leadertest.ErrLeadershipLost) {
+			t.Errorf("a job context still runs after the loop that verifies the lock stopped: err %v, cause %v", job.Err(), context.Cause(job))
+		}
+		if isLeader(t, e) {
+			t.Error("LeaderContext is still granted after the loop that verifies the lock stopped")
+		}
+		if calls := session.callsMade(); calls.unlocks != 0 {
+			t.Errorf("the lock was given back before Shutdown: %+v", calls)
+		}
+		e.Shutdown(t.Context())
+		if calls := session.callsMade(); calls.unlocks != 1 || calls.releases != 1 {
+			t.Errorf("Shutdown after the loop stopped made %+v, want one unlock and one release", calls)
+		}
+	})
 }
