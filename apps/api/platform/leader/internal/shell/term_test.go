@@ -3,6 +3,7 @@ package shell_test
 import (
 	"altune/api/platform/leader"
 	"altune/api/platform/leader/leadertest"
+	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/timingtest"
 	"context"
@@ -10,6 +11,7 @@ import (
 	"runtime"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -17,52 +19,52 @@ import (
 )
 
 func TestElection_SessionDeathCancelsInFlightLeaderContext(t *testing.T) {
-	conn := newSession()
-	e := startLeader(t, storeOf(conn).locks(), fastInterval)
-	jobCtx, release, ok := e.LeaderContext(t.Context())
-	if !ok {
-		t.Fatal("settled leader was refused a LeaderContext")
-	}
-	defer release()
+	synctest.Test(t, func(t *testing.T) {
+		conn := newSession()
+		e := startLeader(t, storeOf(conn).locks(), fastInterval)
+		jobCtx, release, ok := e.LeaderContext(t.Context())
+		if !ok {
+			t.Fatal("settled leader was refused a LeaderContext")
+		}
+		defer release()
 
-	conn.fail(errors.New("session terminated"))
+		conn.fail(errors.New("session terminated"))
 
-	select {
-	case <-jobCtx.Done():
-	case <-timingtest.After(2 * time.Second):
-		t.Fatal("in-flight job context survived the loss of leadership")
-	}
-	if cause := context.Cause(jobCtx); !errors.Is(cause, leadertest.ErrLeadershipLost) {
-		t.Fatalf("job context cause = %v, want ErrLeadershipLost", cause)
-	}
-	if _, _, ok := e.LeaderContext(t.Context()); ok {
-		t.Fatal("a LeaderContext was issued after the term ended")
-	}
+		waitFor(t, jobCtx.Done(), 2*time.Second, "the end of the in-flight job context after the loss of leadership")
+		if cause := context.Cause(jobCtx); !errors.Is(cause, leadertest.ErrLeadershipLost) {
+			t.Fatalf("job context cause = %v, want ErrLeadershipLost", cause)
+		}
+		if _, _, ok := e.LeaderContext(t.Context()); ok {
+			t.Fatal("a LeaderContext was issued after the term ended")
+		}
+	})
 }
 
 func TestElection_ReleasedLeaderContextEndsOnlyThatJob(t *testing.T) {
-	e := startLeader(t, storeOf(newSession()).locks(), fastInterval)
+	synctest.Test(t, func(t *testing.T) {
+		e := startLeader(t, storeOf(newSession()).locks(), fastInterval)
 
-	jobCtx, release, ok := e.LeaderContext(t.Context())
-	if !ok {
-		t.Fatal("settled leader was refused a LeaderContext")
-	}
-	otherCtx, releaseOther, ok := e.LeaderContext(t.Context())
-	if !ok {
-		t.Fatal("settled leader was refused a second LeaderContext")
-	}
-	defer releaseOther()
-	release()
+		jobCtx, release, ok := e.LeaderContext(t.Context())
+		if !ok {
+			t.Fatal("settled leader was refused a LeaderContext")
+		}
+		otherCtx, releaseOther, ok := e.LeaderContext(t.Context())
+		if !ok {
+			t.Fatal("settled leader was refused a second LeaderContext")
+		}
+		defer releaseOther()
+		release()
 
-	if !errors.Is(context.Cause(jobCtx), context.Canceled) {
-		t.Fatalf("released context cause = %v, want context.Canceled", context.Cause(jobCtx))
-	}
-	if otherCtx.Err() != nil {
-		t.Fatalf("releasing one job context ended another: %v", context.Cause(otherCtx))
-	}
-	if !isLeader(t, e) {
-		t.Fatal("releasing one job context ended the whole term")
-	}
+		if !errors.Is(context.Cause(jobCtx), context.Canceled) {
+			t.Fatalf("released context cause = %v, want context.Canceled", context.Cause(jobCtx))
+		}
+		if otherCtx.Err() != nil {
+			t.Fatalf("releasing one job context ended another: %v", context.Cause(otherCtx))
+		}
+		if !isLeader(t, e) {
+			t.Fatal("releasing one job context ended the whole term")
+		}
+	})
 }
 
 func heapInUse() uint64 {
@@ -73,41 +75,45 @@ func heapInUse() uint64 {
 }
 
 func TestElection_ReleasedLeaderContextsLeaveNothingHeldForTheTerm(t *testing.T) {
-	const contexts = 50_000
-	const allowedGrowth = 1 << 20
-	e := startLeader(t, storeOf(newSession()).locks(), fastInterval)
-	before := heapInUse()
+	synctest.Test(t, func(t *testing.T) {
+		const contexts = 50_000
+		const allowedGrowth = 1 << 20
+		e := startLeader(t, storeOf(newSession()).locks(), fastInterval)
+		before := heapInUse()
 
-	for range contexts {
-		_, release, ok := e.LeaderContext(t.Context())
-		if !ok {
-			t.Fatal("a settled leader was refused a LeaderContext")
+		for range contexts {
+			_, release, ok := e.LeaderContext(t.Context())
+			if !ok {
+				t.Fatal("a settled leader was refused a LeaderContext")
+			}
+			release()
 		}
-		release()
-	}
 
-	if grown := int64(heapInUse()) - int64(before); grown > allowedGrowth {
-		t.Fatalf("issuing and releasing %d leader contexts left %d bytes held by the term, want at most %d", contexts, grown, allowedGrowth)
-	}
+		if grown := int64(heapInUse()) - int64(before); grown > allowedGrowth {
+			t.Fatalf("issuing and releasing %d leader contexts left %d bytes held by the term, want at most %d", contexts, grown, allowedGrowth)
+		}
+	})
 }
 
 func TestElection_ARefusedLeaderContextIsAlreadyEndedAndSafeToRelease(t *testing.T) {
-	standbyConn := newSession()
-	standbyConn.lockLost = true
-	standby := startElection(t, storeOf(standbyConn).locks(), fastInterval)
+	synctest.Test(t, func(t *testing.T) {
+		standbyConn := newSession()
+		standbyConn.lockLost = true
+		standby := startElection(t, storeOf(standbyConn).locks(), fastInterval)
 
-	ctx, release, ok := standby.LeaderContext(t.Context())
+		ctx, release, ok := standby.LeaderContext(t.Context())
 
-	if ok {
-		t.Fatal("a standby was handed a LeaderContext")
-	}
-	if ctx == nil || release == nil {
-		t.Fatalf("a refused LeaderContext handed out ctx %v and release %v, want an ended context and a release that can be called", ctx, release)
-	}
-	release()
-	if ctx.Err() == nil {
-		t.Fatal("a refused LeaderContext is live, so a caller that skips ok would run as leader")
-	}
+		if ok {
+			t.Fatal("a standby was handed a LeaderContext")
+		}
+		if ctx == nil || release == nil {
+			t.Fatalf("a refused LeaderContext handed out ctx %v and release %v, want an ended context and a release that can be called", ctx, release)
+		}
+		release()
+		if ctx.Err() == nil {
+			t.Fatal("a refused LeaderContext is live, so a caller that skips ok would run as leader")
+		}
+	})
 }
 
 type issuedContext struct {
@@ -135,10 +141,29 @@ func issueUntil(e *leader.Election, parent context.Context, stop <-chan struct{}
 	}
 }
 
+const manualInterval = time.Hour
+
+func startOnAManualClock(t *testing.T, locks leader.LockStore) (*leader.Election, *clocktest.Manual) {
+	t.Helper()
+	manual := clocktest.NewManual(time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC))
+	e, err := leader.New(leader.Deps{Locks: locks, Key: testKey, Interval: manualInterval, Now: manual.Func(), NewTimer: manual.Timer(), NewTicker: manual.Ticker()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Start(t.Context())
+	t.Cleanup(func() { e.Shutdown(timingtest.CleanupContext(t)) })
+	manual.BlockUntil(t, 1)
+	return e, manual
+}
+
 func TestElection_LeaderContextsIssuedWhileTheTermEndsAreAllEnded(t *testing.T) {
 	const callers, keptByEach = 8, 64
 	conn := newSession()
-	e := startLeader(t, storeOf(conn).locks(), fastInterval)
+	e, manual := startOnAManualClock(t, storeOf(conn).locks())
+	manual.Advance(3 * manualInterval)
+	if !e.Await(t.Context()) {
+		t.Fatal("election never settled into leadership")
+	}
 	stop := make(chan struct{})
 	kept := make(chan []issuedContext, callers)
 	for range callers {
@@ -146,7 +171,8 @@ func TestElection_LeaderContextsIssuedWhileTheTermEndsAreAllEnded(t *testing.T) 
 	}
 
 	conn.fail(errors.New("session terminated"))
-	conn.releasedAt.wait(t, 2*time.Second, "releasing the dead session")
+	manual.Advance(manualInterval)
+	<-conn.releasedAt.ch
 	close(stop)
 
 	var all []issuedContext
@@ -164,22 +190,24 @@ func TestElection_LeaderContextsIssuedWhileTheTermEndsAreAllEnded(t *testing.T) 
 }
 
 func TestElection_ShutdownCancelsIssuedLeaderContexts(t *testing.T) {
-	e := newElection(t, storeOf(newSession()).locks(), fastInterval)
-	e.Start(t.Context())
-	if !awaitLeader(t, e, 5*time.Second) {
-		t.Fatal("election never settled into leadership")
-	}
-	jobCtx, release, ok := e.LeaderContext(t.Context())
-	if !ok {
-		t.Fatal("settled leader was refused a LeaderContext")
-	}
-	defer release()
+	synctest.Test(t, func(t *testing.T) {
+		e := newElection(t, storeOf(newSession()).locks(), fastInterval)
+		e.Start(t.Context())
+		if !awaitLeader(t, e, 5*time.Second) {
+			t.Fatal("election never settled into leadership")
+		}
+		jobCtx, release, ok := e.LeaderContext(t.Context())
+		if !ok {
+			t.Fatal("settled leader was refused a LeaderContext")
+		}
+		defer release()
 
-	e.Shutdown(t.Context())
+		e.Shutdown(t.Context())
 
-	if cause := context.Cause(jobCtx); !errors.Is(cause, leadertest.ErrLeadershipLost) {
-		t.Fatalf("job context cause after shutdown = %v, want ErrLeadershipLost", cause)
-	}
+		if cause := context.Cause(jobCtx); !errors.Is(cause, leadertest.ErrLeadershipLost) {
+			t.Fatalf("job context cause after shutdown = %v, want ErrLeadershipLost", cause)
+		}
+	})
 }
 
 func TestElection_SessionKilledMidJob_StaleWriteNotApplied(t *testing.T) {
@@ -251,14 +279,6 @@ func terminateLockHolder(t *testing.T, admin *pgxpool.Pool) {
 	if err != nil || !killed {
 		t.Fatalf("could not terminate the lock-holding session (killed=%v): %v", killed, err)
 	}
-	timingtest.Until(t, 2*time.Second, "the advisory lock to be released after its session was terminated", func() bool {
-		var held bool
-		err := admin.QueryRow(t.Context(), `
-			select exists(select 1 from pg_locks
-			where locktype = 'advisory' and granted and objsubid = 1
-			  and ((classid::bigint << 32) | objid::bigint) = $1)`, int64(testKey)).Scan(&held)
-		return err == nil && !held
-	})
 }
 
 func firstAcquireOnly(acquire acquireFunc) acquireFunc {
