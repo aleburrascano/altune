@@ -5,7 +5,10 @@ import (
 	"fmt"
 )
 
-var ErrLeadershipLost = errors.New("leader: leadership lost")
+var (
+	ErrLeadershipLost = errors.New("leader: leadership lost")
+	ErrNotLeader      = errors.New("leader: this instance is not the leader")
+)
 
 var (
 	ErrLocksRequired   = errors.New("an election needs a lock store")

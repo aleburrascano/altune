@@ -3,11 +3,8 @@ package shell
 import (
 	"altune/api/platform/leader/internal/core"
 	"context"
-	"errors"
 	"sync"
 )
-
-var errNotLeader = errors.New("leader: this instance is not the leader")
 
 type contextID uint64
 
@@ -51,6 +48,6 @@ func (t *term) end() {
 
 func refused(parent context.Context) (ctx context.Context, release context.CancelFunc, ok bool) {
 	ctx, cancel := context.WithCancelCause(parent)
-	cancel(errNotLeader)
+	cancel(core.ErrNotLeader)
 	return ctx, func() { cancel(context.Canceled) }, false
 }
