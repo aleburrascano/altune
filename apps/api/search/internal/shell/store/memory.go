@@ -6,6 +6,7 @@ import (
 	"altune/api/shared/logging"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"time"
@@ -69,6 +70,9 @@ func (m *Memory) Recall(ctx context.Context, copies findcore.Copies) (findcore.C
 	readCtx, cancel := context.WithTimeout(ctx, m.d.ReadTimeout)
 	defer cancel()
 	recalled, err := m.d.Facts.Recall(readCtx, keys)
+	if stop := callerStop(ctx); err != nil && stop != nil {
+		return copies, stop
+	}
 	if err != nil {
 		m.d.Logger.WarnContext(ctx, "search.store.recall_failed", slog.Int("keys", len(keys)), slog.String(logging.KeyError, err.Error()))
 		return copies, nil
@@ -108,6 +112,9 @@ func (m *Memory) RecallArtist(ctx context.Context, page artistcore.Page) (artist
 	if err == nil {
 		known.Stored.Appearances, err = m.d.Facts.Appearances(readCtx, page.Channel.ID())
 	}
+	if stop := callerStop(ctx); err != nil && stop != nil {
+		return artistcore.Known{Page: page, Stored: artistcore.Stored{At: known.Stored.At}}, stop
+	}
 	if err != nil {
 		m.d.Logger.WarnContext(ctx, "search.store.recall_artist_failed", slog.Int("keys", len(keys)+1), slog.String(logging.KeyError, err.Error()))
 		return artistcore.Known{Page: page, Stored: artistcore.Stored{At: known.Stored.At}}, nil
@@ -127,6 +134,13 @@ func releaseKeysOf(page artistcore.Page) []storecore.Key {
 	return keys
 }
 
+func callerStop(ctx context.Context) error {
+	if ctx.Err() == nil {
+		return nil
+	}
+	return fmt.Errorf("read the search store: the caller stopped: %w", context.Cause(ctx))
+}
+
 func (m *Memory) RememberArtist(ctx context.Context, view artistcore.View) (artistcore.View, error) {
 	m.queue(ctx, "search.store.remember_artist", artistcore.WantedOf(view))
 	return view, nil
@@ -137,6 +151,9 @@ func (m *Memory) RecallAlbum(ctx context.Context, known albumcore.Known) (albumc
 	readCtx, cancel := context.WithTimeout(ctx, m.d.ReadTimeout)
 	defer cancel()
 	facts, err := m.d.Facts.AlbumFacts(readCtx, known.Page.ID.ExternalID())
+	if stop := callerStop(ctx); err != nil && stop != nil {
+		return known, stop
+	}
 	if err != nil {
 		m.d.Logger.WarnContext(ctx, "search.store.recall_album_failed", slog.String(logging.KeyError, err.Error()))
 		return known, nil
