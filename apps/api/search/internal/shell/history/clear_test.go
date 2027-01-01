@@ -2,7 +2,6 @@ package history_test
 
 import (
 	"altune/api/search/internal/adapters/memory"
-	"altune/api/search/internal/core"
 	shellhistory "altune/api/search/internal/shell/history"
 	"altune/api/shared/clock"
 	"altune/api/shared/clock/clocktest"
@@ -74,7 +73,7 @@ func TestClearer_Clear(t *testing.T) {
 func TestNewClearer_RefusesANilClock(t *testing.T) {
 	svc, err := shellhistory.NewClearer(&memory.FakeHistoryEraser{}, nil)
 
-	if !errors.Is(err, core.ErrHistoryClockRequired) || svc != nil {
+	if !errors.Is(err, shellhistory.ErrHistoryClockRequired) || svc != nil {
 		t.Fatalf("NewClearer(nil clock) = (%v, %v), want history.ErrClockRequired and no service", svc, err)
 	}
 }
@@ -82,7 +81,7 @@ func TestNewClearer_RefusesANilClock(t *testing.T) {
 func TestNewClearer_RefusesAMissingRepository(t *testing.T) {
 	svc, err := shellhistory.NewClearer(nil, clock.Now)
 
-	if svc != nil || !errors.Is(err, core.ErrHistoryCollaboratorRequired) {
+	if svc != nil || !errors.Is(err, shellhistory.ErrHistoryCollaboratorRequired) {
 		t.Fatalf("got (%v, %v), want a refusal wrapping history.ErrCollaboratorRequired", svc, err)
 	}
 }

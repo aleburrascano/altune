@@ -3,7 +3,6 @@ package fansheets_test
 import (
 	"altune/api/platform/outbound"
 	"altune/api/search/internal/adapters/fansheets"
-	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/unreleased"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/logging"
@@ -143,7 +142,7 @@ func newTrackersClient(t *testing.T, httpClient *http.Client, index ports.Tracke
 func TestNewClient_RefusesAMissingIndexCache(t *testing.T) {
 	client, err := fansheets.NewClient((&http.Client{}), testKey, "hub", nil)
 
-	if client != nil || !errors.Is(err, core.ErrTrackerSheetCollaboratorRequired) {
+	if client != nil || !errors.Is(err, fansheets.ErrTrackerSheetCollaboratorRequired) {
 		t.Fatalf("got (%v, %v), want a refusal wrapping fansheets.ErrCollaboratorRequired", client, err)
 	}
 }

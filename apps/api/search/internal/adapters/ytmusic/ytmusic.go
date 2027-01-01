@@ -2,7 +2,6 @@ package ytmusic
 
 import (
 	"altune/api/platform/outbound"
-	"altune/api/search/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/random"
 	"altune/api/shared/resilience"
@@ -35,9 +34,9 @@ type challengePause struct {
 func newChallengePause(constructor string, sleep clock.Sleeper, jitter random.Unit) (challengePause, error) {
 	switch {
 	case sleep == nil:
-		return challengePause{}, fmt.Errorf("%s: %w", constructor, core.ErrSleeperRequired)
+		return challengePause{}, fmt.Errorf("%s: %w", constructor, ErrSleeperRequired)
 	case jitter == nil:
-		return challengePause{}, fmt.Errorf("%s: %w", constructor, core.ErrJitterRequired)
+		return challengePause{}, fmt.Errorf("%s: %w", constructor, ErrJitterRequired)
 	}
 	return challengePause{sleep: sleep, jitter: jitter}, nil
 }
@@ -89,3 +88,8 @@ func largestYTThumbnail(thumbs []ytmThumbnail) string {
 	}
 	return thumbs[len(thumbs)-1].URL
 }
+
+var (
+	ErrJitterRequired  = errors.New("ytmusic: the adapter needs a jitter source")
+	ErrSleeperRequired = errors.New("ytmusic: the adapter needs a sleeper")
+)

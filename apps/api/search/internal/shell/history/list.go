@@ -1,7 +1,6 @@
 package history
 
 import (
-	"altune/api/search/internal/core"
 	historycore "altune/api/search/internal/core/history"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/ids"
@@ -17,7 +16,7 @@ type Lister struct {
 
 func NewLister(repo ports.HistoryReader) (*Lister, error) {
 	if repo == nil {
-		return nil, core.ErrHistoryCollaboratorRequired
+		return nil, ErrHistoryCollaboratorRequired
 	}
 	return &Lister{repo: repo}, nil
 }

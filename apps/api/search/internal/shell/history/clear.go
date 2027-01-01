@@ -1,7 +1,6 @@
 package history
 
 import (
-	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -21,10 +20,10 @@ type Clearer struct {
 
 func NewClearer(repo ports.HistoryEraser, now clock.Func) (*Clearer, error) {
 	if repo == nil {
-		return nil, core.ErrHistoryCollaboratorRequired
+		return nil, ErrHistoryCollaboratorRequired
 	}
 	if now == nil {
-		return nil, core.ErrHistoryClockRequired
+		return nil, ErrHistoryClockRequired
 	}
 	return &Clearer{repo: repo, now: now}, nil
 }

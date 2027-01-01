@@ -2,7 +2,6 @@ package history_test
 
 import (
 	"altune/api/search/internal/adapters/memory"
-	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/history"
 	shellhistory "altune/api/search/internal/shell/history"
@@ -19,7 +18,7 @@ import (
 )
 
 func TestNewRecorder_RefusesAMissingRepository(t *testing.T) {
-	if _, err := shellhistory.NewRecorder(nil, clock.Now, ids.Real); !errors.Is(err, core.ErrHistoryCollaboratorRequired) {
+	if _, err := shellhistory.NewRecorder(nil, clock.Now, ids.Real); !errors.Is(err, shellhistory.ErrHistoryCollaboratorRequired) {
 		t.Fatalf("err = %v, want history.ErrCollaboratorRequired", err)
 	}
 }
@@ -148,7 +147,7 @@ func TestRecorder_TrimsTheHistoryToItsRing(t *testing.T) {
 func TestNewRecorder_RefusesANilClock(t *testing.T) {
 	svc, err := shellhistory.NewRecorder(&memory.FakeHistoryWriter{}, nil, ids.Real)
 
-	if !errors.Is(err, core.ErrHistoryClockRequired) || svc != nil {
+	if !errors.Is(err, shellhistory.ErrHistoryClockRequired) || svc != nil {
 		t.Fatalf("NewRecorder(nil clock) = (%v, %v), want history.ErrClockRequired and no service", svc, err)
 	}
 }
@@ -156,7 +155,7 @@ func TestNewRecorder_RefusesANilClock(t *testing.T) {
 func TestNewRecorder_RefusesANilIDSource(t *testing.T) {
 	svc, err := shellhistory.NewRecorder(&memory.FakeHistoryWriter{}, clock.Now, nil)
 
-	if !errors.Is(err, core.ErrHistoryIDSourceRequired) || svc != nil {
+	if !errors.Is(err, shellhistory.ErrHistoryIDSourceRequired) || svc != nil {
 		t.Fatalf("NewRecorder(nil id source) = (%v, %v), want history.ErrIDSourceRequired and no service", svc, err)
 	}
 }

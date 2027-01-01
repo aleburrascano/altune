@@ -1,7 +1,6 @@
 package history
 
 import (
-	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/history"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
@@ -21,13 +20,13 @@ type Recorder struct {
 
 func NewRecorder(repo ports.HistoryWriter, now clock.Func, source ids.Source) (*Recorder, error) {
 	if repo == nil {
-		return nil, core.ErrHistoryCollaboratorRequired
+		return nil, ErrHistoryCollaboratorRequired
 	}
 	if now == nil {
-		return nil, core.ErrHistoryClockRequired
+		return nil, ErrHistoryClockRequired
 	}
 	if source == nil {
-		return nil, core.ErrHistoryIDSourceRequired
+		return nil, ErrHistoryIDSourceRequired
 	}
 	return &Recorder{repo: repo, now: now, source: source}, nil
 }

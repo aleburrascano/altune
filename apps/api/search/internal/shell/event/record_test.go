@@ -32,7 +32,7 @@ func TestNewRecorder_RefusesAMissingCollaborator(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			svc, err := shellevent.NewRecorder(tt.store, tt.feed, clock.Now)
 
-			if svc != nil || !errors.Is(err, core.ErrActivityCollaboratorRequired) {
+			if svc != nil || !errors.Is(err, shellevent.ErrActivityCollaboratorRequired) {
 				t.Fatalf("got (%v, %v), want a refusal wrapping ErrCollaboratorRequired", svc, err)
 			}
 		})
@@ -555,7 +555,7 @@ func TestRecorder_Record_RequiresEventIdForAcquisitionUiAndClientError(t *testin
 func TestNewRecorder_RefusesANilClock(t *testing.T) {
 	svc, err := shellevent.NewRecorder(&memory.FakeEventStore{}, shellevent.NoopActivityFeed{}, nil)
 
-	if svc != nil || !errors.Is(err, core.ErrActivityCollaboratorRequired) {
+	if svc != nil || !errors.Is(err, shellevent.ErrActivityCollaboratorRequired) {
 		t.Fatalf("got (%v, %v), want a refusal wrapping ErrCollaboratorRequired", svc, err)
 	}
 }

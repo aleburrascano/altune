@@ -44,7 +44,7 @@ func TestService_AddNormalizesKey(t *testing.T) {
 func TestNew_RefusesAMissingRepository(t *testing.T) {
 	svc, err := shellfavorite.New(nil)
 
-	if svc != nil || !errors.Is(err, core.ErrFavoritesCollaboratorRequired) {
+	if svc != nil || !errors.Is(err, shellfavorite.ErrFavoritesCollaboratorRequired) {
 		t.Fatalf("got (%v, %v), want a refusal wrapping favorites.ErrCollaboratorRequired", svc, err)
 	}
 }

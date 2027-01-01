@@ -2,7 +2,6 @@ package fansheets
 
 import (
 	"altune/api/platform/outbound"
-	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
@@ -46,7 +45,7 @@ func (NoIndexCache) Set(context.Context, map[string]string, time.Duration) error
 
 func NewClient(liveClient *http.Client, apiKey, hubSheetID string, index ports.TrackerIndexCache) (*Client, error) {
 	if liveClient == nil || index == nil {
-		return nil, core.ErrTrackerSheetCollaboratorRequired
+		return nil, ErrTrackerSheetCollaboratorRequired
 	}
 	own := *liveClient
 	own.Timeout = requestTimeout
@@ -181,3 +180,5 @@ func (c *Client) fetch(ctx context.Context, sheetID string, query url.Values) ([
 	_, body, err := outbound.GetBytesCapped(ctx, c.http, target, maxSheetBytes, outbound.WithHeader(apiKeyHeader, c.apiKey))
 	return body, err
 }
+
+var ErrTrackerSheetCollaboratorRequired = errors.New("tracker sheet client needs its http client and index cache")

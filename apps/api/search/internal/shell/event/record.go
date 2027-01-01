@@ -1,7 +1,6 @@
 package event
 
 import (
-	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/event"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
@@ -23,7 +22,7 @@ type Recorder struct {
 
 func NewRecorder(store ports.EventStore, activity ports.ActivityFeed, now clock.Func) (*Recorder, error) {
 	if store == nil || activity == nil || now == nil {
-		return nil, core.ErrActivityCollaboratorRequired
+		return nil, ErrActivityCollaboratorRequired
 	}
 	return &Recorder{store: store, activity: activity, now: now}, nil
 }
@@ -86,3 +85,5 @@ func (s *Recorder) RecordAnonymousAuthFailure(ctx context.Context, reason, appVe
 	s.activity.EmitActivity(event.InteractionTypeAuthFailed.String())
 	return nil
 }
+
+var ErrActivityCollaboratorRequired = errors.New("record event service needs its event store, activity feed and clock, pass the noop feed to switch the feed off")

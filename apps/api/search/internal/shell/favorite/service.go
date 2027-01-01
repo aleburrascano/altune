@@ -16,7 +16,7 @@ type Service struct {
 
 func New(repo ports.FavoritesRepository) (*Service, error) {
 	if repo == nil {
-		return nil, core.ErrFavoritesCollaboratorRequired
+		return nil, ErrFavoritesCollaboratorRequired
 	}
 	return &Service{repo: repo}, nil
 }
@@ -50,3 +50,5 @@ func (s *Service) List(ctx context.Context, userId ids.UserId) ([]favorite.Favor
 	}
 	return favorites, nil
 }
+
+var ErrFavoritesCollaboratorRequired = errors.New("favorites services need their repository, pass the absent adapter to switch it off")

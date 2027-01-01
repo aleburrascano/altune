@@ -3,7 +3,6 @@ package ytmusic_test
 import (
 	"altune/api/search/internal/adapters/ytmusic"
 	"altune/api/search/internal/contracttest"
-	"altune/api/search/internal/core"
 	"altune/api/shared/clock"
 	"altune/api/shared/random"
 	"altune/api/shared/random/randomtest"
@@ -208,8 +207,8 @@ func TestNewLiveCatalog_RefusesAMissingSleeperOrJitterSource(t *testing.T) {
 		jitter random.Unit
 		want   error
 	}{
-		"sleeper": {nil, random.Real, core.ErrSleeperRequired},
-		"jitter":  {clock.Sleep, nil, core.ErrJitterRequired},
+		"sleeper": {nil, random.Real, ytmusic.ErrSleeperRequired},
+		"jitter":  {clock.Sleep, nil, ytmusic.ErrJitterRequired},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

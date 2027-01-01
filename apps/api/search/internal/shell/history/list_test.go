@@ -2,7 +2,6 @@ package history_test
 
 import (
 	"altune/api/search/internal/adapters/memory"
-	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/history"
 	"altune/api/search/internal/ports"
 	shellhistory "altune/api/search/internal/shell/history"
@@ -123,7 +122,7 @@ func TestLister_List(t *testing.T) {
 func TestNewLister_RefusesAMissingRepository(t *testing.T) {
 	svc, err := shellhistory.NewLister(nil)
 
-	if svc != nil || !errors.Is(err, core.ErrHistoryCollaboratorRequired) {
+	if svc != nil || !errors.Is(err, shellhistory.ErrHistoryCollaboratorRequired) {
 		t.Fatalf("got (%v, %v), want a refusal wrapping history.ErrCollaboratorRequired", svc, err)
 	}
 }
