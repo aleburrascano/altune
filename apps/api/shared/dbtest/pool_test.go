@@ -174,7 +174,9 @@ func TestPool_ANewPackageDropsTestSchemasOlderThanSixHoursAndKeepsRecentOnes(t *
 		}
 	})
 
-	if stdout, stderr, err := childprocess.RunWithTimeout(t.Context(), time.Minute, os.Args[0], "-test.run=^TestPool_ReachesTheIntegrationDatabase$"); err != nil {
+	childCtx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	if stdout, stderr, err := childprocess.RunWithEnv(childCtx, os.Environ(), os.Args[0], "-test.run=^TestPool_ReachesTheIntegrationDatabase$"); err != nil {
 		t.Fatalf("a fresh test process failed: %v\n%s%s", err, stdout, stderr)
 	}
 
