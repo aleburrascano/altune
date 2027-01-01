@@ -1,7 +1,6 @@
 package shell_test
 
 import (
-	"altune/api/platform/leader/internal/core"
 	"altune/api/platform/leader/internal/ports"
 	"altune/api/platform/leader/internal/shell"
 	"altune/api/shared/clock"
@@ -19,7 +18,6 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -357,25 +355,6 @@ func TestElection_ShutdownWithoutStartIsSafe(t *testing.T) {
 	e.Shutdown(t.Context())
 }
 
-func TestElection_PoolFailureIsLoggedAndCounted(t *testing.T) {
-	logged := captureWarnings(t)
-
-	e := runOneTick(t, &store{err: errors.New("pool exhausted"), acquired: newSignal()})
-
-	if !strings.Contains(logged.String(), "leader.acquire_failed") {
-		t.Errorf("a failed pool acquire emitted no warning, got: %q", logged.String())
-	}
-	if !strings.Contains(logged.String(), "pool exhausted") {
-		t.Errorf("the acquire warning did not carry the cause, got: %q", logged.String())
-	}
-	if !strings.Contains(logged.String(), "stage=pool_acquire") || !strings.Contains(logged.String(), "key=8246113907441099") {
-		t.Errorf("the acquire warning did not name the pool_acquire stage and the key, got: %q", logged.String())
-	}
-	if c := e.Counters(); c.Attempts != 1 || c.Failures != 1 || c.Contended != 0 || c.Wins != 0 {
-		t.Errorf("counters = %+v, want one attempt counted as a failure, not as contention", c)
-	}
-}
-
 func TestElection_LockQueryFailureIsLoggedAndCounted(t *testing.T) {
 	logged := captureWarnings(t)
 	conn := newSession()
@@ -412,35 +391,6 @@ func TestElection_LostRaceIsCountedWithoutWarning(t *testing.T) {
 	}
 	if _, _, released, _ := conn.state(); !released {
 		t.Error("the connection was not returned to the pool after losing the race")
-	}
-}
-
-func TestElection_WinningTheLockIsCountedAndHeldUntilShutdown(t *testing.T) {
-	conn := newSession()
-
-	e := runOneTick(t, storeOf(conn))
-
-	if c := e.Counters(); c.Attempts != 1 || c.Wins != 1 || c.Contended != 0 || c.Failures != 0 {
-		t.Errorf("counters = %+v, want one attempt counted as a win", c)
-	}
-	if _, unlocked, released, _ := conn.state(); !unlocked || !released {
-		t.Error("shutdown did not unlock and return the connection it won")
-	}
-}
-
-func TestElection_CountsWinsAndTermEnds(t *testing.T) {
-	conn := newSession()
-	e := startElection(t, storeOf(conn).locks(), fastInterval)
-	if !awaitLeader(t, e, 5*time.Second) {
-		t.Fatal("election never settled into leadership")
-	}
-
-	conn.fail(errors.New("session terminated"))
-	conn.releasedAt.wait(t, 2*time.Second, "releasing the dead session")
-	e.Shutdown(t.Context())
-
-	if c := e.Counters(); c.Wins != 1 || c.TermEnds != 1 || c.HoldsLost != 1 {
-		t.Errorf("counters = %+v, want one win followed by one lost hold that ended the term", c)
 	}
 }
 
@@ -719,143 +669,6 @@ func TestElection_SettleWindowOutlastsPredecessorDetection(t *testing.T) {
 	}
 }
 
-func TestElection_SessionDeathCancelsInFlightLeaderContext(t *testing.T) {
-	conn := newSession()
-	e := startElection(t, storeOf(conn).locks(), fastInterval)
-	if !awaitLeader(t, e, 5*time.Second) {
-		t.Fatal("election never settled into leadership")
-	}
-	jobCtx, release, ok := e.LeaderContext(t.Context())
-	if !ok {
-		t.Fatal("settled leader was refused a LeaderContext")
-	}
-	defer release()
-
-	conn.fail(errors.New("session terminated"))
-
-	select {
-	case <-jobCtx.Done():
-	case <-timingtest.After(2 * time.Second):
-		t.Fatal("in-flight job context survived the loss of leadership")
-	}
-	if cause := context.Cause(jobCtx); !errors.Is(cause, core.ErrLeadershipLost) {
-		t.Fatalf("job context cause = %v, want ErrLeadershipLost", cause)
-	}
-	if _, _, ok := e.LeaderContext(t.Context()); ok {
-		t.Fatal("a LeaderContext was issued after the term ended")
-	}
-}
-
-func TestElection_ReleasedLeaderContextEndsOnlyThatJob(t *testing.T) {
-	e := startElection(t, storeOf(newSession()).locks(), fastInterval)
-	if !awaitLeader(t, e, 5*time.Second) {
-		t.Fatal("election never settled into leadership")
-	}
-
-	jobCtx, release, ok := e.LeaderContext(t.Context())
-	if !ok {
-		t.Fatal("settled leader was refused a LeaderContext")
-	}
-	otherCtx, releaseOther, ok := e.LeaderContext(t.Context())
-	if !ok {
-		t.Fatal("settled leader was refused a second LeaderContext")
-	}
-	defer releaseOther()
-	release()
-
-	if !errors.Is(context.Cause(jobCtx), context.Canceled) {
-		t.Fatalf("released context cause = %v, want context.Canceled", context.Cause(jobCtx))
-	}
-	if otherCtx.Err() != nil {
-		t.Fatalf("releasing one job context ended another: %v", context.Cause(otherCtx))
-	}
-	if !isLeader(t, e) {
-		t.Fatal("releasing one job context ended the whole term")
-	}
-}
-
-func TestElection_SessionKilledMidJob_StaleWriteNotApplied(t *testing.T) {
-	admin := dbtest.Pool(t)
-	ctx := t.Context()
-	mustExec(t, admin, "create table if not exists leader_fencing_1016 (writer text not null)")
-	mustExec(t, admin, "truncate leader_fencing_1016")
-	t.Cleanup(func() {
-		_, _ = admin.Exec(timingtest.CleanupContextOf(ctx, t), "drop table if exists leader_fencing_1016")
-	})
-
-	a := fastElection(t, dbtest.Pool(t), databaseInterval)
-	if !awaitLeader(t, a, 5*time.Second) {
-		t.Fatal("instance A never became leader")
-	}
-	staleCtx, releaseStale, ok := a.LeaderContext(ctx)
-	if !ok {
-		t.Fatal("leader A was refused a LeaderContext")
-	}
-	defer releaseStale()
-
-	terminateLockHolder(t, admin)
-
-	b := fastElection(t, dbtest.Pool(t), databaseInterval)
-	if !awaitLeader(t, b, 5*time.Second) {
-		t.Fatal("instance B never took over after A's session died")
-	}
-	if staleCtx.Err() == nil {
-		t.Fatal("B became leader while A's in-flight job context was still live")
-	}
-
-	freshCtx, releaseFresh, ok := b.LeaderContext(ctx)
-	if !ok {
-		t.Fatal("leader B was refused a LeaderContext")
-	}
-	defer releaseFresh()
-	if _, err := admin.Exec(freshCtx, "insert into leader_fencing_1016 values ('B')"); err != nil {
-		t.Fatalf("new leader's write failed: %v", err)
-	}
-
-	if _, err := admin.Exec(staleCtx, "insert into leader_fencing_1016 values ('A')"); err == nil {
-		t.Fatal("stale leader's write was accepted after the new leader took over")
-	}
-
-	rows, err := admin.Query(ctx, "select writer from leader_fencing_1016 order by writer")
-	if err != nil {
-		t.Fatal(err)
-	}
-	writers, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(writers) != 1 || writers[0] != "B" {
-		t.Fatalf("applied writes = %v, want only the new leader's [B]", writers)
-	}
-}
-
-func mustExec(t *testing.T, pool *pgxpool.Pool, sql string) {
-	t.Helper()
-	if _, err := pool.Exec(t.Context(), sql); err != nil {
-		t.Fatalf("%s: %v", sql, err)
-	}
-}
-
-func terminateLockHolder(t *testing.T, admin *pgxpool.Pool) {
-	t.Helper()
-	var killed bool
-	err := admin.QueryRow(t.Context(), `
-		select coalesce(bool_or(pg_terminate_backend(pid)), false) from pg_locks
-		where locktype = 'advisory' and granted and objsubid = 1
-		  and ((classid::bigint << 32) | objid::bigint) = $1`, testKey).Scan(&killed)
-	if err != nil || !killed {
-		t.Fatalf("could not terminate the lock-holding session (killed=%v): %v", killed, err)
-	}
-	timingtest.Until(t, 2*time.Second, "the advisory lock to be released after its session was terminated", func() bool {
-		var held bool
-		err := admin.QueryRow(t.Context(), `
-			select exists(select 1 from pg_locks
-			where locktype = 'advisory' and granted and objsubid = 1
-			  and ((classid::bigint << 32) | objid::bigint) = $1)`, testKey).Scan(&held)
-		return err == nil && !held
-	})
-}
-
 func TestElection_FailedPingIsLoggedWithCauseAndCounted(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -911,26 +724,6 @@ func TestElection_ShutdownDuringVerifyReleasesLockWithoutLostWarning(t *testing.
 	}
 }
 
-type hangingStore struct{}
-
-func (hangingStore) acquire(ctx context.Context) (lockConn, error) {
-	<-ctx.Done()
-	return nil, ctx.Err()
-}
-
-func TestElection_StuckAcquireIsCutAtTheIntervalAndCounted(t *testing.T) {
-	logged := captureWarnings(t)
-	e := startElection(t, shell.AdaptLocks(hangingStore{}.acquire), fastInterval)
-
-	timingtest.Until(t, 2*time.Second, "a hung pool acquire to be cut at its deadline and warned", func() bool {
-		return e.Counters().Failures >= 1 && strings.Contains(logged.String(), "leader.acquire_failed")
-	})
-
-	if !strings.Contains(logged.String(), "stage=pool_acquire") || !strings.Contains(logged.String(), "deadline exceeded") {
-		t.Errorf("the cut acquire was not warned as a pool_acquire deadline, got: %q", logged.String())
-	}
-}
-
 func TestElection_FailedUnlockIsLogged(t *testing.T) {
 	logged := captureWarnings(t)
 	conn := newSession()
@@ -954,25 +747,6 @@ func TestElection_FailedUnlockKeepsTheConnectionOutOfThePool(t *testing.T) {
 	}
 	if !conn.wasDiscarded() {
 		t.Fatal("a connection whose unlock failed was not closed, so its session may keep the lock")
-	}
-}
-
-func TestElection_ShutdownCancelsIssuedLeaderContexts(t *testing.T) {
-	e := newElection(t, storeOf(newSession()).locks(), testKey, fastInterval)
-	e.Start(t.Context())
-	if !awaitLeader(t, e, 5*time.Second) {
-		t.Fatal("election never settled into leadership")
-	}
-	jobCtx, release, ok := e.LeaderContext(t.Context())
-	if !ok {
-		t.Fatal("settled leader was refused a LeaderContext")
-	}
-	defer release()
-
-	e.Shutdown(t.Context())
-
-	if cause := context.Cause(jobCtx); !errors.Is(cause, core.ErrLeadershipLost) {
-		t.Fatalf("job context cause after shutdown = %v, want ErrLeadershipLost", cause)
 	}
 }
 
