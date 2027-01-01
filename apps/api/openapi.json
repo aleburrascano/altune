@@ -15298,6 +15298,9 @@
               "object",
               "null"
             ]
+          },
+          "requestmetrics": {
+            "$ref": "#/components/schemas/RequestMetricsLiveDTO"
           }
         },
         "type": "object"
@@ -16204,6 +16207,75 @@
           "one"
         ],
         "type": "string"
+      },
+      "RequestMetricsLiveDTO": {
+        "required": [
+          "store_calls_total",
+          "store_add_ms",
+          "store_counts_ms",
+          "flush_carried_rows"
+        ],
+        "properties": {
+          "flush_carried_rows": {
+            "type": "integer"
+          },
+          "store_add_ms": {
+            "$ref": "#/components/schemas/RequestMetricsStoreCallTimesDTO"
+          },
+          "store_calls_total": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "store_counts_ms": {
+            "$ref": "#/components/schemas/RequestMetricsStoreCallTimesDTO"
+          }
+        },
+        "type": "object"
+      },
+      "RequestMetricsStoreBucketDTO": {
+        "required": [
+          "le_ms",
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "le_ms": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "RequestMetricsStoreCallTimesDTO": {
+        "required": [
+          "count",
+          "sum_ms",
+          "buckets"
+        ],
+        "properties": {
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/RequestMetricsStoreBucketDTO"
+            },
+            "type": "array"
+          },
+          "count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sum_ms": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
       },
       "ResolutionTierName": {
         "enum": [

@@ -14,7 +14,6 @@ import (
 	"altune/api/download"
 	"altune/api/platform/auth"
 	"altune/api/platform/monitoring"
-	"altune/api/platform/requestmetrics"
 	"altune/api/search"
 	"altune/api/shared/clock"
 	"altune/api/shared/database"
@@ -47,6 +46,7 @@ type observeWiring struct {
 	sloEval       *monitoring.SLOEvaluator
 	refusals      *monitoring.RefusalCounter
 	refusalStore  monitoring.RefusalStore
+	outcomeFlush  func(context.Context) error
 }
 
 func (a *observeWiring) dependencyHealth(ctx context.Context) monitoring.DependencyHealth {
@@ -79,13 +79,9 @@ const (
 )
 
 func (a *observeWiring) startSLOEvaluator(ctx context.Context) error {
-	outcomes := requestmetrics.NewPostgresOutcomeStore(a.pool)
-	flusher, err := requestmetrics.NewFlusher(a.latency, outcomes, clock.Now)
-	if err != nil {
-		return fmt.Errorf("route outcome flush: %w", err)
-	}
-	a.jobs.EveryInstance(ctx, jobs.RouteOutcomeFlush, routeOutcomeFlushInterval, jobs.WarnOnFailure(jobs.RouteOutcomeFlush, flusher.Flush))
-	evaluator, err := monitoring.NewSLOEvaluator(monitoring.NewPostgresSLOStore(a.pool), monitoringfromrequestmetrics.NewRouteOutcomes(outcomes), clock.Now)
+	a.outcomeFlush = a.requestMetrics.Flush
+	a.jobs.EveryInstance(ctx, jobs.RouteOutcomeFlush, routeOutcomeFlushInterval, a.requestMetrics.Flush)
+	evaluator, err := monitoring.NewSLOEvaluator(monitoring.NewPostgresSLOStore(a.pool), monitoringfromrequestmetrics.NewRouteOutcomes(a.requestMetrics), clock.Now)
 	if err != nil {
 		return fmt.Errorf("slo eval: %w", err)
 	}
@@ -117,7 +113,7 @@ func (a *observeWiring) alertConditions(coverage monitoring.CoverageEvents) ([]m
 		Coverage:         coverage,
 		Sessions:         monitoringfromdownload.NewSourceSessions(a.download),
 		Jobs:             a.alertableJobHealth(),
-		Requests:         monitoringfromrequestmetrics.NewRequestLatency(a.latency),
+		Requests:         monitoringfromrequestmetrics.NewRequestLatency(a.requestMetrics),
 		Clock:            clock.Now,
 	})
 	if err != nil {
@@ -184,18 +180,19 @@ func (a *observeWiring) observeAcquisition() monitoring.AcquisitionReader {
 
 func (a *observeWiring) liveSources() monitoring.LiveSources {
 	return monitoring.LiveSources{
-		Auth:         monitoringfromauth.NewSnapshot(a.metrics),
-		Catalog:      monitoringfromlibrary.NewSnapshot(a.metrics),
-		Playback:     monitoringfromplayback.NewSnapshot(a.metrics),
-		Providers:    monitoringfromsearch.NewProviderSnapshot(a.metrics),
-		Latency:      monitoringfromrequestmetrics.NewRequestLatency(a.latency),
-		Leader:       monitoringfromleader.NewLeaderCounters(a.jobs.LeaderCounters),
-		PoolStats:    func() database.PoolStats { return database.ReadPoolStats(a.pool) },
-		Redis:        a.redisClient,
-		EventBus:     a.eventBus,
-		EventTap:     a.eventTap,
-		EventFeed:    a.eventFeed,
-		AlertMonitor: a.alertMonitor,
-		Background:   a.background,
+		Auth:           monitoringfromauth.NewSnapshot(a.metrics),
+		Catalog:        monitoringfromlibrary.NewSnapshot(a.metrics),
+		Playback:       monitoringfromplayback.NewSnapshot(a.metrics),
+		Providers:      monitoringfromsearch.NewProviderSnapshot(a.metrics),
+		Latency:        monitoringfromrequestmetrics.NewRequestLatency(a.requestMetrics),
+		RequestMetrics: monitoringfromrequestmetrics.NewStoreHealth(a.requestMetrics),
+		Leader:         monitoringfromleader.NewLeaderCounters(a.jobs.LeaderCounters),
+		PoolStats:      func() database.PoolStats { return database.ReadPoolStats(a.pool) },
+		Redis:          a.redisClient,
+		EventBus:       a.eventBus,
+		EventTap:       a.eventTap,
+		EventFeed:      a.eventFeed,
+		AlertMonitor:   a.alertMonitor,
+		Background:     a.background,
 	}
 }

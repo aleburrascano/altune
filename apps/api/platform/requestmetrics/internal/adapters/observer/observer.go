@@ -1,24 +1,38 @@
 package observer
 
 import (
-	"altune/api/platform/requestmetrics/internal/shell"
+	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/shared/background"
 	"altune/api/shared/httpserver"
 	"net/http"
 )
 
-func New(record func(shell.Request)) httpserver.Observer {
-	return func(r *http.Request) (*http.Request, func(httpserver.Outcome)) {
-		return r, func(o httpserver.Outcome) {
-			defer background.RecoverContext(r.Context(), "reqmetrics.record_panic")
-			record(shell.Request{
-				Method:        o.Method,
-				Route:         o.Route,
-				Duration:      o.Duration,
-				Status:        o.Status,
-				RejectReason:  o.RejectReason,
-				Authenticated: o.UserID != "" || o.RejectReason != "",
-			})
-		}
+type Observer struct {
+	record       func(core.Request)
+	carriedToken func(rejectReason string) bool
+}
+
+func New(record func(core.Request), carriedToken func(rejectReason string) bool) Observer {
+	if record == nil {
+		panic("requestmetrics: an observer needs a record func")
+	}
+	if carriedToken == nil {
+		panic("requestmetrics: an observer needs to know which rejected requests carried a token")
+	}
+	return Observer{record: record, carriedToken: carriedToken}
+}
+
+func (o Observer) Observe(r *http.Request) (*http.Request, func(httpserver.Outcome)) {
+	return r, func(out httpserver.Outcome) {
+		defer background.RecoverContext(r.Context(), "requestmetrics.record_panic")
+		o.record(core.ParseRequest(core.Seen{
+			Method:             out.Method,
+			Route:              out.Route,
+			Duration:           out.Duration,
+			Status:             out.Status,
+			RejectReason:       out.RejectReason,
+			SignedIn:           out.UserID != "",
+			RejectCarriedToken: o.carriedToken(out.RejectReason),
+		}))
 	}
 }

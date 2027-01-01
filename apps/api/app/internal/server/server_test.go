@@ -3,7 +3,7 @@ package server_test
 import (
 	"altune/api/app/internal/server"
 	"altune/api/platform/eventstream"
-	"altune/api/platform/requestmetrics"
+	"altune/api/platform/requestmetrics/requestmetricstest"
 	"altune/api/shared/clock"
 	"altune/api/shared/events"
 	"altune/api/shared/events/eventstest"
@@ -36,11 +36,13 @@ const productionWriteTimeout = 60 * time.Second
 
 const routeWriteDeadline = 150 * time.Millisecond
 
+func requestMetricsNow() time.Time { return time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC) }
+
 func newRouter(s server.RouterSettings) *chi.Mux {
 	if s.WriteTimeout == 0 {
 		s.WriteTimeout = productionWriteTimeout
 	}
-	s.Latency = requestmetrics.New()
+	s.RequestMetrics = requestmetricstest.New(requestmetricstest.Deps{Now: requestMetricsNow})
 	return server.BuildRouter(s)
 }
 
@@ -381,7 +383,7 @@ func TestRouter_HealthAndLongLivedRoutesAreNotTraced(t *testing.T) {
 	previous := otel.GetTracerProvider()
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
 	t.Cleanup(func() { otel.SetTracerProvider(previous) })
-	r := server.BuildRouter(server.RouterSettings{WriteTimeout: time.Minute, Latency: requestmetrics.New()})
+	r := server.BuildRouter(server.RouterSettings{WriteTimeout: time.Minute, RequestMetrics: requestmetricstest.New(requestmetricstest.Deps{Now: requestMetricsNow})})
 	ok := func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }
 	r.Get("/health", ok)
 	server.MountV1(r, time.Minute, server.V1Routes{
@@ -419,7 +421,7 @@ func TestRouter_TheRequestCompleteLineCarriesTheTraceIdOfTracedRoutesOnly(t *tes
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
 	t.Cleanup(func() { otel.SetTracerProvider(previous) })
 	logs := logging.CaptureJSON(t, slog.LevelInfo)
-	r := server.BuildRouter(server.RouterSettings{WriteTimeout: time.Minute, Latency: requestmetrics.New()})
+	r := server.BuildRouter(server.RouterSettings{WriteTimeout: time.Minute, RequestMetrics: requestmetricstest.New(requestmetricstest.Deps{Now: requestMetricsNow})})
 	ok := func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }
 	server.MountV1(r, time.Minute, server.V1Routes{
 		Bounded:   func(r chi.Router) { r.Get("/library", ok) },
@@ -451,8 +453,8 @@ func TestRouter_TheRequestCompleteLineCarriesTheTraceIdOfTracedRoutesOnly(t *tes
 }
 
 func TestRouter_RecordsEachRequestsLatencyByRouteAndStatusClass(t *testing.T) {
-	latency := requestmetrics.New()
-	r := server.BuildRouter(server.RouterSettings{WriteTimeout: time.Minute, Latency: latency})
+	requestMetrics := requestmetricstest.New(requestmetricstest.Deps{Now: requestMetricsNow})
+	r := server.BuildRouter(server.RouterSettings{WriteTimeout: time.Minute, RequestMetrics: requestMetrics})
 	const route = "/v1/latency-probe/{status}"
 	r.Get(route, func(w http.ResponseWriter, req *http.Request) {
 		status, _ := strconv.Atoi(chi.URLParam(req, "status"))
@@ -463,7 +465,7 @@ func TestRouter_RecordsEachRequestsLatencyByRouteAndStatusClass(t *testing.T) {
 		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/latency-probe/"+strconv.Itoa(status), nil))
 	}
 
-	rl := latency.Snapshot().Routes[route]
+	rl := requestMetrics.Snapshot().Routes[route]
 	if rl.Count != 3 || rl.Status.Count2xx != 1 || rl.Status.Count4xx != 1 || rl.Status.Count5xx != 1 {
 		t.Errorf("latency.routes[%q] = %+v, want count 3 and one each of 2xx/4xx/5xx", route, rl)
 	}

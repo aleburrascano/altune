@@ -92,10 +92,10 @@ func (a *routing) newRouter(writeTimeout time.Duration) (*chi.Mux, error) {
 		return nil, fmt.Errorf("CURRENT_ERROR_CODES_MIN_APP_VERSION: %w", err)
 	}
 	return server.BuildRouter(server.RouterSettings{
-		WriteTimeout: writeTimeout,
-		CORSOrigins:  a.cfg.CORSOrigins,
-		Development:  a.cfg.Environment().IsDevelopment(),
-		Latency:      a.latency,
-		CodeSpelling: spelling,
+		WriteTimeout:   writeTimeout,
+		CORSOrigins:    a.cfg.CORSOrigins,
+		Development:    a.cfg.Environment().IsDevelopment(),
+		RequestMetrics: a.requestMetrics,
+		CodeSpelling:   spelling,
 	}), nil
 }

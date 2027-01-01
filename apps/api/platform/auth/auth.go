@@ -3,6 +3,7 @@ package auth
 import (
 	"altune/api/platform/auth/internal/adapters/handler"
 	"altune/api/platform/auth/internal/adapters/tokenverify"
+	"altune/api/platform/auth/internal/core"
 	"altune/api/platform/auth/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/random"
@@ -22,6 +23,7 @@ type (
 )
 
 var (
+	CarriedToken         = core.CarriedToken
 	DefaultFailureLimits = handler.DefaultFailureLimits
 	DefaultJWKSSchedule  = tokenverify.DefaultJWKSSchedule
 	MustMiddleware       = handler.MustMiddleware

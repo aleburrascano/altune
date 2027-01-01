@@ -143,8 +143,9 @@ type LatencyStats struct {
 }
 
 type LiveMetricsResponse struct {
-	Latency   LatencyStats                   `json:"latency"`
-	Providers map[string]ProviderOutcomesDTO `json:"providers"`
+	Latency        LatencyStats                   `json:"latency"`
+	Providers      map[string]ProviderOutcomesDTO `json:"providers"`
+	Requestmetrics RequestMetricsLiveDTO          `json:"requestmetrics,omitempty"`
 }
 
 type PostgresHealthResponse struct {
@@ -166,6 +167,24 @@ type ProviderOutcomesDTO struct {
 	Error int64 `json:"error"`
 	Ok    int64 `json:"ok"`
 	Quota int64 `json:"quota"`
+}
+
+type RequestMetricsLiveDTO struct {
+	FlushCarriedRows int64                           `json:"flush_carried_rows"`
+	StoreAddMs       RequestMetricsStoreCallTimesDTO `json:"store_add_ms"`
+	StoreCallsTotal  map[string]int64                `json:"store_calls_total"`
+	StoreCountsMs    RequestMetricsStoreCallTimesDTO `json:"store_counts_ms"`
+}
+
+type RequestMetricsStoreBucketDTO struct {
+	Count uint64 `json:"count"`
+	LeMs  string `json:"le_ms"`
+}
+
+type RequestMetricsStoreCallTimesDTO struct {
+	Buckets []RequestMetricsStoreBucketDTO `json:"buckets"`
+	Count   uint64                         `json:"count"`
+	SumMs   uint64                         `json:"sum_ms"`
 }
 
 type RouteLatencyStats struct {

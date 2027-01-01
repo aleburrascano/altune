@@ -39,7 +39,7 @@ type (
 	Handler                  = handler.Handler
 	JobHealthReader          = ports.JobHealthReader
 	JobState                 = core.JobState
-	LatencyBucket            = core.LatencyBucket
+	BucketCount              = core.BucketCount
 	LeaderCounters           = core.LeaderCounters
 	LeaderReader             = ports.LeaderReader
 	LiveSources              = handler.LiveSources
@@ -52,8 +52,8 @@ type (
 	RequestLatency           = core.RequestLatency
 	RequestLatencyReader     = ports.RequestLatencyReader
 	RouteFilter              = core.RouteFilter
-	RouteLatency             = core.RouteLatency
 	RouteOutcomeReader       = ports.RouteOutcomeReader
+	RouteRequests            = core.RouteRequests
 	WindowCounts             = core.WindowCounts
 	SLOEvaluator             = shell.SLOEvaluator
 	SnapshotReader           = ports.SnapshotReader

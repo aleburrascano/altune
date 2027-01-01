@@ -10,6 +10,7 @@ import (
 	"altune/api/platform/monitoring"
 	"altune/api/platform/monitoring/monitoringtest"
 	"altune/api/platform/requestmetrics"
+	"altune/api/platform/requestmetrics/requestmetricstest"
 	"altune/api/search"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
@@ -752,6 +753,10 @@ func TestObserveLiveMetrics_CarriesTheLatencyTheAssembledRouterRecorded(t *testi
 	}
 }
 
+var metricsAt = time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC)
+
+func metricsNow() time.Time { return metricsAt }
+
 func liveSources(t *testing.T) monitoring.LiveSources {
 	t.Helper()
 	bus := events.NewInProcessBus(t.Context(), clock.Now, filepath.Join(t.TempDir(), "event-id-floor"))
@@ -759,7 +764,7 @@ func liveSources(t *testing.T) monitoring.LiveSources {
 	if err != nil {
 		t.Fatalf("NewAlertMonitor: %v", err)
 	}
-	s := wiring.LiveSourcesOf(telemetry.NewRegistry(), requestmetrics.New())
+	s := wiring.LiveSourcesOf(telemetry.NewRegistry(), requestmetricstest.New(requestmetricstest.Deps{Now: metricsNow}))
 	s.PoolStats = func() database.PoolStats { return database.PoolStats{} }
 	s.EventBus = bus
 	s.EventTap = monitoringtest.MustNewEventTap(bus, clock.Now)
@@ -800,9 +805,10 @@ func TestFeatureMetrics_NamesEveryFeaturesSnapshot(t *testing.T) {
 }
 
 func TestContract_MetricsLiveMatchesFixture(t *testing.T) {
-	latency := requestmetrics.New()
-	latency.Observe("/v1/tracks/{trackId}", 5*time.Millisecond, 200)
-	s := withRegistry(t, liveSources(t), telemetry.NewRegistry(), latency)
+	requestMetrics := requestmetricstest.New(requestmetricstest.Deps{Now: metricsNow})
+	_, done := requestMetrics.Observe(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks/1", http.NoBody))
+	done(httpserver.Outcome{Method: http.MethodGet, Route: "/v1/tracks/{trackId}", Status: http.StatusOK, Duration: 5 * time.Millisecond})
+	s := withRegistry(t, liveSources(t), telemetry.NewRegistry(), requestMetrics)
 
 	jsoncontract.AssertMatchesFixture(t, filepath.Join("testdata", "contract", "observe_metrics_live.json"), servedLive(t, s))
 }
@@ -825,10 +831,69 @@ type counterWire struct {
 	} `json:"playback"`
 }
 
+type requestMetricsWire struct {
+	RequestMetrics struct {
+		StoreCalls map[string]int64 `json:"store_calls_total"`
+		StoreAdd   struct {
+			Count uint64 `json:"count"`
+		} `json:"store_add_ms"`
+		StoreCounts struct {
+			Count uint64 `json:"count"`
+		} `json:"store_counts_ms"`
+		CarriedRows int64 `json:"flush_carried_rows"`
+	} `json:"requestmetrics"`
+}
+
+func TestLive_CarriesTheRequestMetricsStoreCallsAndTheRowsAFailedFlushCarries(t *testing.T) {
+	metrics := telemetry.NewRegistry()
+	module := requestmetrics.New(requestmetrics.Deps{Now: metricsNow, Database: requestmetrics.NewDatabase(unreachablePool(t)), Metrics: metrics, CarriedToken: auth.CarriedToken})
+	_, done := module.Observe(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks/1", http.NoBody))
+	done(httpserver.Outcome{Method: http.MethodGet, Route: "/v1/tracks/{trackId}", Status: http.StatusOK, Duration: 5 * time.Millisecond})
+	for range 2 {
+		if err := module.Flush(t.Context()); err == nil {
+			t.Fatal("Flush into an unreachable database = nil, want its error")
+		}
+	}
+	if _, err := module.Counts(t.Context(), requestmetrics.OutcomeFilter{Row: "GET /v1/tracks/{trackId}", Bad: requestmetrics.BadStatus(http.StatusInternalServerError), Since: metricsAt.Add(-time.Hour), Until: metricsAt}); err == nil {
+		t.Fatal("Counts from an unreachable database = nil, want its error")
+	}
+
+	var got requestMetricsWire
+	decodeLive(t, servedLive(t, withRegistry(t, liveSources(t), metrics, module)), &got)
+
+	live := got.RequestMetrics
+	wantCalls := map[string]int64{"add.unavailable": 2, "counts.unavailable": 1}
+	if fmt.Sprint(live.StoreCalls) != fmt.Sprint(wantCalls) || live.StoreAdd.Count != 2 || live.StoreCounts.Count != 1 || live.CarriedRows != 1 {
+		t.Errorf("live requestmetrics = calls %v, %d timed adds, %d timed counts, %d carried rows; want calls %v, 2, 1 and the 1 row the failed flushes kept",
+			live.StoreCalls, live.StoreAdd.Count, live.StoreCounts.Count, live.CarriedRows, wantCalls)
+	}
+}
+
+func TestRouteOutcomeFlush_AFailedFlushIsLoggedOnce(t *testing.T) {
+	logs := logging.CaptureJSON(t, slog.LevelInfo)
+	pool := unreachablePool(t)
+	module := requestmetrics.New(requestmetrics.Deps{Now: metricsNow, Database: requestmetrics.NewDatabase(pool), Metrics: telemetry.NewRegistry(), CarriedToken: auth.CarriedToken})
+	_, done := module.Observe(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/tracks/1", http.NoBody))
+	done(httpserver.Outcome{Method: http.MethodGet, Route: "/v1/tracks/{trackId}", Status: http.StatusOK, Duration: 5 * time.Millisecond})
+
+	flush, err := wiring.StartRouteOutcomeFlush(t.Context(), jwksConfig(t), pool, module, testTracker(t))
+	if err != nil {
+		t.Fatalf("StartRouteOutcomeFlush: %v", err)
+	}
+	t.Cleanup(func() { flush.Shutdown(timingtest.CleanupContext(t)) })
+	timingtest.Until(t, 10*time.Second, "the runner's record of the failed first flush", func() bool {
+		return strings.Contains(logs.String(), "background job run failed")
+	})
+
+	if got := strings.Count(logs.String(), "route outcome rows"); got != 1 {
+		t.Errorf("log records that name the failed flush = %d, want 1: Rules 15 and 16 of apps/api/README.md log a failure once\n%s", got, logs.String())
+	}
+}
+
 func TestLive_CarriesAuthCatalogAndPlaybackFailureCounters(t *testing.T) {
 	metrics := telemetry.NewRegistry()
 	s := liveSources(t)
-	s = withRegistry(t, s, metrics, requestmetrics.New())
+	s = withRegistry(t, s, metrics, requestmetricstest.New(requestmetricstest.Deps{Now: metricsNow}))
 	var before counterWire
 	decodeLive(t, servedLive(t, s), &before)
 
@@ -867,9 +932,9 @@ func TestLive_CarriesAuthCatalogAndPlaybackFailureCounters(t *testing.T) {
 	}
 }
 
-func withRegistry(t *testing.T, base monitoring.LiveSources, metrics *telemetry.Registry, latency *requestmetrics.Registry) monitoring.LiveSources {
+func withRegistry(t *testing.T, base monitoring.LiveSources, metrics *telemetry.Registry, requestMetrics *requestmetrics.Module) monitoring.LiveSources {
 	t.Helper()
-	s := wiring.LiveSourcesOf(metrics, latency)
+	s := wiring.LiveSourcesOf(metrics, requestMetrics)
 	s.PoolStats = base.PoolStats
 	s.EventBus = base.EventBus
 	s.EventTap = base.EventTap
@@ -904,8 +969,8 @@ type providerWire struct {
 
 func TestLive_CarriesProviderBreakerAndLatency(t *testing.T) {
 	metrics := telemetry.NewRegistry()
-	latency := requestmetrics.New()
-	s := withRegistry(t, liveSources(t), metrics, latency)
+	requestMetrics := requestmetricstest.New(requestmetricstest.Deps{Now: metricsNow})
+	s := withRegistry(t, liveSources(t), metrics, requestMetrics)
 	var before providerWire
 	decodeLive(t, servedLive(t, s), &before)
 
@@ -925,7 +990,7 @@ func TestLive_CarriesProviderBreakerAndLatency(t *testing.T) {
 	defer metrics.Gauge("playback_now_playing_enrichment_breaker_open").Set(0)
 	const route = "/v1/live-snapshot-probe/{status}"
 	router := chi.NewRouter()
-	router.Use(httpserver.ObserveRequests(clock.Now, requestmetrics.Observer(latency.Record)))
+	router.Use(httpserver.ObserveRequests(clock.Now, requestMetrics.Observe))
 	router.Get(route, func(w http.ResponseWriter, r *http.Request) {
 		status, _ := strconv.Atoi(chi.URLParam(r, "status"))
 		w.WriteHeader(status)

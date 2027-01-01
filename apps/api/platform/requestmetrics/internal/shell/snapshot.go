@@ -1,13 +1,18 @@
 package shell
 
-import (
-	"strconv"
-	"sync/atomic"
-)
+import "altune/api/platform/requestmetrics/internal/core"
 
 type BucketCount struct {
 	LeMs  string
 	Count uint64
+}
+
+func bucketCounts(counts []uint64) []BucketCount {
+	buckets := make([]BucketCount, len(counts))
+	for i, n := range counts {
+		buckets[i] = BucketCount{LeMs: core.BucketLabel(i), Count: n}
+	}
+	return buckets
 }
 
 type StatusClasses struct {
@@ -16,7 +21,7 @@ type StatusClasses struct {
 	Count5xx uint64
 }
 
-type RouteLatency struct {
+type RouteRequests struct {
 	Count   uint64
 	SumMs   uint64
 	Buckets []BucketCount
@@ -24,30 +29,5 @@ type RouteLatency struct {
 }
 
 type Snapshot struct {
-	Routes map[string]RouteLatency
-}
-
-func readRoute(h *routeHist) RouteLatency {
-	latency := h.latency.Snapshot()
-	buckets := make([]BucketCount, len(latency.Buckets))
-	for i, count := range latency.Buckets {
-		buckets[i] = BucketCount{LeMs: bucketLabel(i), Count: count}
-	}
-	return RouteLatency{
-		Count:   latency.Count,
-		SumMs:   latency.Sum,
-		Buckets: buckets,
-		Status: StatusClasses{
-			Count2xx: atomic.LoadUint64(&h.statusClass[class2xx]),
-			Count4xx: atomic.LoadUint64(&h.statusClass[class4xx]),
-			Count5xx: atomic.LoadUint64(&h.statusClass[class5xx]),
-		},
-	}
-}
-
-func bucketLabel(i int) string {
-	if i >= len(bucketUpperBoundsMs) {
-		return "+Inf"
-	}
-	return strconv.FormatInt(bucketUpperBoundsMs[i], 10)
+	Routes map[core.Route]RouteRequests
 }

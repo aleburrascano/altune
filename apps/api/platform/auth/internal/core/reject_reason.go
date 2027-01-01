@@ -14,3 +14,15 @@ const (
 	ReasonClaimInvalidIAT  TokenRejectReason = "claim_invalid_iat"
 	ReasonRevoked          TokenRejectReason = "revoked"
 )
+
+func CarriedToken(rejectReason string) bool {
+	switch TokenRejectReason(rejectReason) {
+	case ReasonMalformed, ReasonSignatureInvalid, ReasonExpired, ReasonClaimMissingEXP, ReasonClaimInvalidISS,
+		ReasonClaimInvalidAUD, ReasonClaimInvalidSUB, ReasonClaimInvalidIAT, ReasonRevoked:
+		return true
+	case ReasonMissing:
+		return false
+	default:
+		return false
+	}
+}

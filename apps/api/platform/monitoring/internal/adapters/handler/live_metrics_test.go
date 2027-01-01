@@ -51,18 +51,19 @@ func newLiveSources(t *testing.T) liveSources {
 	empty := fixedSnapshot{value: struct{}{}}
 	return liveSources{
 		LiveSources: handler.LiveSources{
-			Auth:         empty,
-			Catalog:      empty,
-			Playback:     empty,
-			Providers:    empty,
-			Latency:      fixedLatency{},
-			Leader:       fixedLeader{},
-			PoolStats:    func() database.PoolStats { return database.PoolStats{} },
-			EventBus:     bus,
-			EventTap:     tap,
-			EventFeed:    shell.NewEventFeed(),
-			AlertMonitor: alertMonitor,
-			Background:   &background.Tracker{},
+			Auth:           empty,
+			Catalog:        empty,
+			Playback:       empty,
+			Providers:      empty,
+			Latency:        fixedLatency{},
+			RequestMetrics: empty,
+			Leader:         fixedLeader{},
+			PoolStats:      func() database.PoolStats { return database.PoolStats{} },
+			EventBus:       bus,
+			EventTap:       tap,
+			EventFeed:      shell.NewEventFeed(),
+			AlertMonitor:   alertMonitor,
+			Background:     &background.Tracker{},
 		},
 		bus: bus,
 	}
@@ -147,10 +148,10 @@ func TestLive_LeaderAndAlertMonitorKeepTheirWireKeys(t *testing.T) {
 
 func TestLive_LatencyKeepsItsWireKeys(t *testing.T) {
 	src := newLiveSources(t)
-	src.Latency = fixedLatency{latency: core.RequestLatency{Routes: map[string]core.RouteLatency{
+	src.Latency = fixedLatency{latency: core.RequestLatency{Routes: map[string]core.RouteRequests{
 		"/v1/probe/{id}": {
 			Count: 1, SumMs: 5,
-			Buckets: []core.LatencyBucket{{LeMs: "10", Count: 1}, {LeMs: "+Inf", Count: 1}},
+			Buckets: []core.BucketCount{{LeMs: "10", Count: 1}, {LeMs: "+Inf", Count: 1}},
 			Status:  core.StatusClasses{Count5xx: 1},
 		},
 	}}}

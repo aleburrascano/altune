@@ -1,25 +1,37 @@
 package requestmetrics
 
 import (
-	"altune/api/platform/requestmetrics/internal/adapters/observer"
 	"altune/api/platform/requestmetrics/internal/adapters/persistence"
 	"altune/api/platform/requestmetrics/internal/core"
 	"altune/api/platform/requestmetrics/internal/shell"
+	"altune/api/platform/requestmetrics/internal/wiring"
 )
 
 type (
-	Registry      = shell.Registry
-	Snapshot      = shell.Snapshot
-	OutcomeQuery  = core.OutcomeQuery
-	OutcomeCounts = core.OutcomeCounts
+	Module          = wiring.Module
+	Deps            = wiring.Deps
+	Snapshot        = shell.Snapshot
+	Route           = core.Route
+	RouteRequests   = shell.RouteRequests
+	BucketCount     = shell.BucketCount
+	StatusClasses   = shell.StatusClasses
+	StoreHealth     = shell.StoreHealth
+	StoreCallTimes  = shell.StoreCallTimes
+	RowName         = core.RowName
+	OutcomeFilter   = core.OutcomeFilter
+	BadRequests     = core.BadRequests
+	BadStatus       = core.BadStatus
+	BadRejectReason = core.BadRejectReason
+	OutcomeCounts   = core.OutcomeCounts
 )
+
+var NewDatabase = persistence.NewDatabase
 
 var (
-	Observer                = observer.New
-	NewFlusher              = shell.NewFlusher
-	NewPostgresOutcomeStore = persistence.NewPostgresOutcomeStore
+	ErrOutcomesNotWritten = core.ErrOutcomesNotWritten
+	ErrOutcomesDropped    = core.ErrOutcomesDropped
 )
 
-func New() *Registry {
-	return shell.New()
+func New(d Deps) *Module {
+	return wiring.New(d)
 }
