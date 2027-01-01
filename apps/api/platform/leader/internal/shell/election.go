@@ -207,9 +207,6 @@ func (e *Election) verify(base context.Context) {
 	e.mu.RLock()
 	conn := e.conn
 	e.mu.RUnlock()
-	if conn == nil {
-		return
-	}
 	ctx, cancel := e.opCtx(base)
 	defer cancel()
 	err := conn.Ping(ctx)
