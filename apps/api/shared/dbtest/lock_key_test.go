@@ -1,12 +1,13 @@
 package dbtest_test
 
 import (
+	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
 	"testing"
 )
 
 func TestLockKey_IsTheSameWithinATestAndDiffersBetweenTests(t *testing.T) {
-	keys := map[string]int64{}
+	keys := map[string]database.LockKey{}
 	for _, name := range []string{"first", "second"} {
 		t.Run(name, func(t *testing.T) {
 			key := dbtest.LockKey(t)

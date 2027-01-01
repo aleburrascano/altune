@@ -12,6 +12,10 @@ var errLockNotHeld = errors.New("the session does not hold the lock")
 
 type LockKey int64
 
+const AdvisoryLockHolders = `select pid from pg_locks
+	where locktype = 'advisory' and granted and objsubid = 1
+	  and ((classid::bigint << 32) | objid::bigint) = $1`
+
 type AdvisoryLocks struct{ pool *pgxpool.Pool }
 
 func NewAdvisoryLocks(pool *pgxpool.Pool) *AdvisoryLocks { return &AdvisoryLocks{pool: pool} }
@@ -40,10 +44,7 @@ func (s *advisorySession) TryLock(ctx context.Context) (bool, error) {
 
 func (s *advisorySession) CheckHeld(ctx context.Context) error {
 	var held bool
-	err := s.conn.QueryRow(ctx, `
-		select exists (select 1 from pg_locks
-		where locktype = 'advisory' and granted and pid = pg_backend_pid() and objsubid = 1
-		  and ((classid::bigint << 32) | objid::bigint) = $1)`, int64(s.key)).Scan(&held)
+	err := s.conn.QueryRow(ctx, "select exists (select 1 from ("+AdvisoryLockHolders+") holders where holders.pid = pg_backend_pid())", int64(s.key)).Scan(&held)
 	if err != nil {
 		return fmt.Errorf("check advisory lock %d: %w", s.key, err)
 	}

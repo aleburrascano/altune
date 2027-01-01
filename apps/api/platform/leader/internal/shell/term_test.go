@@ -344,5 +344,5 @@ func mustExec(t *testing.T, pool *pgxpool.Pool, sql string) {
 
 func terminateLockHolder(t *testing.T, admin *pgxpool.Pool) {
 	t.Helper()
-	dbtest.TerminateLockHolder(t, admin, int64(databaseKey(t)))
+	dbtest.TerminateLockHolder(t, admin, dbtest.LockKey(t))
 }
