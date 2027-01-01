@@ -177,21 +177,21 @@ func (s *store) acquire(context.Context) (lockConn, error) {
 func (s *store) locks() leader.LockStore { return leader.AdaptLocks(s.acquire) }
 
 type session struct {
-	mu                   sync.Mutex
-	lockLost             bool
-	lockErr              error
-	pingErr              error
-	pingWaitsForDeadline bool
+	mu                     sync.Mutex
+	lockLost               bool
+	lockErr                error
+	pingErr                error
+	pingWaitsForDeadline   bool
 	lockWaitsForDeadline   bool
 	unlockWaitsForDeadline bool
-	unlockCtxErr         error
-	unlockErr            error
-	unlockBudget         time.Duration
-	unlockValue          any
-	unlockAttempted      bool
-	unlocked             bool
-	released             bool
-	discarded            bool
+	unlockCtxErr           error
+	unlockErr              error
+	unlockBudget           time.Duration
+	unlockValue            any
+	unlockAttempted        bool
+	unlocked               bool
+	released               bool
+	discarded              bool
 
 	locked     *signal
 	pinged     *signal
