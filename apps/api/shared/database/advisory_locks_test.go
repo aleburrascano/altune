@@ -25,8 +25,14 @@ func TestAdvisoryLocks_SessionLocksPingsUnlocksAndNamesWhatFailsOnceReleased(t *
 	if err := session.Ping(ctx); err != nil {
 		t.Fatalf("Ping = %v, want nil", err)
 	}
+	if err := session.CheckHeld(ctx); err != nil {
+		t.Fatalf("CheckHeld while holding = %v, want nil", err)
+	}
 	if err := session.Unlock(ctx); err != nil {
 		t.Fatalf("Unlock = %v, want nil", err)
+	}
+	if err := session.CheckHeld(ctx); err == nil || !strings.Contains(err.Error(), fmt.Sprintf("check advisory lock %d: the session does not hold the lock", key)) {
+		t.Errorf("CheckHeld after the unlock, on a live connection = %v, want an error naming the key and saying the session does not hold it", err)
 	}
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
@@ -35,6 +41,9 @@ func TestAdvisoryLocks_SessionLocksPingsUnlocksAndNamesWhatFailsOnceReleased(t *
 	}
 	if err := session.Unlock(cancelled); err == nil || !strings.Contains(err.Error(), "advisory unlock") {
 		t.Errorf("Unlock on a cancelled context = %v, want an error naming the unlock", err)
+	}
+	if err := session.CheckHeld(cancelled); err == nil || !strings.Contains(err.Error(), "check advisory lock") {
+		t.Errorf("CheckHeld on a cancelled context = %v, want an error naming the check", err)
 	}
 	if _, err := session.TryLock(cancelled); err == nil || !strings.Contains(err.Error(), "try advisory lock") {
 		t.Errorf("TryLock on a cancelled context = %v, want an error naming the lock", err)
@@ -85,7 +94,7 @@ func TestAdvisoryLocks_UnlockOfAKeyTheSessionDoesNotHoldIsAnError(t *testing.T) 
 
 	err = session.Unlock(ctx)
 
-	if err == nil || !strings.Contains(err.Error(), fmt.Sprintf("advisory unlock %d", key)) || !strings.Contains(err.Error(), "did not hold") {
+	if err == nil || !strings.Contains(err.Error(), fmt.Sprintf("advisory unlock %d", key)) || !strings.Contains(err.Error(), "does not hold") {
 		t.Fatalf("Unlock(%d) of a key the session never locked = %v, want an error naming the key and saying the session did not hold it", key, err)
 	}
 }

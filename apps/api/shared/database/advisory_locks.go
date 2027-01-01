@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-var errLockNotHeld = errors.New("the session did not hold the lock")
+var errLockNotHeld = errors.New("the session does not hold the lock")
 
 type LockKey int64
 
@@ -41,6 +41,21 @@ func (s *advisorySession) TryLock(ctx context.Context) (bool, error) {
 func (s *advisorySession) Ping(ctx context.Context) error {
 	if err := s.conn.Ping(ctx); err != nil {
 		return fmt.Errorf("ping the lock connection: %w", err)
+	}
+	return nil
+}
+
+func (s *advisorySession) CheckHeld(ctx context.Context) error {
+	var held bool
+	err := s.conn.QueryRow(ctx, `
+		select exists (select 1 from pg_locks
+		where locktype = 'advisory' and granted and pid = pg_backend_pid() and objsubid = 1
+		  and ((classid::bigint << 32) | objid::bigint) = $1)`, int64(s.key)).Scan(&held)
+	if err != nil {
+		return fmt.Errorf("check advisory lock %d: %w", s.key, err)
+	}
+	if !held {
+		return fmt.Errorf("check advisory lock %d: %w", s.key, errLockNotHeld)
 	}
 	return nil
 }

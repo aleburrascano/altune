@@ -111,7 +111,7 @@ func loggedErrors() []loggedError {
 	ping.pingErr = errors.New("session terminated")
 	unlock.unlockErr = errors.New("unlock refused")
 	return append(cases,
-		loggedError{name: "a failed ping", store: storeOf(ping), event: "leader.lost", failed: "ping"},
+		loggedError{name: "a failed check of the hold", store: storeOf(ping), event: "leader.lost", failed: "check_held"},
 		loggedError{name: "a failed unlock", store: storeOf(unlock), event: "leader.unlock_failed", failed: "unlock"},
 	)
 }

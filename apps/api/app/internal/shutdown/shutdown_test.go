@@ -567,7 +567,11 @@ type slowLockSession struct {
 
 func (s *slowLockSession) TryLock(context.Context) (bool, error) { return true, nil }
 
-func (s *slowLockSession) Ping(context.Context) error {
+func (s *slowLockSession) Ping(ctx context.Context) error {
+	return s.CheckHeld(ctx)
+}
+
+func (s *slowLockSession) CheckHeld(context.Context) error {
 	s.once.Do(func() { close(s.pinging) })
 	select {
 	case <-timingtest.After(s.pingTakes):

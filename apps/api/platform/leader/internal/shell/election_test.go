@@ -331,18 +331,27 @@ func (s *fakeSession) TryLock(ctx context.Context) (bool, error) {
 }
 
 func (s *fakeSession) Ping(ctx context.Context) error {
+	return s.CheckHeld(ctx)
+}
+
+func (s *fakeSession) CheckHeld(ctx context.Context) error {
 	s.pinged.fire()
 	s.mu.Lock()
-	waits, held, err := s.pingWaitsForDeadline, s.pingHeldUntil, s.pingErr
+	waits, heldUntil, err, held := s.pingWaitsForDeadline, s.pingHeldUntil, s.pingErr, s.held
 	s.mu.Unlock()
-	if held != nil {
-		<-held
+	if heldUntil != nil {
+		<-heldUntil
 	}
-	if waits {
+	switch {
+	case waits:
 		<-ctx.Done()
 		return ctx.Err()
+	case err != nil:
+		return err
+	case !held:
+		return errKeyNotHeld
 	}
-	return err
+	return nil
 }
 
 func (s *fakeSession) Unlock(ctx context.Context) error {
@@ -981,7 +990,11 @@ func newBlockingPingSession() *blockingPingSession {
 
 func (s *blockingPingSession) TryLock(context.Context) (bool, error) { return true, nil }
 
-func (s *blockingPingSession) Ping(context.Context) error {
+func (s *blockingPingSession) Ping(ctx context.Context) error {
+	return s.CheckHeld(ctx)
+}
+
+func (s *blockingPingSession) CheckHeld(context.Context) error {
 	s.setMidPing(true)
 	defer s.setMidPing(false)
 	s.pinging.fire()

@@ -19,7 +19,7 @@ type lockMetrics struct {
 func newLockMetrics(metrics *telemetry.Registry, now clock.Func) lockMetrics {
 	boundsMs := []int64{1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000}
 	m := lockMetrics{now: now, calls: metrics.LabeledCounter(lockCallsTotal), ms: map[string]*telemetry.Histogram{}}
-	for _, call := range []string{"acquire", "try_lock", "ping", "unlock", "discard"} {
+	for _, call := range []string{"acquire", "try_lock", "ping", "check_held", "unlock", "discard"} {
 		m.ms[call] = metrics.Histogram("leader_lock_"+call+"_ms", boundsMs)
 	}
 	return m
@@ -85,6 +85,13 @@ func (s measuredSession) TryLock(ctx context.Context) (bool, error) {
 
 func (s measuredSession) Ping(ctx context.Context) error {
 	return s.metrics.measureErr(ctx, "ping", s.session.Ping)
+}
+
+func (s measuredSession) CheckHeld(ctx context.Context) error {
+	return s.metrics.measure(ctx, "check_held", func(ctx context.Context) (string, error) {
+		err := s.session.CheckHeld(ctx)
+		return resultOf(err), err
+	})
 }
 
 func (s measuredSession) Unlock(ctx context.Context) error {

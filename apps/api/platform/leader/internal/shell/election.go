@@ -229,7 +229,7 @@ func (e *Election) verify(base context.Context) {
 	e.mu.RUnlock()
 	ctx, cancel := e.operationContext(base)
 	defer cancel()
-	err := session.Ping(ctx)
+	err := session.CheckHeld(ctx)
 	if err == nil {
 		e.settle(base)
 		return
