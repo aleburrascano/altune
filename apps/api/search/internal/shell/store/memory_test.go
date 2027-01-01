@@ -379,6 +379,46 @@ func TestMemory_AFailingStoreLeavesTheAlbumPageYouTubeOnly(t *testing.T) {
 	}
 }
 
+func stoppedContext(t *testing.T) context.Context {
+	t.Helper()
+	ctx, stop := context.WithCancel(t.Context())
+	stop()
+	return ctx
+}
+
+func TestMemory_ARecallItsCallerStopsReturnsTheStop(t *testing.T) {
+	rig := newMemoryRig(t)
+	rig.facts.Block = true
+
+	_, err := rig.memory.Recall(stoppedContext(t), find.Copies{Results: []find.Result{lp()}})
+
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("Recall error = %v, want the caller's stop", err)
+	}
+}
+
+func TestMemory_AnArtistRecallItsCallerStopsReturnsTheStop(t *testing.T) {
+	rig := newMemoryRig(t)
+	rig.facts.Block = true
+
+	_, err := rig.memory.RecallArtist(stoppedContext(t), artistPage(t))
+
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("RecallArtist error = %v, want the caller's stop", err)
+	}
+}
+
+func TestMemory_AnAlbumRecallItsCallerStopsReturnsTheStop(t *testing.T) {
+	rig := newMemoryRig(t)
+	rig.facts.Block = true
+
+	_, err := rig.memory.RecallAlbum(stoppedContext(t), albumKnown(t))
+
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("RecallAlbum error = %v, want the caller's stop", err)
+	}
+}
+
 func TestMemory_RememberAlbumQueuesTheAlbumAndNoTrackOffTheRequestWithinItsWriteTimeout(t *testing.T) {
 	rig := newMemoryRig(t)
 	known := albumKnown(t)
