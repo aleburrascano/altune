@@ -13,6 +13,7 @@ import (
 	"errors"
 	"testing"
 
+	eventcore "altune/api/search/internal/core/event"
 	findcore "altune/api/search/internal/core/find"
 
 	"github.com/google/uuid"
@@ -145,7 +146,7 @@ func TestFind_MarksTheSongsTheListenerSaved(t *testing.T) {
 	}
 }
 
-func payloadValue(t *testing.T, event core.InteractionEvent, key string) any {
+func payloadValue(t *testing.T, event eventcore.InteractionEvent, key string) any {
 	t.Helper()
 	raw, ok := event.Payload[key]
 	if !ok {
@@ -164,18 +165,18 @@ func TestFind_ASearchRecordsOneSearchPerformedWithTheIDItReturns(t *testing.T) {
 	slate := findAs(t, listener, queen(), events, "Bohemian Rhapsody")
 
 	stored := events.Snapshot()
-	if slate.ID != core.SearchID(searchtest.FindSearchID.String()) {
+	if slate.ID != eventcore.SearchID(searchtest.FindSearchID.String()) {
 		t.Errorf("slate id = %q, want %s", slate.ID, searchtest.FindSearchID)
 	}
 	if len(stored) != 1 {
 		t.Fatalf("stored %d events, want one search_performed", len(stored))
 	}
 	got := stored[0]
-	if got.Type != core.InteractionTypeSearchPerformed || got.SearchId != slate.ID || got.UserId != listener ||
+	if got.Type != eventcore.InteractionTypeSearchPerformed || got.SearchId != slate.ID || got.UserId != listener ||
 		got.QueryNorm != "bohemian rhapsody" || !got.OccurredAt.Equal(searchtest.FindNow()) {
 		t.Errorf("stored %+v, want the listener's search_performed for bohemian rhapsody under the returned id at the find time", got)
 	}
-	if count, zero := payloadValue(t, got, "result_count"), payloadValue(t, got, core.PayloadKeyZeroResult); count != float64(2) || zero != false {
+	if count, zero := payloadValue(t, got, "result_count"), payloadValue(t, got, eventcore.PayloadKeyZeroResult); count != float64(2) || zero != false {
 		t.Errorf("result_count %v, zero_result %v; want 2 (the top song and the other song with both words) and false", count, zero)
 	}
 }
@@ -189,7 +190,7 @@ func TestFind_ASearchThatFindsNothingIsRecordedAsZeroResult(t *testing.T) {
 	if len(stored) != 1 {
 		t.Fatalf("stored %d events, want one", len(stored))
 	}
-	if count, zero := payloadValue(t, stored[0], "result_count"), payloadValue(t, stored[0], core.PayloadKeyZeroResult); count != float64(0) || zero != true {
+	if count, zero := payloadValue(t, stored[0], "result_count"), payloadValue(t, stored[0], eventcore.PayloadKeyZeroResult); count != float64(0) || zero != true {
 		t.Errorf("result_count %v, zero_result %v; want 0 and true", count, zero)
 	}
 }

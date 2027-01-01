@@ -2,6 +2,7 @@ package handler
 
 import (
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/event"
 	"altune/api/search/internal/core/unreleased"
 	"altune/api/shared/httpserver"
 	"altune/api/shared/music"
@@ -63,7 +64,7 @@ type SearchHistoryItemDTO struct {
 	ExecutedAt string `json:"executed_at"`
 }
 
-type EventPayloadDTO core.EventPayload
+type EventPayloadDTO event.EventPayload
 
 type payloadKind struct {
 	Type string `json:"type"`
@@ -79,13 +80,7 @@ func (EventPayloadDTO) JSONSchemaBytes() ([]byte, error) {
 	raw, err := json.Marshal(payloadSchema{
 		Type:                 []string{"object", "null"},
 		AdditionalProperties: true,
-		Properties: map[string]payloadKind{
-			core.PayloadKeySessionId:       {Type: "string"},
-			core.PayloadKeyResultSignature: {Type: "string"},
-			core.PayloadKeyDwellMs:         {Type: "number"},
-			core.PayloadKeyTailNoiseTop5:   {Type: "number"},
-			core.PayloadKeyZeroResult:      {Type: "boolean"},
-		},
+		Properties:           map[string]payloadKind{event.PayloadKeySessionId: {Type: "string"}, event.PayloadKeyResultSignature: {Type: "string"}, event.PayloadKeyDwellMs: {Type: "number"}, event.PayloadKeyTailNoiseTop5: {Type: "number"}, event.PayloadKeyZeroResult: {Type: "boolean"}},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("encode the event payload schema: %w", err)
@@ -98,10 +93,10 @@ type EventTypeName string
 func (EventTypeName) JSONSchema() (jsonschema.Schema, error) {
 	var s jsonschema.Schema
 	s.AddType(jsonschema.String)
-	for _, name := range core.ClientSubmittableTypeNames() {
+	for _, name := range event.ClientSubmittableTypeNames() {
 		s.Enum = append(s.Enum, name)
 	}
-	for _, name := range core.LegacyTypeNames() {
+	for _, name := range event.LegacyTypeNames() {
 		s.Enum = append(s.Enum, name)
 	}
 	return s, nil
@@ -111,8 +106,8 @@ type discoveryEventCorrelationID string
 
 type DiscoveryEventRequest struct {
 	Type             EventTypeName               `json:"type"`
-	SearchID         core.SearchID               `json:"search_id"`
-	EventID          core.EventID                `json:"event_id"`
+	SearchID         event.SearchID              `json:"search_id"`
+	EventID          event.EventID               `json:"event_id"`
 	CorrelationID    discoveryEventCorrelationID `json:"correlation_id"`
 	ClientOccurredAt string                      `json:"client_occurred_at"`
 	Payload          EventPayloadDTO             `json:"payload"`
@@ -172,7 +167,7 @@ type FindQuery struct {
 }
 
 type FindResponse struct {
-	SearchID  core.SearchID    `json:"search_id"`
+	SearchID  event.SearchID   `json:"search_id"`
 	Query     string           `json:"query"`
 	TopResult *FoundItemDTO    `json:"top_result,omitempty"`
 	Sections  []FindSectionDTO `json:"sections"`

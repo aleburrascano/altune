@@ -4,6 +4,7 @@ import (
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/event"
 	"altune/api/search/internal/core/favorite"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/store"
@@ -340,7 +341,7 @@ func TestFind_TheAnswerCarriesTheSearchIDOfTheRecordedSearch(t *testing.T) {
 	if body.SearchID != searchtest.FindSearchID.String() {
 		t.Errorf("search_id = %q, want %s", body.SearchID, searchtest.FindSearchID)
 	}
-	if len(stored) != 1 || stored[0].Type != core.InteractionTypeSearchPerformed || string(stored[0].SearchId) != body.SearchID || stored[0].UserId != discTestUserId {
+	if len(stored) != 1 || stored[0].Type != event.InteractionTypeSearchPerformed || string(stored[0].SearchId) != body.SearchID || stored[0].UserId != discTestUserId {
 		t.Errorf("stored %+v, want one search_performed of the signed-in user under the answered id", stored)
 	}
 }

@@ -1,9 +1,9 @@
 package handler
 
 import (
-	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/album"
 	"altune/api/search/internal/core/artist"
+	eventcore "altune/api/search/internal/core/event"
 	"altune/api/search/internal/core/favorite"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/unreleased"
@@ -40,7 +40,7 @@ func MapError(err error) error {
 	if errors.As(err, &favoritesFull) {
 		return &mappedError{coded: apierror.NewError(apierror.CodeDiscoveryFavoritesFull, favoritesFull.Error()), cause: err}
 	}
-	var invalidEvent *core.InvalidEventError
+	var invalidEvent *eventcore.InvalidEventError
 	if errors.As(err, &invalidEvent) {
 		return &mappedError{coded: apierror.NewError(apierror.CodeDiscoveryInvalidEvent, invalidEvent.Error()), cause: err}
 	}

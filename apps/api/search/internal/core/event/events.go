@@ -1,4 +1,4 @@
-package core
+package event
 
 import (
 	"altune/api/shared/correlation"
@@ -338,3 +338,7 @@ func NewEventPayload(fields ...PayloadField) (EventPayload, error) {
 	}
 	return payload, nil
 }
+
+type SearchID string
+
+type EventID string

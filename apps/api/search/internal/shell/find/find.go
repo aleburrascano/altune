@@ -1,7 +1,6 @@
 package find
 
 import (
-	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -14,6 +13,7 @@ import (
 	"log/slog"
 	"time"
 
+	eventcore "altune/api/search/internal/core/event"
 	findcore "altune/api/search/internal/core/find"
 )
 
@@ -94,7 +94,7 @@ func (f *Finder) Find(ctx context.Context, user ids.UserId, query findcore.Query
 	if err != nil {
 		return findcore.Slate{}, fmt.Errorf("find music: %w", err)
 	}
-	slate.ID = core.SearchID(f.d.IDs().String())
+	slate.ID = eventcore.SearchID(f.d.IDs().String())
 	f.record(ctx, user, slate)
 	return f.own(ctx, user, slate), nil
 }
@@ -115,18 +115,15 @@ func (f *Finder) record(ctx context.Context, user ids.UserId, slate findcore.Sla
 		return
 	}
 	shown := slate.Count()
-	payload, err := core.NewEventPayload(
-		core.Field("result_count", shown),
-		core.Field(core.PayloadKeyZeroResult, shown == 0),
-	)
+	payload, err := eventcore.NewEventPayload(eventcore.Field("result_count", shown), eventcore.Field(eventcore.PayloadKeyZeroResult, shown == 0))
 	if err != nil {
 		f.d.Logger.WarnContext(ctx, "search.find.record_payload_failed", slog.String(logging.KeyError, err.Error()))
 		return
 	}
-	event := core.InteractionEvent{
+	event := eventcore.InteractionEvent{
 		OccurredAt: f.d.Now().UTC(),
 		UserId:     user,
-		Type:       core.InteractionTypeSearchPerformed,
+		Type:       eventcore.InteractionTypeSearchPerformed,
 		QueryNorm:  music.NormalizeForMatch(slate.Query.Text()),
 		SearchId:   slate.ID,
 		Payload:    payload,

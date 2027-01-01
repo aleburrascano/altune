@@ -17,9 +17,9 @@ const (
 	MaxPayloadKeys  = 32
 )
 
-func Check(t core.InteractionType, eventID core.EventID, payload core.EventPayload) error {
+func Check(t InteractionType, eventID EventID, payload EventPayload) error {
 	if !t.ClientSubmittable() {
-		return core.NewInvalidEventError(fmt.Sprintf("event type %q is not client-submittable", t))
+		return NewInvalidEventError(fmt.Sprintf("event type %q is not client-submittable", t))
 	}
 	if err := checkEventID(t, eventID); err != nil {
 		return err
@@ -31,32 +31,32 @@ func Check(t core.InteractionType, eventID core.EventID, payload core.EventPaylo
 		return err
 	}
 	if err := eventfields.Check(t.String(), payload); err != nil {
-		return core.NewInvalidEventError(err.Error())
+		return NewInvalidEventError(err.Error())
 	}
 	return nil
 }
 
-func checkEventID(t core.InteractionType, eventID core.EventID) error {
+func checkEventID(t InteractionType, eventID EventID) error {
 	if eventID == "" {
-		return core.NewInvalidEventError(fmt.Sprintf("event_id is required for %q events", t))
+		return NewInvalidEventError(fmt.Sprintf("event_id is required for %q events", t))
 	}
 	if id, err := ids.ParseEntityId(string(eventID)); err != nil || id.IsZero() {
-		return core.NewInvalidEventError("event_id must be a non-nil UUID")
+		return NewInvalidEventError("event_id must be a non-nil UUID")
 	}
 	return nil
 }
 
-func checkPayloadBounds(payload core.EventPayload) error {
+func checkPayloadBounds(payload EventPayload) error {
 	if len(payload) > MaxPayloadKeys {
-		return core.NewInvalidEventError(fmt.Sprintf("payload must hold at most %d keys", MaxPayloadKeys))
+		return NewInvalidEventError(fmt.Sprintf("payload must hold at most %d keys", MaxPayloadKeys))
 	}
 	if !payloadStringsAreStorable(payload) {
-		return core.NewInvalidEventError("payload strings must be valid UTF-8 without NUL")
+		return NewInvalidEventError("payload strings must be valid UTF-8 without NUL")
 	}
 	return checkPayloadSize(payload)
 }
 
-func payloadStringsAreStorable(payload core.EventPayload) bool {
+func payloadStringsAreStorable(payload EventPayload) bool {
 	for key, raw := range payload {
 		if !core.IsStorableText(key) || !jsonStringsAreStorable(raw) {
 			return false
@@ -81,35 +81,35 @@ func jsonStringsAreStorable(raw json.RawMessage) bool {
 	}
 }
 
-func checkPayloadSize(payload core.EventPayload) error {
+func checkPayloadSize(payload EventPayload) error {
 	stored, err := json.Marshal(payload)
 	if err != nil {
-		return core.NewInvalidEventError("payload must be JSON-serializable")
+		return NewInvalidEventError("payload must be JSON-serializable")
 	}
 	if len(stored) > MaxPayloadBytes {
-		return core.NewInvalidEventError(fmt.Sprintf("payload must serialize to at most %d bytes", MaxPayloadBytes))
+		return NewInvalidEventError(fmt.Sprintf("payload must serialize to at most %d bytes", MaxPayloadBytes))
 	}
 	return nil
 }
 
-func checkPayloadTypes(payload core.EventPayload) error {
-	for _, key := range [...]string{core.PayloadKeyDwellMs, core.PayloadKeyTailNoiseTop5} {
+func checkPayloadTypes(payload EventPayload) error {
+	for _, key := range [...]string{PayloadKeyDwellMs, PayloadKeyTailNoiseTop5} {
 		if !payloadHas[float64](payload, key) {
-			return core.NewInvalidEventError(fmt.Sprintf("payload.%s must be a number", key))
+			return NewInvalidEventError(fmt.Sprintf("payload.%s must be a number", key))
 		}
 	}
-	if !payloadHas[bool](payload, core.PayloadKeyZeroResult) {
-		return core.NewInvalidEventError(fmt.Sprintf("payload.%s must be a boolean", core.PayloadKeyZeroResult))
+	if !payloadHas[bool](payload, PayloadKeyZeroResult) {
+		return NewInvalidEventError(fmt.Sprintf("payload.%s must be a boolean", PayloadKeyZeroResult))
 	}
-	for _, key := range [...]string{core.PayloadKeyResultSignature, core.PayloadKeySessionId} {
+	for _, key := range [...]string{PayloadKeyResultSignature, PayloadKeySessionId} {
 		if !payloadHas[string](payload, key) {
-			return core.NewInvalidEventError(fmt.Sprintf("payload.%s must be a string", key))
+			return NewInvalidEventError(fmt.Sprintf("payload.%s must be a string", key))
 		}
 	}
 	return nil
 }
 
-func payloadHas[T float64 | bool | string](payload core.EventPayload, key string) bool {
+func payloadHas[T float64 | bool | string](payload EventPayload, key string) bool {
 	raw, present := payload[key]
 	if !present {
 		return true

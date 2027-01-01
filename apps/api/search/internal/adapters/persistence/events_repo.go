@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/search/internal/core"
+	eventcore "altune/api/search/internal/core/event"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/database"
@@ -67,10 +67,10 @@ func parseEventID(ctx context.Context, raw string) *uuid.UUID {
 	return &id
 }
 
-func (r *PostgresEventStore) Append(ctx context.Context, event core.InteractionEvent) error {
+func (r *PostgresEventStore) Append(ctx context.Context, event eventcore.InteractionEvent) error {
 	payload := event.Payload
 	if payload == nil {
-		payload = core.EventPayload{}
+		payload = eventcore.EventPayload{}
 	}
 	payloadJSON, err := json.Marshal(payload)
 	if err != nil {
@@ -107,8 +107,8 @@ func (r *PostgresEventStore) Append(ctx context.Context, event core.InteractionE
 	}
 
 	err = execUnderSearchTextLock(ctx, r.pool, event.UserId.UUID(), appendEventSQL,
-		event.UserId.UUID(), event.Type.String(), queryNorm, searchID, eventID, clientOccurredAt, string(payloadJSON), occurredAt,
-		core.InteractionTypeSearchPerformed.String(), correlationID, event.Platform, event.AppVersion,
+		event.UserId.UUID(), event.Type.String(), queryNorm, searchID, eventID, clientOccurredAt, string(payloadJSON), occurredAt, eventcore.InteractionTypeSearchPerformed.
+			String(), correlationID, event.Platform, event.AppVersion,
 	)
 	if err != nil {
 		return fmt.Errorf("append telemetry event: %w", err)
@@ -125,11 +125,11 @@ var zeroResultQueriesSQL = fmt.Sprintf(`SELECT query_norm, COUNT(*) AS cnt
 			THEN (payload->>'%[1]s')::boolean ELSE false END
 	GROUP BY query_norm
 	ORDER BY cnt DESC
-	LIMIT $3`, core.PayloadKeyZeroResult)
+	LIMIT $3`, eventcore.PayloadKeyZeroResult)
 
 func (r *PostgresEventStore) NoResultSearches(ctx context.Context, since time.Time, limit int) ([]ports.QueryCount, error) {
-	rows, err := r.pool.Query(ctx, zeroResultQueriesSQL,
-		core.InteractionTypeSearchPerformed.String(), since, limit,
+	rows, err := r.pool.Query(ctx, zeroResultQueriesSQL, eventcore.InteractionTypeSearchPerformed.
+		String(), since, limit,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("query zero-result events: %w", err)
@@ -143,12 +143,12 @@ var zeroResultTotalSQL = fmt.Sprintf(`SELECT COUNT(*)
 		AND occurred_at >= $2
 		AND query_norm IS NOT NULL
 		AND CASE WHEN jsonb_typeof(payload->'%[1]s') = 'boolean'
-			THEN (payload->>'%[1]s')::boolean ELSE false END`, core.PayloadKeyZeroResult)
+			THEN (payload->>'%[1]s')::boolean ELSE false END`, eventcore.PayloadKeyZeroResult)
 
 func (r *PostgresEventStore) ZeroResultTotal(ctx context.Context, since time.Time) (int, error) {
 	var total int
-	err := r.pool.QueryRow(ctx, zeroResultTotalSQL,
-		core.InteractionTypeSearchPerformed.String(), since,
+	err := r.pool.QueryRow(ctx, zeroResultTotalSQL, eventcore.InteractionTypeSearchPerformed.
+		String(), since,
 	).Scan(&total)
 	if err != nil {
 		return 0, fmt.Errorf("count zero-result events: %w", err)
@@ -189,7 +189,7 @@ func (r *PostgresEventStore) EraseRowsOfDeletedIdentities(ctx context.Context) (
 		return nil
 	})
 	if err != nil {
-		return 0, database.WrapUnreadable("erase events of deleted identities", core.ErrIdentityStoreUnavailable, err)
+		return 0, database.WrapUnreadable("erase events of deleted identities", eventcore.ErrIdentityStoreUnavailable, err)
 	}
 	return erased, nil
 }
@@ -227,122 +227,122 @@ const AggregateEventRetention = aggregateEventRetention
 const writeOnlyEventRetention = 30 * 24 * time.Hour
 
 var eventRetention = []struct {
-	eventType core.InteractionType
+	eventType eventcore.InteractionType
 	window    time.Duration
 }{
-	{core.InteractionTypeSearchPerformed, aggregateEventRetention},
-	{core.InteractionTypeResultClicked, aggregateEventRetention},
-	{core.InteractionTypePlay, aggregateEventRetention},
-	{core.InteractionTypeSkip, aggregateEventRetention},
-	{core.InteractionTypeCompleted, aggregateEventRetention},
-	{core.InteractionTypeLibraryAdd, aggregateEventRetention},
-	{core.InteractionTypeWrongAlbum, aggregateEventRetention},
-	{core.InteractionTypeDiscographyObserved, writeOnlyEventRetention},
-	{core.InteractionTypeResultsShown, writeOnlyEventRetention},
-	{core.InteractionTypeSearchFailed, writeOnlyEventRetention},
-	{core.InteractionTypeSearchDegraded, writeOnlyEventRetention},
-	{core.InteractionTypePlaybackHealth, writeOnlyEventRetention},
-	{core.InteractionTypeDetailHealth, writeOnlyEventRetention},
-	{core.InteractionTypeAcquisitionUi, writeOnlyEventRetention},
-	{core.InteractionTypeClientError, writeOnlyEventRetention},
-	{core.InteractionTypeUserAction, writeOnlyEventRetention},
-	{core.InteractionTypeFailureShown, writeOnlyEventRetention},
-	{core.InteractionTypeSseReconnect, writeOnlyEventRetention},
-	{core.InteractionTypeOutboxFlushFailed, writeOnlyEventRetention},
-	{core.InteractionTypeDownloadFailed, writeOnlyEventRetention},
-	{core.InteractionTypeAuthFailed, writeOnlyEventRetention},
-	{core.InteractionTypeScreenView, writeOnlyEventRetention},
-	{core.InteractionTypePlayStart, writeOnlyEventRetention},
-	{core.InteractionTypeActionPerformed, writeOnlyEventRetention},
-	{core.InteractionTypeSearchSubmitted, writeOnlyEventRetention},
-	{core.InteractionTypeSuggestRequested, writeOnlyEventRetention},
-	{core.InteractionTypeSuggestionsShown, writeOnlyEventRetention},
-	{core.InteractionTypeSuggestionPicked, writeOnlyEventRetention},
-	{core.InteractionTypeResultPicked, writeOnlyEventRetention},
-	{core.InteractionTypeSearchEnded, writeOnlyEventRetention},
-	{core.InteractionTypeScrolledToEndOfPage, writeOnlyEventRetention},
-	{core.InteractionTypeResultTapped, writeOnlyEventRetention},
-	{core.InteractionTypeDetailShown, writeOnlyEventRetention},
-	{core.InteractionTypeDetailSettled, writeOnlyEventRetention},
-	{core.InteractionTypeDetailLeft, writeOnlyEventRetention},
-	{core.InteractionTypeAddTapped, writeOnlyEventRetention},
-	{core.InteractionTypeRowShowsAdded, writeOnlyEventRetention},
-	{core.InteractionTypeTrackCreatedResponse, writeOnlyEventRetention},
-	{core.InteractionTypeLibraryOpened, writeOnlyEventRetention},
-	{core.InteractionTypeLibraryFirstPageShown, writeOnlyEventRetention},
-	{core.InteractionTypeListEndNear, writeOnlyEventRetention},
-	{core.InteractionTypeNextPageShown, writeOnlyEventRetention},
-	{core.InteractionTypeTrackRowShown, writeOnlyEventRetention},
-	{core.InteractionTypePlaylistChangeRequested, writeOnlyEventRetention},
-	{core.InteractionTypePlaylistChangeFinished, writeOnlyEventRetention},
-	{core.InteractionTypeSelectionActionConfirmed, writeOnlyEventRetention},
-	{core.InteractionTypeSelectionActionFinished, writeOnlyEventRetention},
-	{core.InteractionTypeTrackSaveRequested, writeOnlyEventRetention},
-	{core.InteractionTypeTrackPlayable, writeOnlyEventRetention},
-	{core.InteractionTypeAcquireFinished, writeOnlyEventRetention},
-	{core.InteractionTypeRetryTapped, writeOnlyEventRetention},
-	{core.InteractionTypeDownloadBarShowsTrackName, writeOnlyEventRetention},
-	{core.InteractionTypeServerStateChanged, writeOnlyEventRetention},
-	{core.InteractionTypeStatusShown, writeOnlyEventRetention},
-	{core.InteractionTypeClearHistoryConfirmed, writeOnlyEventRetention},
-	{core.InteractionTypeHistoryClearFinished, writeOnlyEventRetention},
-	{core.InteractionTypeSearchHistoryRead, writeOnlyEventRetention},
-	{core.InteractionTypeBackfillTapped, writeOnlyEventRetention},
-	{core.InteractionTypeBackfillFinished, writeOnlyEventRetention},
-	{core.InteractionTypeRemoveDownloadsConfirmed, writeOnlyEventRetention},
-	{core.InteractionTypeRemoveResultShown, writeOnlyEventRetention},
-	{core.InteractionTypeSaveRequested, writeOnlyEventRetention},
-	{core.InteractionTypeRemoveRequested, writeOnlyEventRetention},
-	{core.InteractionTypeRemoveFinished, writeOnlyEventRetention},
-	{core.InteractionTypeSigninSubmitted, writeOnlyEventRetention},
-	{core.InteractionTypeSessionEstablished, writeOnlyEventRetention},
-	{core.InteractionTypeOauthStarted, writeOnlyEventRetention},
-	{core.InteractionTypeOauthReturned, writeOnlyEventRetention},
-	{core.InteractionTypeOauthFinished, writeOnlyEventRetention},
-	{core.InteractionTypeSignupSubmitted, writeOnlyEventRetention},
-	{core.InteractionTypeSignupResult, writeOnlyEventRetention},
-	{core.InteractionTypeMailRequestSent, writeOnlyEventRetention},
-	{core.InteractionTypeMailHandoffReported, writeOnlyEventRetention},
-	{core.InteractionTypeRecoverSubmitted, writeOnlyEventRetention},
-	{core.InteractionTypeCheckEmailNoticeShown, writeOnlyEventRetention},
-	{core.InteractionTypeAuthLinkOpened, writeOnlyEventRetention},
-	{core.InteractionTypeLinkOutcomeShown, writeOnlyEventRetention},
-	{core.InteractionTypePasswordSubmitted, writeOnlyEventRetention},
-	{core.InteractionTypePasswordUpdated, writeOnlyEventRetention},
-	{core.InteractionTypeOthersRevokeFinished, writeOnlyEventRetention},
-	{core.InteractionTypeAppOpened, writeOnlyEventRetention},
-	{core.InteractionTypeSessionResolved, writeOnlyEventRetention},
-	{core.InteractionTypeRefreshStarted, writeOnlyEventRetention},
-	{core.InteractionTypeRefreshDone, writeOnlyEventRetention},
-	{core.InteractionTypeRefreshFailed, writeOnlyEventRetention},
-	{core.InteractionTypeSessionState, writeOnlyEventRetention},
-	{core.InteractionTypeSignoutConfirmed, writeOnlyEventRetention},
-	{core.InteractionTypeSignedOutScreenShown, writeOnlyEventRetention},
-	{core.InteractionTypeSignoutFinished, writeOnlyEventRetention},
-	{core.InteractionTypeProcessStarted, writeOnlyEventRetention},
-	{core.InteractionTypeAppUsable, writeOnlyEventRetention},
-	{core.InteractionTypeFirstFrame, writeOnlyEventRetention},
-	{core.InteractionTypeAppForegrounded, writeOnlyEventRetention},
-	{core.InteractionTypeAppBackgrounded, writeOnlyEventRetention},
-	{core.InteractionTypeNavTapped, writeOnlyEventRetention},
-	{core.InteractionTypeScreenContentVisible, writeOnlyEventRetention},
-	{core.InteractionTypePageHidden, writeOnlyEventRetention},
-	{core.InteractionTypeForegroundHourCounted, writeOnlyEventRetention},
-	{core.InteractionTypeAnimationSampled, writeOnlyEventRetention},
-	{core.InteractionTypeSessionStarted, writeOnlyEventRetention},
-	{core.InteractionTypeSessionEnded, writeOnlyEventRetention},
-	{core.InteractionTypeUserDayEnded, writeOnlyEventRetention},
-	{core.InteractionTypePlayRequested, writeOnlyEventRetention},
-	{core.InteractionTypeAudioAudible, writeOnlyEventRetention},
-	{core.InteractionTypeTrackEnded, writeOnlyEventRetention},
-	{core.InteractionTypeTrackLeft, writeOnlyEventRetention},
-	{core.InteractionTypeQueueRestored, writeOnlyEventRetention},
-	{core.InteractionTypeSaveReady, writeOnlyEventRetention},
-	{core.InteractionTypeSaveFinished, writeOnlyEventRetention},
-	{core.InteractionTypeSaveStateShown, writeOnlyEventRetention},
-	{core.InteractionTypeStorageShown, writeOnlyEventRetention},
-	{core.InteractionTypeSavedListShown, writeOnlyEventRetention},
-	{core.InteractionTypeSavedVerified, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSearchPerformed, aggregateEventRetention},
+	{eventcore.InteractionTypeResultClicked, aggregateEventRetention},
+	{eventcore.InteractionTypePlay, aggregateEventRetention},
+	{eventcore.InteractionTypeSkip, aggregateEventRetention},
+	{eventcore.InteractionTypeCompleted, aggregateEventRetention},
+	{eventcore.InteractionTypeLibraryAdd, aggregateEventRetention},
+	{eventcore.InteractionTypeWrongAlbum, aggregateEventRetention},
+	{eventcore.InteractionTypeDiscographyObserved, writeOnlyEventRetention},
+	{eventcore.InteractionTypeResultsShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSearchFailed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSearchDegraded, writeOnlyEventRetention},
+	{eventcore.InteractionTypePlaybackHealth, writeOnlyEventRetention},
+	{eventcore.InteractionTypeDetailHealth, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAcquisitionUi, writeOnlyEventRetention},
+	{eventcore.InteractionTypeClientError, writeOnlyEventRetention},
+	{eventcore.InteractionTypeUserAction, writeOnlyEventRetention},
+	{eventcore.InteractionTypeFailureShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSseReconnect, writeOnlyEventRetention},
+	{eventcore.InteractionTypeOutboxFlushFailed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeDownloadFailed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAuthFailed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeScreenView, writeOnlyEventRetention},
+	{eventcore.InteractionTypePlayStart, writeOnlyEventRetention},
+	{eventcore.InteractionTypeActionPerformed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSearchSubmitted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSuggestRequested, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSuggestionsShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSuggestionPicked, writeOnlyEventRetention},
+	{eventcore.InteractionTypeResultPicked, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSearchEnded, writeOnlyEventRetention},
+	{eventcore.InteractionTypeScrolledToEndOfPage, writeOnlyEventRetention},
+	{eventcore.InteractionTypeResultTapped, writeOnlyEventRetention},
+	{eventcore.InteractionTypeDetailShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeDetailSettled, writeOnlyEventRetention},
+	{eventcore.InteractionTypeDetailLeft, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAddTapped, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRowShowsAdded, writeOnlyEventRetention},
+	{eventcore.InteractionTypeTrackCreatedResponse, writeOnlyEventRetention},
+	{eventcore.InteractionTypeLibraryOpened, writeOnlyEventRetention},
+	{eventcore.InteractionTypeLibraryFirstPageShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeListEndNear, writeOnlyEventRetention},
+	{eventcore.InteractionTypeNextPageShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeTrackRowShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypePlaylistChangeRequested, writeOnlyEventRetention},
+	{eventcore.InteractionTypePlaylistChangeFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSelectionActionConfirmed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSelectionActionFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeTrackSaveRequested, writeOnlyEventRetention},
+	{eventcore.InteractionTypeTrackPlayable, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAcquireFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRetryTapped, writeOnlyEventRetention},
+	{eventcore.InteractionTypeDownloadBarShowsTrackName, writeOnlyEventRetention},
+	{eventcore.InteractionTypeServerStateChanged, writeOnlyEventRetention},
+	{eventcore.InteractionTypeStatusShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeClearHistoryConfirmed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeHistoryClearFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSearchHistoryRead, writeOnlyEventRetention},
+	{eventcore.InteractionTypeBackfillTapped, writeOnlyEventRetention},
+	{eventcore.InteractionTypeBackfillFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRemoveDownloadsConfirmed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRemoveResultShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSaveRequested, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRemoveRequested, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRemoveFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSigninSubmitted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSessionEstablished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeOauthStarted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeOauthReturned, writeOnlyEventRetention},
+	{eventcore.InteractionTypeOauthFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSignupSubmitted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSignupResult, writeOnlyEventRetention},
+	{eventcore.InteractionTypeMailRequestSent, writeOnlyEventRetention},
+	{eventcore.InteractionTypeMailHandoffReported, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRecoverSubmitted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeCheckEmailNoticeShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAuthLinkOpened, writeOnlyEventRetention},
+	{eventcore.InteractionTypeLinkOutcomeShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypePasswordSubmitted, writeOnlyEventRetention},
+	{eventcore.InteractionTypePasswordUpdated, writeOnlyEventRetention},
+	{eventcore.InteractionTypeOthersRevokeFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAppOpened, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSessionResolved, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRefreshStarted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRefreshDone, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRefreshFailed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSessionState, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSignoutConfirmed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSignedOutScreenShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSignoutFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeProcessStarted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAppUsable, writeOnlyEventRetention},
+	{eventcore.InteractionTypeFirstFrame, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAppForegrounded, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAppBackgrounded, writeOnlyEventRetention},
+	{eventcore.InteractionTypeNavTapped, writeOnlyEventRetention},
+	{eventcore.InteractionTypeScreenContentVisible, writeOnlyEventRetention},
+	{eventcore.InteractionTypePageHidden, writeOnlyEventRetention},
+	{eventcore.InteractionTypeForegroundHourCounted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAnimationSampled, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSessionStarted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSessionEnded, writeOnlyEventRetention},
+	{eventcore.InteractionTypeUserDayEnded, writeOnlyEventRetention},
+	{eventcore.InteractionTypePlayRequested, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAudioAudible, writeOnlyEventRetention},
+	{eventcore.InteractionTypeTrackEnded, writeOnlyEventRetention},
+	{eventcore.InteractionTypeTrackLeft, writeOnlyEventRetention},
+	{eventcore.InteractionTypeQueueRestored, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSaveReady, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSaveFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSaveStateShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeStorageShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSavedListShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSavedVerified, writeOnlyEventRetention},
 }
 
 func (r *PostgresEventStore) PruneEvents(ctx context.Context, now time.Time) (int64, error) {

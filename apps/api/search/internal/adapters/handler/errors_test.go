@@ -2,7 +2,7 @@ package handler_test
 
 import (
 	"altune/api/search/internal/adapters/handler"
-	"altune/api/search/internal/core"
+	eventcore "altune/api/search/internal/core/event"
 	favoritecore "altune/api/search/internal/core/favorite"
 	apierror "altune/api/shared/apierror"
 	"errors"
@@ -22,8 +22,8 @@ func TestCodedErrors_PinCodeKindAndMessage(t *testing.T) {
 		{"favorites full, real limit", handler.MapError(favoritecore.NewFavoritesFullError(1000)), apierror.KindConflict, "discovery.favorites_full", "favorites are full: at most 1000 per account"},
 		{"invalid favorite, empty", handler.MapError(favoritecore.NewInvalidFavoriteError("")), apierror.KindInvalid, "discovery.invalid_favorite", "Invalid favorite"},
 		{"invalid favorite, message", handler.MapError(favoritecore.NewInvalidFavoriteError("favorite needs a title")), apierror.KindInvalid, "discovery.invalid_favorite", "favorite needs a title"},
-		{"invalid event, empty", handler.MapError(core.NewInvalidEventError("")), apierror.KindInvalid, "discovery.invalid_event", "Invalid search event"},
-		{"invalid event, message", handler.MapError(core.NewInvalidEventError("event_id must be a non-nil UUID")), apierror.KindInvalid, "discovery.invalid_event", "event_id must be a non-nil UUID"},
+		{"invalid event, empty", handler.MapError(eventcore.NewInvalidEventError("")), apierror.KindInvalid, "discovery.invalid_event", "Invalid search event"},
+		{"invalid event, message", handler.MapError(eventcore.NewInvalidEventError("event_id must be a non-nil UUID")), apierror.KindInvalid, "discovery.invalid_event", "event_id must be a non-nil UUID"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

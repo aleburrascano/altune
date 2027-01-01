@@ -5,6 +5,7 @@ import (
 	"altune/api/search/internal/core/album"
 	"altune/api/search/internal/core/artist"
 	"altune/api/search/internal/core/catalog"
+	eventcore "altune/api/search/internal/core/event"
 	"altune/api/search/internal/core/favorite"
 	"altune/api/search/internal/core/find"
 	"altune/api/search/internal/core/history"
@@ -185,7 +186,7 @@ type MusicBrainzRecordingDetail struct {
 }
 
 type EventStore interface {
-	Append(ctx context.Context, event core.InteractionEvent) error
+	Append(ctx context.Context, event eventcore.InteractionEvent) error
 }
 
 type ActivityFeed interface {

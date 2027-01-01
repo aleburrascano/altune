@@ -3,7 +3,7 @@ package persistence_test
 import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/adapters/persistence"
-	"altune/api/search/internal/core"
+	eventcore "altune/api/search/internal/core/event"
 	historycore "altune/api/search/internal/core/history"
 	shellhistory "altune/api/search/internal/shell/history"
 	"altune/api/shared/clock"
@@ -129,9 +129,9 @@ func seedSearchTextOf(t *testing.T, pool *pgxpool.Pool, owner ids.UserId, queryN
 	store := persistence.NewPostgresEventStore(pool, clock.Now)
 	searchID := ids.Real().String()
 	performSearch(t, store, owner, queryNorm, searchID)
-	appendOrFatal(t.Context(), t, store, core.InteractionEvent{
-		UserId: owner, Type: core.InteractionTypeResultClicked, SearchId: core.SearchID(searchID),
-		Payload: memory.Payload(map[string]any{core.PayloadKeyResultSignature: "sig " + queryNorm}),
+	appendOrFatal(t.Context(), t, store, eventcore.InteractionEvent{
+		UserId: owner, Type: eventcore.InteractionTypeResultClicked, SearchId: eventcore.SearchID(searchID),
+		Payload: memory.Payload(map[string]any{eventcore.PayloadKeyResultSignature: "sig " + queryNorm}),
 	})
 	seedHistoryEntry(t, persistence.NewPostgresSearchHistoryRepository(pool), owner, queryNorm, clock.Now().UTC())
 	return searchID
@@ -197,10 +197,10 @@ func TestClearSearchHistory_ALateEventCannotRestoreTheErasedText(t *testing.T) {
 	searchID := seedSearchTextOf(t, pool, owner, queryNorm)
 	clearSearchHistoryOf(t, pool, owner)
 
-	appendOrFatal(t.Context(), t, persistence.NewPostgresEventStore(pool, clock.Now), core.InteractionEvent{
-		UserId: owner, Type: core.InteractionTypePlay, SearchId: core.SearchID(searchID),
+	appendOrFatal(t.Context(), t, persistence.NewPostgresEventStore(pool, clock.Now), eventcore.InteractionEvent{
+		UserId: owner, Type: eventcore.InteractionTypePlay, SearchId: eventcore.SearchID(searchID),
 		QueryNorm: queryNorm,
-		Payload:   memory.Payload(map[string]any{core.PayloadKeyResultSignature: "sig " + suffix}),
+		Payload:   memory.Payload(map[string]any{eventcore.PayloadKeyResultSignature: "sig " + suffix}),
 	})
 
 	if got := storedSearchTextsOf(t, pool, owner); len(got) != 0 {
@@ -230,9 +230,9 @@ func TestClearSearchHistory_ALateSearchPerformedEventKeepsNoSearchText(t *testin
 	began := clock.Now().UTC().Add(-time.Second)
 
 	clearSearchHistoryOf(t, pool, owner)
-	appendOrFatal(t.Context(), t, persistence.NewPostgresEventStore(pool, clock.Now), core.InteractionEvent{
-		UserId: owner, Type: core.InteractionTypeSearchPerformed, OccurredAt: began,
-		QueryNorm: "late event " + ids.Real().String()[:8], SearchId: core.SearchID(ids.Real().String()),
+	appendOrFatal(t.Context(), t, persistence.NewPostgresEventStore(pool, clock.Now), eventcore.InteractionEvent{
+		UserId: owner, Type: eventcore.InteractionTypeSearchPerformed, OccurredAt: began,
+		QueryNorm: "late event " + ids.Real().String()[:8], SearchId: eventcore.SearchID(ids.Real().String()),
 		Payload: memory.Payload(map[string]any{"zero_result": false}),
 	})
 
@@ -251,9 +251,9 @@ func TestClearSearchHistory_ASearchBeginningAfterTheEraseStillRecords(t *testing
 		t.Fatalf("NewRecorder: %v", err)
 	}
 	recorder.Record(t.Context(), owner, "after erase", "after erase", clock.Now().UTC())
-	appendOrFatal(t.Context(), t, persistence.NewPostgresEventStore(pool, clock.Now), core.InteractionEvent{
-		UserId: owner, Type: core.InteractionTypeSearchPerformed, OccurredAt: clock.Now().UTC(),
-		QueryNorm: "after erase", SearchId: core.SearchID(ids.Real().String()),
+	appendOrFatal(t.Context(), t, persistence.NewPostgresEventStore(pool, clock.Now), eventcore.InteractionEvent{
+		UserId: owner, Type: eventcore.InteractionTypeSearchPerformed, OccurredAt: clock.Now().UTC(),
+		QueryNorm: "after erase", SearchId: eventcore.SearchID(ids.Real().String()),
 		Payload: memory.Payload(map[string]any{"zero_result": false}),
 	})
 
@@ -321,9 +321,9 @@ func TestClearSearchHistory_AnInsertRacingAnOpenEraseLeavesNoSearchText(t *testi
 		})
 	}()
 	go func() {
-		written <- persistence.NewPostgresEventStore(pool, clock.Now).Append(ctx, core.InteractionEvent{
-			UserId: owner, Type: core.InteractionTypeSearchPerformed, OccurredAt: began,
-			QueryNorm: "racing " + suffix, SearchId: core.SearchID(ids.Real().String()),
+		written <- persistence.NewPostgresEventStore(pool, clock.Now).Append(ctx, eventcore.InteractionEvent{
+			UserId: owner, Type: eventcore.InteractionTypeSearchPerformed, OccurredAt: began,
+			QueryNorm: "racing " + suffix, SearchId: eventcore.SearchID(ids.Real().String()),
 			Payload: memory.Payload(map[string]any{"zero_result": false}),
 		})
 	}()

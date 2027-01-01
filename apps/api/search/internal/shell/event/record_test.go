@@ -3,6 +3,7 @@ package event_test
 import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/event"
 	"altune/api/search/internal/ports"
 	shellevent "altune/api/search/internal/shell/event"
 	"altune/api/shared/clock"
@@ -45,12 +46,12 @@ const (
 
 type failingEventStore struct{}
 
-func (failingEventStore) Append(context.Context, core.InteractionEvent) error {
+func (failingEventStore) Append(context.Context, event.InteractionEvent) error {
 	return errors.New("db down")
 }
 
-func newEventID() core.EventID {
-	return core.EventID(ids.Real().String())
+func newEventID() event.EventID {
+	return event.EventID(ids.Real().String())
 }
 
 func newRecorderWithFeed(t *testing.T, store ports.EventStore, feed ports.ActivityFeed) *shellevent.Recorder {
@@ -73,7 +74,7 @@ func TestRecorder_Record_AppendsEvent(t *testing.T) {
 	userId := ids.NewUserId(ids.Real())
 
 	err := svc.Record(t.Context(), userId, shellevent.Input{
-		Type:    core.InteractionTypePlay,
+		Type:    event.InteractionTypePlay,
 		EventId: newEventID(),
 		Payload: memory.Payload(map[string]any{"video_id": "abc"}),
 	})
@@ -85,7 +86,7 @@ func TestRecorder_Record_AppendsEvent(t *testing.T) {
 	if len(events) != 1 {
 		t.Fatalf("want 1 event, got %d", len(events))
 	}
-	if events[0].Type != core.InteractionTypePlay {
+	if events[0].Type != event.InteractionTypePlay {
 		t.Errorf("type = %s, want play", events[0].Type)
 	}
 	if events[0].UserId != userId {
@@ -97,10 +98,10 @@ func TestRecorder_Record_ThreadsSearchId(t *testing.T) {
 	store := &memory.FakeEventStore{}
 	svc := newRecorder(t, store)
 	userId := ids.NewUserId(ids.Real())
-	searchId := core.SearchID(ids.Real().String())
+	searchId := event.SearchID(ids.Real().String())
 
 	err := svc.Record(t.Context(), userId, shellevent.Input{
-		Type:     core.InteractionTypeResultClicked,
+		Type:     event.InteractionTypeResultClicked,
 		SearchId: searchId,
 		EventId:  newEventID(),
 		Payload:  memory.Payload(map[string]any{"position": 0}),
@@ -123,7 +124,7 @@ func TestRecorder_Record_RejectsUnknownType(t *testing.T) {
 	svc := newRecorder(t, store)
 
 	err := svc.Record(t.Context(), ids.NewUserId(ids.Real()), shellevent.Input{
-		Type: core.InteractionTypeUnknown,
+		Type: event.InteractionTypeUnknown,
 	})
 	if err == nil {
 		t.Fatal("expected error for unknown event type")
@@ -138,7 +139,7 @@ func assertRejected400(t *testing.T, store *memory.FakeEventStore, err error) {
 	if err == nil {
 		t.Fatal("expected a validation error")
 	}
-	var invalid *core.InvalidEventError
+	var invalid *event.InvalidEventError
 	if !errors.As(err, &invalid) {
 		t.Errorf("error should be an invalid-input error, got %v", err)
 	}
@@ -148,7 +149,7 @@ func assertRejected400(t *testing.T, store *memory.FakeEventStore, err error) {
 }
 
 func TestRecorder_Record_RejectsServerReservedTypes(t *testing.T) {
-	for _, typ := range []core.InteractionType{core.InteractionTypeSearchPerformed} {
+	for _, typ := range []event.InteractionType{event.InteractionTypeSearchPerformed} {
 		store := &memory.FakeEventStore{}
 		svc := newRecorder(t, store)
 		err := svc.Record(t.Context(), ids.NewUserId(ids.Real()), shellevent.Input{Type: typ})
@@ -160,7 +161,7 @@ func TestRecorder_Record_AcceptsResultsShown(t *testing.T) {
 	store := &memory.FakeEventStore{}
 	svc := newRecorder(t, store)
 	err := svc.Record(t.Context(), ids.NewUserId(ids.Real()), shellevent.Input{
-		Type:    core.InteractionTypeResultsShown,
+		Type:    event.InteractionTypeResultsShown,
 		EventId: newEventID(),
 		Payload: memory.Payload(map[string]any{"results": []any{}}),
 	})
@@ -176,7 +177,7 @@ func TestRecorder_Record_RejectsNonNumericDwell(t *testing.T) {
 	store := &memory.FakeEventStore{}
 	svc := newRecorder(t, store)
 	err := svc.Record(t.Context(), ids.NewUserId(ids.Real()), shellevent.Input{
-		Type:    core.InteractionTypeSkip,
+		Type:    event.InteractionTypeSkip,
 		EventId: newEventID(),
 		Payload: memory.Payload(map[string]any{"dwell_ms": "abc"}),
 	})
@@ -185,16 +186,16 @@ func TestRecorder_Record_RejectsNonNumericDwell(t *testing.T) {
 
 func TestRecorder_Record_HoldsADeclaredFieldToTheCatalog(t *testing.T) {
 	cases := map[string]struct {
-		eventType core.InteractionType
+		eventType event.InteractionType
 		payload   map[string]any
 		rejected  bool
 	}{
-		"an id with a space":             {core.InteractionTypeResultClicked, map[string]any{"provider": "deez er"}, true},
-		"an unlisted confidence":         {core.InteractionTypeResultClicked, map[string]any{"confidence": "certain"}, true},
-		"a row with a negative position": {core.InteractionTypeResultsShown, map[string]any{"results": []any{map[string]any{"position": -1}}}, true},
-		"an undeclared title is stored":  {core.InteractionTypeResultClicked, map[string]any{"title": "First Light", "kind": "track"}, false},
-		"a null for a declared field":    {core.InteractionTypeResultClicked, map[string]any{"provider": nil}, false},
-		"a valid row":                    {core.InteractionTypeResultsShown, map[string]any{"results": []any{map[string]any{"result_signature": "", "position": 0, "provider": "deezer", "confidence": "high"}}}, false},
+		"an id with a space":             {event.InteractionTypeResultClicked, map[string]any{"provider": "deez er"}, true},
+		"an unlisted confidence":         {event.InteractionTypeResultClicked, map[string]any{"confidence": "certain"}, true},
+		"a row with a negative position": {event.InteractionTypeResultsShown, map[string]any{"results": []any{map[string]any{"position": -1}}}, true},
+		"an undeclared title is stored":  {event.InteractionTypeResultClicked, map[string]any{"title": "First Light", "kind": "track"}, false},
+		"a null for a declared field":    {event.InteractionTypeResultClicked, map[string]any{"provider": nil}, false},
+		"a valid row":                    {event.InteractionTypeResultsShown, map[string]any{"results": []any{map[string]any{"result_signature": "", "position": 0, "provider": "deezer", "confidence": "high"}}}, false},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -224,10 +225,7 @@ func resultSignature(kind core.ResultKind, title, subtitle string) string {
 
 func TestRecorder_Record_AcceptsAResultSignature(t *testing.T) {
 	signature := resultSignature(core.ResultKindTrack, "Owned Song (Remix) – Ünïcode / Live!", "Ada Artist & Friends")
-	for _, eventType := range []core.InteractionType{
-		core.InteractionTypeResultClicked, core.InteractionTypePlay,
-		core.InteractionTypeSkip, core.InteractionTypeCompleted, core.InteractionTypeLibraryAdd,
-	} {
+	for _, eventType := range []event.InteractionType{event.InteractionTypeResultClicked, event.InteractionTypePlay, event.InteractionTypeSkip, event.InteractionTypeCompleted, event.InteractionTypeLibraryAdd} {
 		t.Run(eventType.String(), func(t *testing.T) {
 			store := &memory.FakeEventStore{}
 			svc := newRecorder(t, store)
@@ -254,7 +252,7 @@ func TestRecorder_Record_AcceptsALongResultSignature(t *testing.T) {
 	svc := newRecorder(t, store)
 
 	err := svc.Record(t.Context(), ids.NewUserId(ids.Real()), shellevent.Input{
-		Type:    core.InteractionTypePlay,
+		Type:    event.InteractionTypePlay,
 		EventId: newEventID(),
 		Payload: memory.Payload(map[string]any{"result_signature": signature}),
 	})
@@ -269,7 +267,7 @@ func TestRecorder_Record_RefusesAControlCharacterInASignature(t *testing.T) {
 	svc := newRecorder(t, store)
 
 	err := svc.Record(t.Context(), ids.NewUserId(ids.Real()), shellevent.Input{
-		Type:    core.InteractionTypePlay,
+		Type:    event.InteractionTypePlay,
 		EventId: newEventID(),
 		Payload: memory.Payload(map[string]any{"result_signature": "track|a\nb|c"}),
 	})
@@ -281,7 +279,7 @@ func TestRecorder_Record_RejectsNonBooleanZeroResult(t *testing.T) {
 	store := &memory.FakeEventStore{}
 	svc := newRecorder(t, store)
 	err := svc.Record(t.Context(), ids.NewUserId(ids.Real()), shellevent.Input{
-		Type:    core.InteractionTypePlay,
+		Type:    event.InteractionTypePlay,
 		EventId: newEventID(),
 		Payload: memory.Payload(map[string]any{"zero_result": "false"}),
 	})
@@ -293,7 +291,7 @@ func TestRecorder_Record_RejectsNonStringSignatureAndSession(t *testing.T) {
 		store := &memory.FakeEventStore{}
 		svc := newRecorder(t, store)
 		err := svc.Record(t.Context(), ids.NewUserId(ids.Real()), shellevent.Input{
-			Type:    core.InteractionTypePlay,
+			Type:    event.InteractionTypePlay,
 			EventId: newEventID(),
 			Payload: memory.Payload(map[string]any{key: 42.0}),
 		})
@@ -305,7 +303,7 @@ func TestRecorder_Record_AcceptsWellTypedPayload(t *testing.T) {
 	store := &memory.FakeEventStore{}
 	svc := newRecorder(t, store)
 	err := svc.Record(t.Context(), ids.NewUserId(ids.Real()), shellevent.Input{
-		Type:    core.InteractionTypeSkip,
+		Type:    event.InteractionTypeSkip,
 		EventId: newEventID(),
 		Payload: memory.Payload(map[string]any{"dwell_ms": 1500.0, "result_signature": "sig", "session_id": "s1"}),
 	})
@@ -321,7 +319,7 @@ func TestRecorder_Record_RejectsPayloadOverTheSizeCap(t *testing.T) {
 	store := &memory.FakeEventStore{}
 	svc := newRecorder(t, store)
 	err := svc.Record(t.Context(), ids.NewUserId(ids.Real()), shellevent.Input{
-		Type:    core.InteractionTypePlay,
+		Type:    event.InteractionTypePlay,
 		EventId: newEventID(),
 		Payload: memory.Payload(map[string]any{"junk": strings.Repeat("x", payloadByteCap+1)}),
 	})
@@ -336,7 +334,7 @@ func TestRecorder_Record_RejectsPayloadOverTheKeyCap(t *testing.T) {
 		payload[fmt.Sprintf("k%d", i)] = 1.0
 	}
 	err := svc.Record(t.Context(), ids.NewUserId(ids.Real()), shellevent.Input{
-		Type:    core.InteractionTypePlay,
+		Type:    event.InteractionTypePlay,
 		EventId: newEventID(),
 		Payload: memory.Payload(payload),
 	})
@@ -350,7 +348,7 @@ func TestRecorder_Record_AcceptsPayloadAtTheKeyCap(t *testing.T) {
 		payload[fmt.Sprintf("k%d", i)] = 1.0
 	}
 	err := newRecorder(t, store).Record(t.Context(), ids.NewUserId(ids.Real()), shellevent.Input{
-		Type:    core.InteractionTypePlay,
+		Type:    event.InteractionTypePlay,
 		EventId: newEventID(),
 		Payload: memory.Payload(payload),
 	})
@@ -363,7 +361,7 @@ func TestRecorder_Record_AcceptsPayloadAtTheKeyCap(t *testing.T) {
 }
 
 func TestRecorder_Record_RejectsNULOrInvalidUTF8InPayloadStrings(t *testing.T) {
-	cases := map[string]core.EventPayload{
+	cases := map[string]event.EventPayload{
 		"top-level value": memory.Payload(map[string]any{"result_signature": "a\x00b"}),
 		"key":             memory.Payload(map[string]any{"k\x00": 1.0}),
 		"nested value":    memory.Payload(map[string]any{"extra": map[string]any{"deep": []any{"a\x00"}}}),
@@ -373,7 +371,7 @@ func TestRecorder_Record_RejectsNULOrInvalidUTF8InPayloadStrings(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			store := &memory.FakeEventStore{}
 			err := newRecorder(t, store).Record(t.Context(), ids.NewUserId(ids.Real()), shellevent.Input{
-				Type:    core.InteractionTypePlay,
+				Type:    event.InteractionTypePlay,
 				EventId: newEventID(),
 				Payload: payload,
 			})
@@ -386,7 +384,7 @@ func TestRecorder_Record_AcceptsPayloadUnderTheSizeCap(t *testing.T) {
 	store := &memory.FakeEventStore{}
 	svc := newRecorder(t, store)
 	err := svc.Record(t.Context(), ids.NewUserId(ids.Real()), shellevent.Input{
-		Type:    core.InteractionTypePlay,
+		Type:    event.InteractionTypePlay,
 		EventId: newEventID(),
 		Payload: memory.Payload(map[string]any{"junk": strings.Repeat("x", payloadByteCap-100)}),
 	})
@@ -411,7 +409,7 @@ func TestRecorder_Record_SizeCapCountsTheSerializedPayloadBytes(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			store := &memory.FakeEventStore{}
 			err := newRecorder(t, store).Record(t.Context(), ids.NewUserId(ids.Real()), shellevent.Input{
-				Type:    core.InteractionTypePlay,
+				Type:    event.InteractionTypePlay,
 				EventId: newEventID(),
 				Payload: memory.Payload(map[string]any{"junk": strings.Repeat("x", tc.bytes-envelope)}),
 			})
@@ -430,7 +428,7 @@ func TestRecorder_Record_WrapsStoreError(t *testing.T) {
 	svc := newRecorder(t, failingEventStore{})
 
 	err := svc.Record(t.Context(), ids.NewUserId(ids.Real()), shellevent.Input{
-		Type:    core.InteractionTypePlay,
+		Type:    event.InteractionTypePlay,
 		EventId: newEventID(),
 	})
 	if err == nil {
@@ -439,7 +437,7 @@ func TestRecorder_Record_WrapsStoreError(t *testing.T) {
 }
 
 func TestRecorder_Record_RefusesAnEventWithoutEventId(t *testing.T) {
-	for _, eventType := range []core.InteractionType{core.InteractionTypePlay, core.InteractionTypeResultsShown} {
+	for _, eventType := range []event.InteractionType{event.InteractionTypePlay, event.InteractionTypeResultsShown} {
 		t.Run(eventType.String(), func(t *testing.T) {
 			store := &memory.FakeEventStore{}
 			svc := newRecorder(t, store)
@@ -457,11 +455,11 @@ func TestRecorder_Record_RefusesAnEventWithoutEventId(t *testing.T) {
 }
 
 func TestInvalidEventLookAlikeIsNotCoded(t *testing.T) {
-	var invalid *core.InvalidEventError
+	var invalid *event.InvalidEventError
 	if errors.As(errors.New("discovery.invalid_event"), &invalid) {
 		t.Error("a plain error whose text is the code must not match *core.InvalidEventError")
 	}
-	if !errors.As(core.NewInvalidEventError("x"), &invalid) || invalid.Reason != "x" {
+	if !errors.As(event.NewInvalidEventError("x"), &invalid) || invalid.Reason != "x" {
 		t.Errorf("NewInvalidEventError should match *core.InvalidEventError carrying its reason, got %v", invalid)
 	}
 }
@@ -474,8 +472,8 @@ func TestRecorder_EmitsActivityOnRecordedEvent(t *testing.T) {
 	svc := newRecorderWithFeed(t, store, feed)
 
 	err := svc.Record(t.Context(), ids.NewUserId(ids.Real()), shellevent.Input{
-		Type:    core.InteractionTypeLibraryAdd,
-		EventId: core.EventID(ids.Real().String()),
+		Type:    event.InteractionTypeLibraryAdd,
+		EventId: event.EventID(ids.Real().String()),
 		Payload: memory.Payload(map[string]any{"track_id": "abc"}),
 	})
 	if err != nil {
@@ -492,7 +490,7 @@ func TestRecorder_SkipsActivityOnStoreFailure(t *testing.T) {
 	svc := newRecorderWithFeed(t, failingEventStore{}, feed)
 
 	err := svc.Record(t.Context(), ids.NewUserId(ids.Real()), shellevent.Input{
-		Type:    core.InteractionTypePlay,
+		Type:    event.InteractionTypePlay,
 		EventId: newEventID(),
 	})
 	if err == nil {
@@ -508,12 +506,12 @@ func TestRecordEvent_NonClientSubmittableRenders400(t *testing.T) {
 	svc := newRecorder(t, store)
 
 	err := svc.Record(t.Context(), memory.NewUser(), shellevent.Input{
-		Type: core.InteractionTypeSearchPerformed,
+		Type: event.InteractionTypeSearchPerformed,
 	})
 	if err == nil {
 		t.Fatal("want a validation error")
 	}
-	var invalid *core.InvalidEventError
+	var invalid *event.InvalidEventError
 	if !errors.As(err, &invalid) {
 		t.Fatalf("error = %v, want an invalid-input error", err)
 	}
@@ -526,7 +524,7 @@ func TestRecordEvent_NonClientSubmittableRenders400(t *testing.T) {
 }
 
 func TestRecorder_Record_RequiresEventIdForAcquisitionUiAndClientError(t *testing.T) {
-	for _, eventType := range []core.InteractionType{core.InteractionTypeAcquisitionUi, core.InteractionTypeClientError} {
+	for _, eventType := range []event.InteractionType{event.InteractionTypeAcquisitionUi, event.InteractionTypeClientError} {
 		t.Run(eventType.String(), func(t *testing.T) {
 			store := &memory.FakeEventStore{}
 			svc := newRecorder(t, store)
@@ -544,7 +542,7 @@ func TestRecorder_Record_RequiresEventIdForAcquisitionUiAndClientError(t *testin
 
 			err = svc.Record(t.Context(), ids.NewUserId(ids.Real()), shellevent.Input{
 				Type:    eventType,
-				EventId: core.EventID(ids.Real().String()),
+				EventId: event.EventID(ids.Real().String()),
 				Payload: memory.Payload(map[string]any{}),
 			})
 			if err != nil {
@@ -571,7 +569,7 @@ func TestRecorder_StampsEventsFromTheInjectedClock(t *testing.T) {
 		t.Fatalf("NewRecordEventService: %v", err)
 	}
 
-	if err := svc.Record(t.Context(), ids.NewUserId(ids.Real()), shellevent.Input{Type: core.InteractionTypePlay, EventId: newEventID()}); err != nil {
+	if err := svc.Record(t.Context(), ids.NewUserId(ids.Real()), shellevent.Input{Type: event.InteractionTypePlay, EventId: newEventID()}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	manual.Advance(90 * time.Second)

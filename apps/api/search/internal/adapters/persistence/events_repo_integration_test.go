@@ -3,7 +3,7 @@ package persistence_test
 import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/adapters/persistence"
-	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/event"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
@@ -75,9 +75,9 @@ func TestSearchEvents_TheTelemetryRenameMigrationMovesStoredHistoryToTheNewNames
 
 func performSearch(t *testing.T, store *persistence.PostgresEventStore, userId ids.UserId, queryNorm, searchID string) {
 	t.Helper()
-	appendOrFatal(t.Context(), t, store, core.InteractionEvent{
-		UserId: userId, Type: core.InteractionTypeSearchPerformed,
-		QueryNorm: queryNorm, SearchId: core.SearchID(searchID),
+	appendOrFatal(t.Context(), t, store, event.InteractionEvent{
+		UserId: userId, Type: event.InteractionTypeSearchPerformed,
+		QueryNorm: queryNorm, SearchId: event.SearchID(searchID),
 		Payload: memory.Payload(map[string]any{"zero_result": false}),
 	})
 }
@@ -120,9 +120,9 @@ func TestPostgresEventStore_Append_ResolvesClientQueryNormFromSearch(t *testing.
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			eventID := ids.Real().String()
-			appendOrFatal(t.Context(), t, store, core.InteractionEvent{
-				UserId: tc.userId, Type: core.InteractionTypePlay,
-				SearchId: core.SearchID(tc.searchID), EventId: core.EventID(eventID), QueryNorm: "forged " + suffix,
+			appendOrFatal(t.Context(), t, store, event.InteractionEvent{
+				UserId: tc.userId, Type: event.InteractionTypePlay,
+				SearchId: event.SearchID(tc.searchID), EventId: event.EventID(eventID), QueryNorm: "forged " + suffix,
 			})
 			got := storedQueryNorm(t, pool, tc.userId, eventID)
 			if (got == nil) != (tc.want == nil) || (got != nil && *got != *tc.want) {
@@ -139,7 +139,7 @@ func deref(s *string) string {
 	return *s
 }
 
-func appendOrFatal(ctx context.Context, t *testing.T, store *persistence.PostgresEventStore, ev core.InteractionEvent) {
+func appendOrFatal(ctx context.Context, t *testing.T, store *persistence.PostgresEventStore, ev event.InteractionEvent) {
 	t.Helper()
 	if err := store.Append(ctx, ev); err != nil {
 		t.Fatalf("Append(%s): %v", ev.Type.String(), err)
@@ -154,11 +154,11 @@ func TestPostgresEventStore_Append_KeepsTheClientAndLeavesTheOriginFlagOff(t *te
 	userId := newEventTestUser(ctx, t, pool)
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	for i, client := range []struct{ platform, version string }{{"ios", "1.4.2"}, {"", ""}} {
-		appendOrFatal(ctx, t, store, core.InteractionEvent{
-			UserId: userId, Type: core.InteractionTypeSkip, OccurredAt: at,
-			EventId:  core.EventID(fmt.Sprintf("00000000-0000-4000-8000-%012d", i+1)),
+		appendOrFatal(ctx, t, store, event.InteractionEvent{
+			UserId: userId, Type: event.InteractionTypeSkip, OccurredAt: at,
+			EventId:  event.EventID(fmt.Sprintf("00000000-0000-4000-8000-%012d", i+1)),
 			Platform: client.platform, AppVersion: client.version,
-			Payload: core.EventPayload{"n": json.RawMessage(strconv.Itoa(i))},
+			Payload: event.EventPayload{"n": json.RawMessage(strconv.Itoa(i))},
 		})
 	}
 
@@ -210,8 +210,8 @@ func TestPostgresEventStore_ZeroResultQueries(t *testing.T) {
 	qFalse := "qa zero false " + suffix
 
 	search := func(queryNorm string, payload map[string]any) {
-		appendOrFatal(t.Context(), t, store, core.InteractionEvent{
-			UserId: userId, Type: core.InteractionTypeSearchPerformed,
+		appendOrFatal(t.Context(), t, store, event.InteractionEvent{
+			UserId: userId, Type: event.InteractionTypeSearchPerformed,
 			QueryNorm: queryNorm, Payload: memory.Payload(payload),
 		})
 	}
@@ -250,8 +250,8 @@ func TestPostgresEventStore_ZeroResultTotal(t *testing.T) {
 	since := clock.Now().UTC().Add(-time.Minute)
 
 	search := func(queryNorm string, payload map[string]any) {
-		appendOrFatal(t.Context(), t, store, core.InteractionEvent{
-			UserId: userId, Type: core.InteractionTypeSearchPerformed,
+		appendOrFatal(t.Context(), t, store, event.InteractionEvent{
+			UserId: userId, Type: event.InteractionTypeSearchPerformed,
 			QueryNorm: queryNorm, Payload: memory.Payload(payload),
 		})
 	}
@@ -304,8 +304,8 @@ func TestPostgresEventStore_Append_EventIDDedup(t *testing.T) {
 	t.Run("valid event_id dedups the retry", func(t *testing.T) {
 		userId := newEventTestUser(t.Context(), t, pool)
 		eventID := ids.Real().String()
-		ev := core.InteractionEvent{
-			UserId: userId, Type: core.InteractionTypeLibraryAdd, EventId: core.EventID(eventID),
+		ev := event.InteractionEvent{
+			UserId: userId, Type: event.InteractionTypeLibraryAdd, EventId: event.EventID(eventID),
 			Payload: memory.Payload(map[string]any{"result_signature": "sig-dedup"}),
 		}
 		appendOrFatal(t.Context(), t, store, ev)
@@ -320,12 +320,12 @@ func TestPostgresEventStore_Append_EventIDDedup(t *testing.T) {
 		victim := newEventTestUser(t.Context(), t, pool)
 		eventID := ids.Real().String()
 
-		appendOrFatal(t.Context(), t, store, core.InteractionEvent{
-			UserId: replayer, Type: core.InteractionTypeLibraryAdd, EventId: core.EventID(eventID),
+		appendOrFatal(t.Context(), t, store, event.InteractionEvent{
+			UserId: replayer, Type: event.InteractionTypeLibraryAdd, EventId: event.EventID(eventID),
 			Payload: memory.Payload(map[string]any{"result_signature": "sig-replayed"}),
 		})
-		appendOrFatal(t.Context(), t, store, core.InteractionEvent{
-			UserId: victim, Type: core.InteractionTypeLibraryAdd, EventId: core.EventID(eventID),
+		appendOrFatal(t.Context(), t, store, event.InteractionEvent{
+			UserId: victim, Type: event.InteractionTypeLibraryAdd, EventId: event.EventID(eventID),
 			Payload: memory.Payload(map[string]any{"result_signature": "sig-own"}),
 		})
 
@@ -343,8 +343,8 @@ func TestPostgresEventStore_Append_MalformedIDs(t *testing.T) {
 
 	t.Run("malformed event_id inserts without dedup", func(t *testing.T) {
 		userId := newEventTestUser(ctx, t, pool)
-		ev := core.InteractionEvent{
-			UserId: userId, Type: core.InteractionTypeLibraryAdd, EventId: "not-a-uuid",
+		ev := event.InteractionEvent{
+			UserId: userId, Type: event.InteractionTypeLibraryAdd, EventId: "not-a-uuid",
 		}
 		appendOrFatal(ctx, t, store, ev)
 		appendOrFatal(ctx, t, store, ev)
@@ -365,8 +365,8 @@ func TestPostgresEventStore_Append_MalformedIDs(t *testing.T) {
 
 	t.Run("malformed search_id persists as NULL", func(t *testing.T) {
 		userId := newEventTestUser(ctx, t, pool)
-		appendOrFatal(ctx, t, store, core.InteractionEvent{
-			UserId: userId, Type: core.InteractionTypePlay, SearchId: "bogus-not-a-uuid",
+		appendOrFatal(ctx, t, store, event.InteractionEvent{
+			UserId: userId, Type: event.InteractionTypePlay, SearchId: "bogus-not-a-uuid",
 		})
 		var searchID *uuid.UUID
 		if err := pool.QueryRow(ctx,

@@ -4,6 +4,7 @@ import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/adapters/persistence"
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/event"
 	"altune/api/search/internal/core/favorite"
 	historycore "altune/api/search/internal/core/history"
 	"altune/api/search/internal/ports"
@@ -118,10 +119,10 @@ func seedEveryDiscoveryTableFor(t *testing.T, pool *pgxpool.Pool, owner ids.User
 	}
 
 	events := persistence.NewPostgresEventStore(pool, clock.Now)
-	if err := events.Append(ctx, core.InteractionEvent{
+	if err := events.Append(ctx, event.InteractionEvent{
 		OccurredAt: clock.Now().UTC(),
 		UserId:     owner,
-		Type:       core.InteractionTypeSearchPerformed,
+		Type:       event.InteractionTypeSearchPerformed,
 		QueryNorm:  seededQuery,
 		Payload:    memory.Payload(map[string]any{}),
 	}); err != nil {
@@ -246,7 +247,7 @@ func TestDeletedIdentitySweep_AnUnreadableIdentityStoreIsNotEveryAccountDeleted(
 
 	for _, eraser := range deletedIdentityErasers(pool) {
 		erased, err := eraser.EraseRowsOfDeletedIdentities(t.Context())
-		if !errors.Is(err, core.ErrIdentityStoreUnavailable) {
+		if !errors.Is(err, event.ErrIdentityStoreUnavailable) {
 			t.Errorf("error = %v, want one satisfying ErrIdentityStoreUnavailable", err)
 		}
 		if erased != 0 {

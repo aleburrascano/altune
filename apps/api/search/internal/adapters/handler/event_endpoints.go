@@ -2,6 +2,7 @@ package handler
 
 import (
 	"altune/api/search/internal/core"
+	eventcore "altune/api/search/internal/core/event"
 	shellevent "altune/api/search/internal/shell/event"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/apispec"
@@ -68,8 +69,8 @@ func (h *EventHandler) handleRecordEvent(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	eventType := core.ParseInteractionType(string(req.Type))
-	if eventType == core.InteractionTypeUnknown {
+	eventType := eventcore.ParseInteractionType(string(req.Type))
+	if eventType == eventcore.InteractionTypeUnknown {
 		httpserver.HandleServiceError(w, r, apierror.NewError(apierror.CodeDiscoveryInvalidEventType, "invalid event type"))
 		return
 	}
@@ -94,7 +95,7 @@ func (h *EventHandler) handleRecordEvent(w http.ResponseWriter, r *http.Request)
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func clientPayload(payload core.EventPayload) map[string]any {
+func clientPayload(payload eventcore.EventPayload) map[string]any {
 	out := make(map[string]any, len(payload))
 	for key, raw := range payload {
 		var value any
@@ -105,7 +106,7 @@ func clientPayload(payload core.EventPayload) map[string]any {
 	return out
 }
 
-func (h *EventHandler) emitClientEvent(r *http.Request, eventType core.InteractionType, userId ids.UserId, req DiscoveryEventRequest) {
+func (h *EventHandler) emitClientEvent(r *http.Request, eventType eventcore.InteractionType, userId ids.UserId, req DiscoveryEventRequest) {
 	h.clientEvents.Emit(r.Context(), telemetry.ClientEvent{
 		Type:          eventType.String(),
 		EventID:       string(req.EventID),
@@ -113,7 +114,7 @@ func (h *EventHandler) emitClientEvent(r *http.Request, eventType core.Interacti
 		AppVersion:    r.Header.Get(telemetry.AppVersionHeader),
 		Platform:      r.Header.Get(telemetry.PlatformHeader),
 		UserID:        userId.String(),
-		Payload:       clientPayload(core.EventPayload(req.Payload)),
+		Payload:       clientPayload(eventcore.EventPayload(req.Payload)),
 	})
 }
 

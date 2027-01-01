@@ -1,6 +1,8 @@
 package find
 
-import "altune/api/search/internal/core"
+import (
+	"altune/api/search/internal/core/event"
+)
 
 const SectionSize = 10
 
@@ -11,7 +13,7 @@ type Section struct {
 }
 
 type Slate struct {
-	ID       core.SearchID
+	ID       event.SearchID
 	Query    Query
 	Top      *Result
 	Sections []Section

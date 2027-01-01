@@ -1,18 +1,18 @@
 package memory
 
 import (
-	"altune/api/search/internal/core"
+	eventcore "altune/api/search/internal/core/event"
 	"context"
 	"sync"
 )
 
 type FakeEventStore struct {
 	Mu     sync.Mutex
-	Events []core.InteractionEvent
+	Events []eventcore.InteractionEvent
 	Err    error
 }
 
-func (f *FakeEventStore) Append(_ context.Context, e core.InteractionEvent) error {
+func (f *FakeEventStore) Append(_ context.Context, e eventcore.InteractionEvent) error {
 	f.Mu.Lock()
 	defer f.Mu.Unlock()
 	if f.Err != nil {
@@ -22,12 +22,12 @@ func (f *FakeEventStore) Append(_ context.Context, e core.InteractionEvent) erro
 	return nil
 }
 
-func (f *FakeEventStore) Snapshot() []core.InteractionEvent {
+func (f *FakeEventStore) Snapshot() []eventcore.InteractionEvent {
 	f.Mu.Lock()
 	defer f.Mu.Unlock()
-	return append([]core.InteractionEvent(nil), f.Events...)
+	return append([]eventcore.InteractionEvent(nil), f.Events...)
 }
 
-func (f *FakeEventStore) Recorded() []core.InteractionEvent {
+func (f *FakeEventStore) Recorded() []eventcore.InteractionEvent {
 	return f.Snapshot()
 }

@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/search/internal/core"
+	eventcore "altune/api/search/internal/core/event"
 	"altune/api/search/internal/core/history"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/database"
@@ -27,7 +27,7 @@ const historyResendWindow = time.Minute
 func eraseRowsOfDeletedIdentities(ctx context.Context, pool *pgxpool.Pool, op, deleteSQL string) (int64, error) {
 	tag, err := pool.Exec(ctx, deleteSQL, ids.SystemUserId().UUID())
 	if err != nil {
-		return 0, database.WrapUnreadable(op, core.ErrIdentityStoreUnavailable, err)
+		return 0, database.WrapUnreadable(op, eventcore.ErrIdentityStoreUnavailable, err)
 	}
 	return tag.RowsAffected(), nil
 }

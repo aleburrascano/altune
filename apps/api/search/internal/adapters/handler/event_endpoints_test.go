@@ -3,7 +3,7 @@ package handler_test
 import (
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/memory"
-	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/event"
 	"altune/api/shared/clock"
 	"altune/api/shared/telemetry"
 	"context"
@@ -25,7 +25,7 @@ func postEvent(t *testing.T, p searchPaths, body any) *httptest.ResponseRecorder
 	return discServe(t, p.router, http.MethodPost, eventsPath, discJsonBody(t, body))
 }
 
-func storedOne(t *testing.T, p searchPaths) core.InteractionEvent {
+func storedOne(t *testing.T, p searchPaths) event.InteractionEvent {
 	t.Helper()
 	events := p.events.Snapshot()
 	if len(events) != 1 {
@@ -150,37 +150,37 @@ func TestEvents_EveryRealClientShapeIsStoredUnderItsType(t *testing.T) {
 	cases := []struct {
 		name string
 		body map[string]any
-		want core.InteractionType
+		want event.InteractionType
 	}{
 		{"outbox library_add", map[string]any{
 			"type": "library_add", "event_id": mobileOutboxEventID, "client_occurred_at": "2026-09-15T10:00:00.000Z",
 			"payload": map[string]any{"result_signature": "sig", "session_id": "s"},
-		}, core.InteractionTypeLibraryAdd},
+		}, event.InteractionTypeLibraryAdd},
 		{"outbox wrong_album", map[string]any{
 			"type": "wrong_album", "event_id": mobileOutboxEventID, "client_occurred_at": "2026-09-15T10:00:00.000Z",
 			"payload": map[string]any{"result_signature": "sig", "session_id": "s"},
-		}, core.InteractionTypeWrongAlbum},
-		{"upper-case uuid", map[string]any{"type": "library_add", "event_id": "3F2B8C1E-9A4D-4E6F-B1C2-7D8E9F0A1B2C"}, core.InteractionTypeLibraryAdd},
-		{"play", map[string]any{"type": "play", "event_id": mobileOutboxEventID}, core.InteractionTypePlay},
-		{"skip with a dwell", map[string]any{"type": "skip", "event_id": mobileOutboxEventID, "payload": map[string]any{"dwell_ms": 1500, "result_signature": "sig"}}, core.InteractionTypeSkip},
+		}, event.InteractionTypeWrongAlbum},
+		{"upper-case uuid", map[string]any{"type": "library_add", "event_id": "3F2B8C1E-9A4D-4E6F-B1C2-7D8E9F0A1B2C"}, event.InteractionTypeLibraryAdd},
+		{"play", map[string]any{"type": "play", "event_id": mobileOutboxEventID}, event.InteractionTypePlay},
+		{"skip with a dwell", map[string]any{"type": "skip", "event_id": mobileOutboxEventID, "payload": map[string]any{"dwell_ms": 1500, "result_signature": "sig"}}, event.InteractionTypeSkip},
 		{"results_shown", map[string]any{
 			"type": "results_shown", "event_id": mobileOutboxEventID, "search_id": "9f1c2a3e-0000-4000-8000-000000000001",
 			"payload": map[string]any{"results": []any{}},
-		}, core.InteractionTypeResultsShown},
+		}, event.InteractionTypeResultsShown},
 		{"search_degraded", map[string]any{
 			"type": "search_degraded", "event_id": mobileOutboxEventID, "query_norm": "radiohead",
 			"payload": map[string]any{
 				"result_count": 3, "degraded_providers": []any{map[string]any{"provider": "youtube", "status": "timeout"}}, "session_id": "s-1",
 			},
-		}, core.InteractionTypeSearchDegraded},
+		}, event.InteractionTypeSearchDegraded},
 		{"playback_health", map[string]any{
 			"type": "playback_health", "event_id": mobileOutboxEventID,
 			"payload": map[string]any{"prefetch_ok": 20, "prefetch_failed_download": 3, "presign_ok": 2, "presign_failed": 0, "session_id": "s-1"},
-		}, core.InteractionTypePlaybackHealth},
+		}, event.InteractionTypePlaybackHealth},
 		{"detail_health", map[string]any{
 			"type": "detail_health", "event_id": mobileOutboxEventID,
 			"payload": map[string]any{"enrichment_musicbrainz_ok": 12, "content_album_tracks_ok": 5, "session_id": "s-1"},
-		}, core.InteractionTypeDetailHealth},
+		}, event.InteractionTypeDetailHealth},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -203,7 +203,7 @@ func TestEvents_ASearchFailedKeepsItsPayload(t *testing.T) {
 	})
 
 	discAssertStatus(t, rec, http.StatusNoContent)
-	if got := storedOne(t, p); got.Type != core.InteractionTypeSearchFailed || string(got.Payload["source"]) != `"history"` {
+	if got := storedOne(t, p); got.Type != event.InteractionTypeSearchFailed || string(got.Payload["source"]) != `"history"` {
 		t.Errorf("stored %v with source %s, want search_failed from history", got.Type, got.Payload["source"])
 	}
 }
@@ -255,7 +255,7 @@ func TestEvents_UserTelemetryEnvelopesAreStoredWithTheirPayload(t *testing.T) {
 	cases := []struct {
 		name    string
 		body    map[string]any
-		want    core.InteractionType
+		want    event.InteractionType
 		payload map[string]any
 	}{
 		{
@@ -263,7 +263,7 @@ func TestEvents_UserTelemetryEnvelopesAreStoredWithTheirPayload(t *testing.T) {
 			body: map[string]any{"type": "user_action", "event_id": mobileOutboxEventID, "payload": map[string]any{
 				"action": "library.retry", "outcome": "tapped", "session_id": "s-1",
 			}},
-			want:    core.InteractionTypeUserAction,
+			want:    event.InteractionTypeUserAction,
 			payload: map[string]any{"action": "library.retry", "outcome": "tapped"},
 		},
 		{
@@ -272,7 +272,7 @@ func TestEvents_UserTelemetryEnvelopesAreStoredWithTheirPayload(t *testing.T) {
 				"action": "detail.save", "outcome": "failed", "track_id": "t-1",
 				"status": 503, "correlation_id": "corr-1", "error": strings.Repeat("x", 300), "session_id": "s-1",
 			}},
-			want: core.InteractionTypeUserAction,
+			want: event.InteractionTypeUserAction,
 			payload: map[string]any{
 				"action": "search.detail.save", "outcome": "failed", "track_id": "t-1",
 				"correlation_id": "corr-1", "error": strings.Repeat("x", 300),
@@ -283,7 +283,7 @@ func TestEvents_UserTelemetryEnvelopesAreStoredWithTheirPayload(t *testing.T) {
 			body: map[string]any{"type": "download_ui", "event_id": mobileOutboxEventID, "payload": map[string]any{
 				"action": "retry_tapped", "session_id": "s-1",
 			}},
-			want:    core.InteractionTypeAcquisitionUi,
+			want:    event.InteractionTypeAcquisitionUi,
 			payload: map[string]any{"action": "retry_tapped"},
 		},
 		{
@@ -292,7 +292,7 @@ func TestEvents_UserTelemetryEnvelopesAreStoredWithTheirPayload(t *testing.T) {
 				"type": "failure_shown", "event_id": mobileOutboxEventID, "client_occurred_at": "2026-09-15T10:00:00.000Z",
 				"payload": map[string]any{"surface": "banner.track_status", "message": "ünicode 山 🎵", "track_id": "t-2", "session_id": "s-1"},
 			},
-			want:    core.InteractionTypeFailureShown,
+			want:    event.InteractionTypeFailureShown,
 			payload: map[string]any{"surface": "banner.track_status", "message": "ünicode 山 🎵", "track_id": "t-2"},
 		},
 	}

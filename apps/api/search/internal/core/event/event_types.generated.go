@@ -1,4 +1,4 @@
-package core
+package event
 
 var clientEventNames = map[string]bool{
 	"acquire_finished":              true,

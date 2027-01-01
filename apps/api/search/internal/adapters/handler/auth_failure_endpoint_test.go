@@ -3,7 +3,7 @@ package handler_test
 import (
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/memory"
-	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/event"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"net/http"
@@ -48,7 +48,7 @@ func TestAuthFailureEndpoint_RecordsAnonymousEvent(t *testing.T) {
 		t.Fatalf("appended %d events, want 1", len(store.Events))
 	}
 	got := store.Events[0]
-	if got.Type != core.InteractionTypeAuthFailed || got.UserId != ids.AnonymousUserId() {
+	if got.Type != event.InteractionTypeAuthFailed || got.UserId != ids.AnonymousUserId() {
 		t.Errorf("event = %v for %v, want auth_failed for the anonymous user", got.Type, got.UserId)
 	}
 	want := map[string]any{"reason": "invalid_credentials", "app_version": "1.2.3"}

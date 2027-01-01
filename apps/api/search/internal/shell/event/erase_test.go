@@ -1,7 +1,7 @@
 package event_test
 
 import (
-	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/event"
 	"altune/api/search/internal/ports"
 	shellevent "altune/api/search/internal/shell/event"
 	"context"
@@ -30,7 +30,7 @@ func TestEraseDeletedIdentities_TellsIdleApartFromFailed(t *testing.T) {
 		{
 			name: "an unreadable identity store idles",
 			erasers: []ports.DeletedUserDataEraser{
-				erasedRows{err: fmt.Errorf("erase: %w", core.ErrIdentityStoreUnavailable)},
+				erasedRows{err: fmt.Errorf("erase: %w", event.ErrIdentityStoreUnavailable)},
 				erasedRows{rows: 7},
 			},
 			wantErr: nil,
@@ -97,7 +97,7 @@ func TestDeletedIdentitySweep_UnavailableStoreKeepsEarlierFailuresAndRunsTheRest
 	var calls int
 	erasers := []ports.DeletedUserDataEraser{
 		countingEraser{calls: &calls, erasedRows: erasedRows{err: errStoreDown}},
-		countingEraser{calls: &calls, erasedRows: erasedRows{err: core.ErrIdentityStoreUnavailable}},
+		countingEraser{calls: &calls, erasedRows: erasedRows{err: event.ErrIdentityStoreUnavailable}},
 		countingEraser{calls: &calls, erasedRows: erasedRows{rows: 4}},
 	}
 
@@ -113,13 +113,13 @@ func TestDeletedIdentitySweep_UnavailableStoreKeepsEarlierFailuresAndRunsTheRest
 
 func TestDeletedIdentitySweep_EveryEraserUnavailableIsAFailure(t *testing.T) {
 	erasers := []ports.DeletedUserDataEraser{
-		erasedRows{err: core.ErrIdentityStoreUnavailable},
-		erasedRows{err: core.ErrIdentityStoreUnavailable},
+		erasedRows{err: event.ErrIdentityStoreUnavailable},
+		erasedRows{err: event.ErrIdentityStoreUnavailable},
 	}
 
 	err := shellevent.EraseDeletedIdentities(t.Context(), erasers)
 
-	if !errors.Is(err, core.ErrIdentityStoreUnavailable) {
+	if !errors.Is(err, event.ErrIdentityStoreUnavailable) {
 		t.Errorf("error = %v, want a permanently idle sweep reported as a failure", err)
 	}
 }

@@ -1,7 +1,7 @@
 package event
 
 import (
-	"altune/api/search/internal/core"
+	eventcore "altune/api/search/internal/core/event"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/logging"
 	"context"
@@ -15,7 +15,7 @@ func EraseDeletedIdentities(ctx context.Context, erasers []ports.DeletedUserData
 	erased, idle := int64(0), 0
 	for _, eraser := range erasers {
 		rows, err := eraser.EraseRowsOfDeletedIdentities(ctx)
-		if errors.Is(err, core.ErrIdentityStoreUnavailable) {
+		if errors.Is(err, eventcore.ErrIdentityStoreUnavailable) {
 			slog.WarnContext(ctx, "discovery.deleted_identity_sweep_idle", logging.KeyError, err)
 			idle++
 			continue
@@ -27,7 +27,7 @@ func EraseDeletedIdentities(ctx context.Context, erasers []ports.DeletedUserData
 		erased += rows
 	}
 	if idle > 0 && idle == len(erasers) {
-		failures = append(failures, fmt.Errorf("discovery erasure sweep idle, every eraser unavailable: %w", core.ErrIdentityStoreUnavailable))
+		failures = append(failures, fmt.Errorf("discovery erasure sweep idle, every eraser unavailable: %w", eventcore.ErrIdentityStoreUnavailable))
 	}
 	logErasureSweep(ctx, erased)
 	return errors.Join(failures...)

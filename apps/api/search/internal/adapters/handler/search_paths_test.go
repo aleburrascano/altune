@@ -4,6 +4,7 @@ import (
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/core"
+	eventcore "altune/api/search/internal/core/event"
 	favoritecore "altune/api/search/internal/core/favorite"
 	historycore "altune/api/search/internal/core/history"
 	"altune/api/search/internal/ports"
@@ -410,7 +411,7 @@ func TestSearchEvents_AWrongAlbumReportIsStored(t *testing.T) {
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("status %d, body %s; want 204", rec.Code, rec.Body)
 	}
-	if len(p.events.Events) != 1 || p.events.Events[0].Type != core.InteractionTypeWrongAlbum {
+	if len(p.events.Events) != 1 || p.events.Events[0].Type != eventcore.InteractionTypeWrongAlbum {
 		t.Errorf("stored %+v, want one wrong_album event", p.events.Events)
 	}
 }

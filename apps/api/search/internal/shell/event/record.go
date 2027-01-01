@@ -33,24 +33,24 @@ type NoopActivityFeed struct{}
 func (NoopActivityFeed) EmitActivity(string) {}
 
 type Input struct {
-	Type             core.InteractionType
-	SearchId         core.SearchID
-	EventId          core.EventID
+	Type             event.InteractionType
+	SearchId         event.SearchID
+	EventId          event.EventID
 	CorrelationId    correlation.ID
 	ClientOccurredAt time.Time
 	Platform         string
 	AppVersion       string
-	Payload          core.EventPayload
+	Payload          event.EventPayload
 }
 
 func (s *Recorder) Record(ctx context.Context, userId ids.UserId, input Input) error {
-	if input.Type == core.InteractionTypeUnknown {
+	if input.Type == event.InteractionTypeUnknown {
 		return errUnknownType
 	}
 	if err := event.Check(input.Type, input.EventId, input.Payload); err != nil {
 		return fmt.Errorf("%w", err)
 	}
-	stored := core.InteractionEvent{
+	stored := event.InteractionEvent{
 		OccurredAt:       s.now().UTC(),
 		UserId:           userId,
 		Type:             input.Type,
@@ -70,22 +70,19 @@ func (s *Recorder) Record(ctx context.Context, userId ids.UserId, input Input) e
 }
 
 func (s *Recorder) RecordAnonymousAuthFailure(ctx context.Context, reason, appVersion string) error {
-	payload, err := core.NewEventPayload(
-		core.Field("reason", reason),
-		core.Field("app_version", appVersion),
-	)
+	payload, err := event.NewEventPayload(event.Field("reason", reason), event.Field("app_version", appVersion))
 	if err != nil {
 		return fmt.Errorf("record anonymous auth failure: %w", err)
 	}
-	stored := core.InteractionEvent{
+	stored := event.InteractionEvent{
 		OccurredAt: s.now().UTC(),
 		UserId:     ids.AnonymousUserId(),
-		Type:       core.InteractionTypeAuthFailed,
+		Type:       event.InteractionTypeAuthFailed,
 		Payload:    payload,
 	}
 	if err := s.store.Append(ctx, stored); err != nil {
 		return fmt.Errorf("record anonymous auth failure: %w", err)
 	}
-	s.activity.EmitActivity(core.InteractionTypeAuthFailed.String())
+	s.activity.EmitActivity(event.InteractionTypeAuthFailed.String())
 	return nil
 }
