@@ -324,6 +324,7 @@ func TestElection_SuccessorTakesOverAfterShutdown(t *testing.T) {
 
 	outgoing := newElection(t, leader.AdaptLocks(database.NewAdvisoryLocks(pool).Acquire), databaseInterval)
 	outgoing.Start(ctx)
+	t.Cleanup(func() { outgoing.Shutdown(timingtest.CleanupContext(t)) })
 	if !awaitLeader(t, outgoing, 5*time.Second) {
 		t.Fatal("outgoing election never acquired the lock")
 	}
