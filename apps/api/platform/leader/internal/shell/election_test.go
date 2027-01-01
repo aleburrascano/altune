@@ -999,6 +999,23 @@ func TestElection_RegainsLeadershipAfterALostHold(t *testing.T) {
 	}
 }
 
+func TestElection_AwaitWaitsForTheNextTermOnceATermHasEnded(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		conn := newSession()
+		e := startLeader(t, storeOf(conn).locks(), fastInterval)
+		conn.fail(errors.New("session terminated"))
+		conn.releasedAt.wait(t, 2*time.Second, "releasing the dead session")
+
+		if awaitLeader(t, e, time.Second) {
+			t.Fatal("Await said leader after the term ended, while LeaderContext refuses")
+		}
+		conn.heal()
+		if !awaitLeader(t, e, 5*time.Second) {
+			t.Fatal("Await did not see the second term")
+		}
+	})
+}
+
 func TestElection_StartTwiceStillReleasesTheLockAtShutdown(t *testing.T) {
 	logged := captureWarnings(t)
 	conn := newSession()
