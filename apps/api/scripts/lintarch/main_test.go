@@ -540,6 +540,7 @@ func TestATreeItCannotReadExitsTwo(t *testing.T) {
 	}{
 		"a Go file that does not parse":  {"feat/broken.go", "package feat\n\nfunc {\n", "lintarch: walk dir: parse"},
 		"a retiring list it cannot read": {retiringPath + "/inside", "", "lintarch: read scripts/lintarch/retiring.txt"},
+		"a migration it cannot read":     {"migrations/005.sql/inside", "", "migrations/005.sql: is a directory"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
