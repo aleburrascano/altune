@@ -259,7 +259,7 @@ func structOf(elt ast.Expr, structs map[string]*ast.StructType) *ast.StructType 
 	if st, ok := elt.(*ast.StructType); ok {
 		return st
 	}
-	if id, ok := elt.(*ast.Ident); ok {
+	if id, ok := elt.(*ast.Ident); ok && id.Name != "_" {
 		return structs[id.Name]
 	}
 	return nil
@@ -490,6 +490,9 @@ func (p *pkg) tableName(e ast.Expr) string {
 func (p *pkg) recordSetters(fn *ast.FuncDecl, file *ast.File, path string, pkgs map[string]*pkg, setters map[string]*setter) {
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
 		as, ok := n.(*ast.AssignStmt)
+		if as == nil {
+			return true
+		}
 		if !ok || len(as.Lhs) != len(as.Rhs) {
 			return true
 		}
@@ -502,7 +505,7 @@ func (p *pkg) recordSetters(fn *ast.FuncDecl, file *ast.File, path string, pkgs 
 
 func (p *pkg) recordSetter(lhs, rhs ast.Expr, pos token.Pos, fn string, file *ast.File, path string, pkgs map[string]*pkg, setters map[string]*setter) {
 	sel, ok := lhs.(*ast.SelectorExpr)
-	if !ok {
+	if !ok || sel.Sel == nil {
 		return
 	}
 	typ := p.enumConst(rhs, file, pkgs)
