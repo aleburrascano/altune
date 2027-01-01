@@ -79,6 +79,8 @@ func TestNext_AWinOrAVerifyOutOfTurnChangesNothing(t *testing.T) {
 		{"a second win while settling", settling(), core.Won},
 		{"a win while leading", leading(), core.Won},
 		{"a verify while leading", leading(), core.Verified},
+		{"a halt in standby", core.Leadership{}, core.Halted},
+		{"a halt while settling", settling(), core.Halted},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -88,5 +90,13 @@ func TestNext_AWinOrAVerifyOutOfTurnChangesNothing(t *testing.T) {
 				t.Fatalf("Next = %+v, want %+v unchanged", got, tc.from)
 			}
 		})
+	}
+}
+
+func TestNext_AHaltWhileLeadingEndsTheTermButKeepsTheHold(t *testing.T) {
+	got := leading().Next(core.Halted, wonAt.Add(time.Hour), interval)
+
+	if got.Phase() != core.Settling || !got.Holding() {
+		t.Fatalf("after Halted from leading: phase %v, holding %v, want Settling and still holding the lock for Shutdown", got.Phase(), got.Holding())
 	}
 }

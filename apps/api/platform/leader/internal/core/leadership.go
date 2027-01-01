@@ -16,6 +16,7 @@ const (
 	Won Event = iota
 	Verified
 	Lost
+	Halted
 )
 
 type Leadership struct {
@@ -35,6 +36,8 @@ func (l Leadership) Next(ev Event, at time.Time, interval Interval) Leadership {
 		return l.verified(at, interval)
 	case Lost:
 		return Leadership{}
+	case Halted:
+		return l.halted()
 	}
 	return l
 }
@@ -51,4 +54,11 @@ func (l Leadership) verified(at time.Time, interval Interval) Leadership {
 		return l
 	}
 	return Leadership{phase: Leading, heldSince: l.heldSince}
+}
+
+func (l Leadership) halted() Leadership {
+	if l.phase != Leading {
+		return l
+	}
+	return Leadership{phase: Settling, heldSince: l.heldSince}
 }

@@ -136,6 +136,7 @@ func (e *Election) Start(ctx context.Context) {
 }
 
 func (e *Election) loop(ctx context.Context) {
+	defer e.move(core.Halted, nil)
 	e.tick(ctx)
 	ticks, stop := e.newTicker(e.interval.Duration())
 	defer stop()
