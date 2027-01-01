@@ -6,33 +6,42 @@ Drawn from the code by `go run ./scripts/diagrams .` in `apps/api`. `apps/api/ch
 
 ```mermaid
 flowchart LR
-  m_app["app"] -->|5| m_platform_requestmetrics["platform/requestmetrics"]
-  m_platform_requestmetrics -->|4| shared["shared"]
+  m_app["app"] -->|6| m_platform_requestmetrics["platform/requestmetrics"]
+  m_platform_requestmetrics -->|15| shared["shared"]
 ```
 
 | Shared package | Import lines |
 |---|---|
 | background | 1 |
-| clock | 1 |
-| httpserver | 1 |
-| telemetry | 1 |
+| clock | 5 |
+| database | 1 |
+| httpserver | 2 |
+| redact | 1 |
+| telemetry | 5 |
 
 ## Inside
 
 ```mermaid
 flowchart LR
-  door["door"] -->|1| shell["shell"]
+  door["door"] -->|1| wiring["wiring"]
+  door -->|1| shell["shell"]
   door -->|1| core["core"]
-  door -->|2| adapters["adapters (3)"]
-  shell -->|1| ports["ports"]
-  shell -->|3| core
+  door -->|1| adapters["adapters (3)"]
+  wiring -->|1| shell
+  wiring -->|1| ports["ports"]
+  wiring -->|1| core
+  wiring -->|2| adapters
+  shell -->|2| ports
+  shell -->|4| core
   ports -->|1| core
-  adapters -->|1| shell
   adapters -->|2| ports
-  adapters -->|2| core
+  adapters -->|3| core
   contracttest["contracttest"] -->|1| ports
   contracttest -->|1| core
-  test_door["test door"] -->|1| shell
+  test_door["test door"] -->|1| door
+  test_door -->|1| wiring
+  test_door -->|1| core
+  test_door -->|1| adapters
 ```
 
 | Port | Filled by |

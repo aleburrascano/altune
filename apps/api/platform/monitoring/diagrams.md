@@ -6,7 +6,7 @@ Drawn from the code by `go run ./scripts/diagrams .` in `apps/api`. `apps/api/ch
 
 ```mermaid
 flowchart LR
-  m_app["app"] -->|21| m_platform_monitoring["platform/monitoring"]
+  m_app["app"] -->|22| m_platform_monitoring["platform/monitoring"]
   m_platform_monitoring -->|3| m_platform_outbound["platform/outbound"]
   m_platform_monitoring -->|82| shared["shared"]
   m_platform_monitoring --> h_api_resend_com(["api.resend.com"])

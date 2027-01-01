@@ -8,7 +8,7 @@ Drawn from the code by `go run ./scripts/diagrams .` in `apps/api`. `apps/api/ch
 flowchart LR
   m_app["app"] -->|16| m_library["library"]
   m_library -->|1| m_platform_outbound["platform/outbound"]
-  m_library -->|140| shared["shared"]
+  m_library -->|139| shared["shared"]
 ```
 
 | Shared package | Import lines |
@@ -16,7 +16,7 @@ flowchart LR
 | apierror | 7 |
 | apispec | 8 |
 | background | 3 |
-| clock | 22 |
+| clock | 21 |
 | database | 5 |
 | events | 9 |
 | httpserver | 10 |

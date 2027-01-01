@@ -6,7 +6,7 @@ Drawn from the code by `go run ./scripts/diagrams .` in `apps/api`. `apps/api/ch
 
 ```mermaid
 flowchart LR
-  m_app["app"] -->|4| m_platform_auth["platform/auth"]
+  m_app["app"] -->|5| m_platform_auth["platform/auth"]
   m_platform_auth -->|2| m_platform_outbound["platform/outbound"]
   m_platform_auth -->|21| shared["shared"]
 ```
@@ -30,8 +30,9 @@ flowchart LR
 ```mermaid
 flowchart LR
   door["door"] -->|1| ports["ports"]
+  door -->|1| core["core"]
   door -->|3| adapters["adapters (3)"]
-  ports -->|1| core["core"]
+  ports -->|1| core
   adapters -->|3| ports
   adapters -->|4| core
   test_door["test door"] -->|1| core
