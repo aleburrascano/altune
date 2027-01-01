@@ -267,7 +267,13 @@ func isGroup(dir string) bool {
 	return true
 }
 
-var tableDDL = regexp.MustCompile(`(?i)\b(CREATE|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?(?:[a-z_]+\.)?"?([a-z_][a-z0-9_]*)"?`)
+var sqlComment = regexp.MustCompile(`(?s)--[^\n]*|/\*.*?\*/`)
+
+var tableCreate = regexp.MustCompile(`(?i)\bCREATE\s+(?:UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:[a-z_]+\.)?"?([a-z_][a-z0-9_]*)"?`)
+
+var tableDrop = regexp.MustCompile(`(?i)\bDROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?((?:(?:[a-z_]+\.)?"?[a-z_][a-z0-9_]*"?\s*,\s*)*(?:[a-z_]+\.)?"?[a-z_][a-z0-9_]*"?)`)
+
+var tableName = regexp.MustCompile(`(?i)^(?:[a-z_]+\.)?"?([a-z_][a-z0-9_]*)"?$`)
 
 var tableRename = regexp.MustCompile(`(?i)\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?:[a-z_]+\.)?"?([a-z_][a-z0-9_]*)"?\s+RENAME\s+TO\s+"?([a-z_][a-z0-9_]*)"?`)
 
@@ -278,20 +284,33 @@ type tableChange struct {
 	to   string
 }
 
-func tableChanges(body string) []tableChange {
+func withoutComments(sql string) string {
+	return sqlComment.ReplaceAllStringFunc(sql, func(comment string) string {
+		return strings.Map(func(r rune) rune {
+			if r == '\n' {
+				return r
+			}
+			return ' '
+		}, comment)
+	})
+}
+
+func tableChanges(migration string) []tableChange {
+	body := withoutComments(migration)
 	var changes []tableChange
-	for _, m := range tableDDL.FindAllStringSubmatchIndex(body, -1) {
-		name := strings.ToLower(body[m[4]:m[5]])
-		change := tableChange{pos: m[0], to: name}
-		if strings.EqualFold(body[m[2]:m[3]], "DROP") {
-			change = tableChange{pos: m[0], from: name}
+	for _, m := range tableCreate.FindAllStringSubmatchIndex(body, -1) {
+		changes = append(changes, tableChange{pos: m[0], to: strings.ToLower(body[m[2]:m[3]])})
+	}
+	for _, m := range tableDrop.FindAllStringSubmatchIndex(body, -1) {
+		for _, listed := range strings.Split(body[m[2]:m[3]], ",") {
+			name := tableName.FindStringSubmatch(strings.TrimSpace(listed))
+			changes = append(changes, tableChange{pos: m[0], from: strings.ToLower(name[1])})
 		}
-		changes = append(changes, change)
 	}
 	for _, m := range tableRename.FindAllStringSubmatchIndex(body, -1) {
 		changes = append(changes, tableChange{pos: m[0], from: strings.ToLower(body[m[2]:m[3]]), to: strings.ToLower(body[m[4]:m[5]])})
 	}
-	sort.Slice(changes, func(i, j int) bool { return changes[i].pos < changes[j].pos })
+	sort.SliceStable(changes, func(i, j int) bool { return changes[i].pos < changes[j].pos })
 	for i := range changes {
 		changes[i].line = strings.Count(body[:changes[i].pos], "\n") + 1
 	}

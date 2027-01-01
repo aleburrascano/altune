@@ -58,6 +58,7 @@ func TestOnlyTheOwnerWritesATable(t *testing.T) {
 		"another module inserts":         {"other/s.go", "package other\n\nconst q = \"insert into tracks (id) values (1)\"\n", "module feat owns"},
 		"another module deletes":         {"other/s.go", "package other\n\nconst q = \"DELETE FROM tracks WHERE id = 1\"\n", "module feat owns"},
 		"another module merges":          {"other/s.go", "package other\n\nconst q = \"MERGE INTO tracks USING plays ON true WHEN MATCHED THEN DO NOTHING\"\n", "module feat owns"},
+		"another module truncates":       {"other/s.go", "package other\n\nconst q = \"TRUNCATE tracks\"\n", "module feat owns"},
 		"a schema-qualified write":       {"other/s.go", "package other\n\nconst q = `UPDATE public.tracks SET x = 1`\n", "module feat owns"},
 		"a group member writes":          {"plat/auth/s.go", "package auth\n\nconst q = \"TRUNCATE TABLE tracks\"\n", "module feat owns"},
 		"a command writes":               {"cmd/tool/main.go", "package main\n\nconst q = \"DELETE FROM tracks\"\n", "module feat owns"},
@@ -334,6 +335,30 @@ func TestTablesNamesNoOwnerWhenNoneOrSeveralWrite(t *testing.T) {
 
 	if code != 0 || out != "kept \nplays feat\ntracks \n" {
 		t.Fatalf("exit = %d, tables:\n%q", code, out)
+	}
+}
+
+func TestMigrationsLeaveTheTablesPostgresWouldHave(t *testing.T) {
+	cases := map[string]struct {
+		migration, want string
+	}{
+		"a DROP of two tables":        {"DROP TABLE IF EXISTS tracks, public.plays;\n", ""},
+		"a CREATE in a line comment":  {"-- CREATE TABLE ghosts (id int);\n", "plays feat\ntracks feat\n"},
+		"a CREATE in a block comment": {"/* old:\nCREATE TABLE ghosts (id int);\n*/\n", "plays feat\ntracks feat\n"},
+		"an unlogged table":           {"CREATE UNLOGGED TABLE scratch (id int);\n", "plays feat\nscratch \ntracks feat\n"},
+		"a temporary table":           {"CREATE TEMP TABLE scratch (id int);\n", "plays feat\ntracks feat\n"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := newTree(t)
+			writeFile(t, dir, "migrations/004.sql", tc.migration)
+
+			code, out, _ := lint(t, "--tables", dir)
+
+			if code != 0 || out != tc.want {
+				t.Fatalf("exit = %d, tables %q, want %q", code, out, tc.want)
+			}
+		})
 	}
 }
 
