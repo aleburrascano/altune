@@ -28,20 +28,22 @@ type Election struct {
 	newTimer  clock.TimerFunc
 	newTicker clock.TickerFunc
 
-	mu      sync.RWMutex
-	state   core.Leadership
-	session ports.LockSession
-	term    *term
+	mu       sync.RWMutex
+	standing standing
 
 	counters electionCounters
-
-	firstTerm     chan struct{}
-	firstTermOnce sync.Once
 
 	lifecycle sync.Mutex
 	stopped   bool
 	loopDone  chan struct{}
 	runner    background.Background
+}
+
+type standing struct {
+	leadership core.Leadership
+	session    ports.LockSession
+	term       *term
+	termRuns   chan struct{}
 }
 
 type Deps struct {
@@ -80,7 +82,7 @@ func NewElection(d Deps) (*Election, error) {
 		now:       d.Now,
 		newTimer:  d.NewTimer,
 		newTicker: d.NewTicker,
-		firstTerm: make(chan struct{}),
+		standing:  standing{termRuns: make(chan struct{})},
 	}, nil
 }
 
@@ -91,15 +93,18 @@ func (e *Election) Counters() core.Counters {
 func (e *Election) LeaderContext(parent context.Context) (ctx context.Context, release context.CancelFunc, ok bool) {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
-	if e.term == nil {
+	if e.standing.term == nil {
 		return refused(parent)
 	}
-	return e.term.issue(parent)
+	return e.standing.term.issue(parent)
 }
 
 func (e *Election) Await(ctx context.Context) bool {
+	e.mu.RLock()
+	termRuns := e.standing.termRuns
+	e.mu.RUnlock()
 	select {
-	case <-e.firstTerm:
+	case <-termRuns:
 		return true
 	case <-ctx.Done():
 		return false
@@ -145,7 +150,7 @@ func (e *Election) tick(ctx context.Context) {
 func (e *Election) holding() bool {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
-	return e.state.Holding()
+	return e.standing.leadership.Holding()
 }
 
 func (e *Election) operationContext(base context.Context) (context.Context, context.CancelFunc) {
@@ -200,25 +205,29 @@ type moved struct {
 func (e *Election) move(ev core.Event, won ports.LockSession) moved {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	from := e.state
-	e.state = core.Next(from, ev, e.now(), e.interval)
+	from, to := e.standing.leadership, core.Next(e.standing.leadership, ev, e.now(), e.interval)
+	next := e.standing
+	next.leadership = to
 	var m moved
-	if !from.Holding() && e.state.Holding() {
-		e.session = won
+	if !from.Holding() && to.Holding() {
+		next.session = won
 	}
-	if from.Phase() != core.Leading && e.state.Phase() == core.Leading {
-		e.term = newTerm()
+	if from.Phase() != core.Leading && to.Phase() == core.Leading {
+		next.term = newTerm()
+		close(next.termRuns)
 		m.began = true
 	}
-	if from.Phase() == core.Leading && e.state.Phase() != core.Leading {
-		e.term.end()
-		e.term = nil
+	if from.Phase() == core.Leading && to.Phase() != core.Leading {
+		next.term.end()
+		next.term = nil
+		next.termRuns = make(chan struct{})
 		e.counters.add(termEnd)
 	}
-	if from.Holding() && !e.state.Holding() {
-		m.detached = e.session
-		e.session = nil
+	if from.Holding() && !to.Holding() {
+		m.detached = next.session
+		next.session = nil
 	}
+	e.standing = next
 	return m
 }
 
@@ -226,13 +235,12 @@ func (e *Election) settle(ctx context.Context) {
 	if !e.move(core.Verified, nil).began {
 		return
 	}
-	e.firstTermOnce.Do(func() { close(e.firstTerm) })
 	slog.InfoContext(ctx, "leader.term_started", "key", e.key)
 }
 
 func (e *Election) verify(base context.Context) {
 	e.mu.RLock()
-	session := e.session
+	session := e.standing.session
 	e.mu.RUnlock()
 	ctx, cancel := e.operationContext(base)
 	defer cancel()
