@@ -86,6 +86,30 @@ func TestNewElection_RefusesAMissingTimer(t *testing.T) {
 	}
 }
 
+func TestNewElection_RefusesAMissingLockStore(t *testing.T) {
+	e, err := shell.NewElection(nil, testKey, singleTick, clock.Now, clock.NewTimer, clock.NewTicker)
+
+	if e != nil || err == nil || !strings.Contains(err.Error(), "an election needs a lock store") {
+		t.Fatalf("got (%v, %v), want a nil election and an error saying the lock store is missing", e, err)
+	}
+}
+
+func TestNewElection_RefusesAnIntervalOfZero(t *testing.T) {
+	e, err := shell.NewElection((&store{}).locks(), testKey, 0, clock.Now, clock.NewTimer, clock.NewTicker)
+
+	if e != nil || err == nil || !strings.Contains(err.Error(), "an election needs an interval above zero") {
+		t.Fatalf("got (%v, %v), want a nil election and an error saying the interval must be above zero", e, err)
+	}
+}
+
+func TestNewElection_AcceptsTheSmallestInterval(t *testing.T) {
+	e, err := shell.NewElection((&store{}).locks(), testKey, time.Nanosecond, clock.Now, clock.NewTimer, clock.NewTicker)
+
+	if e == nil || err != nil {
+		t.Fatalf("got (%v, %v), want an election for an interval of 1ns", e, err)
+	}
+}
+
 func startElection(t *testing.T, locks ports.LockStore, interval time.Duration) *shell.Election {
 	t.Helper()
 	e := newElection(t, locks, testKey, interval)
