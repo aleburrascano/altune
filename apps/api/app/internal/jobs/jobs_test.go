@@ -718,15 +718,15 @@ func TestNewElection_WinsTheBackgroundLockAndAnnouncesATwentyFiveSecondSettle(t 
 
 	select {
 	case rec := <-won:
-		settle := ""
+		var settle slog.Value
 		rec.Attrs(func(attr slog.Attr) bool {
-			if attr.Key == "settle" {
-				settle = attr.Value.String()
+			if attr.Key == "settle_ms" {
+				settle = attr.Value
 			}
 			return true
 		})
-		if want := (25 * time.Second).String(); settle != want {
-			t.Fatalf("leader.lock_won settle = %q, want %q", settle, want)
+		if settle.Kind() != slog.KindInt64 || settle.Int64() != (25*time.Second).Milliseconds() {
+			t.Fatalf("leader.lock_won settle_ms = %v, want the number 25000", settle)
 		}
 	case <-timingtest.After(10 * time.Second):
 		t.Fatal("the background election never won its lock")

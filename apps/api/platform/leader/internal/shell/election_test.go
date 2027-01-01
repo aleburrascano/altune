@@ -10,11 +10,11 @@ import (
 	"altune/api/shared/telemetry"
 	"altune/api/shared/timingtest"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
-	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -983,8 +983,8 @@ func TestElection_ShutdownKeepsTheLockWhenTheLoopNeverStops(t *testing.T) {
 		if conn.touchedAtAll() {
 			t.Fatal("shutdown released a connection the loop goroutine may still be using")
 		}
-		if !strings.Contains(logged.String(), "leader.release_skipped") {
-			t.Errorf("a retained lock was not reported to operators, got: %q", logged.String())
+		if !strings.Contains(logged.String(), "leader.release_skipped") || !strings.Contains(logged.String(), "duration_ms=2000") {
+			t.Errorf("a retained lock was not reported to operators with the 2000ms it waited, got: %q", logged.String())
 		}
 	})
 }
@@ -1032,25 +1032,42 @@ func TestElection_WonLockSettlesBeforeLeadership(t *testing.T) {
 	})
 }
 
-var loggedSettle = regexp.MustCompile(`msg=leader\.lock_won .*settle=(\S+)`)
+func jsonRecord(t *testing.T, lines, event string) map[string]any {
+	t.Helper()
+	for line := range strings.Lines(lines) {
+		decoder := json.NewDecoder(strings.NewReader(line))
+		decoder.UseNumber()
+		var record map[string]any
+		if err := decoder.Decode(&record); err != nil {
+			t.Fatalf("a log line is not JSON (%v): %q", err, line)
+		}
+		if record["msg"] == event {
+			return record
+		}
+	}
+	t.Fatalf("no %s record in %q", event, lines)
+	return nil
+}
 
 func TestElection_SettleWindowOutlastsPredecessorDetection(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		logged, logTo := captureLogs(slog.LevelInfo)
-		e := newElection(t, storeOf(newSession()).locks(), fastInterval, logTo)
+		logged := &logging.Capture{}
+		logger := slog.New(slog.NewJSONHandler(logged, &slog.HandlerOptions{Level: slog.LevelInfo}))
+		e := newElection(t, storeOf(newSession()).locks(), fastInterval, func(d *leader.Deps) { d.Logger = logger })
 		e.Start(t.Context())
 		if !awaitLeader(t, e, 5*time.Second) {
 			t.Fatal("election never settled into leadership")
 		}
 		e.Shutdown(t.Context())
 
-		m := loggedSettle.FindStringSubmatch(logged.String())
-		if m == nil {
-			t.Fatalf("no leader.lock_won record with a settle window in %q", logged.String())
+		won := jsonRecord(t, logged.String(), "leader.lock_won")
+		if won["key"] != json.Number("8246113907441099") {
+			t.Errorf("the leader.lock_won record names key %v, want the election's lock key 8246113907441099", won["key"])
 		}
-		settle, err := time.ParseDuration(m[1])
-		if detection := predecessorDetectionIntervals * fastInterval; err != nil || settle <= detection {
-			t.Fatalf("settle window = %q (%v), want longer than the predecessor's %v detection window", m[1], err, detection)
+		settleMs, ok := won["settle_ms"].(json.Number)
+		settle, err := settleMs.Int64()
+		if detection := predecessorDetectionIntervals * fastInterval; !ok || err != nil || time.Duration(settle)*time.Millisecond <= detection {
+			t.Fatalf("settle_ms = %v (%v), want a number of milliseconds longer than the predecessor's %v detection window", won["settle_ms"], err, detection)
 		}
 	})
 }
