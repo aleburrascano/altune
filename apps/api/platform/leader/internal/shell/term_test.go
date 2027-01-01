@@ -149,6 +149,85 @@ func TestElection_LeaderContextsWhoseParentsEndWithoutAReleaseLeaveNothingHeldFo
 	})
 }
 
+type contextAtGiveBack struct {
+	err, cause error
+}
+
+func mustIssue(t *testing.T, e *leader.Election, parent context.Context) (context.Context, context.CancelFunc) {
+	t.Helper()
+	ctx, release, ok := e.LeaderContext(parent)
+	if !ok {
+		t.Fatal("a settled leader was refused a LeaderContext")
+	}
+	return ctx, release
+}
+
+func issueMany(t *testing.T, e *leader.Election, n int) (ctxs []context.Context, releases, endParents []context.CancelFunc) {
+	t.Helper()
+	for range n {
+		parent, endParent := context.WithCancel(t.Context())
+		ctx, release := mustIssue(t, e, parent)
+		t.Cleanup(endParent)
+		ctxs, releases, endParents = append(ctxs, ctx), append(releases, release), append(endParents, endParent)
+	}
+	return ctxs, releases, endParents
+}
+
+func snapshot(ctxs []context.Context) []contextAtGiveBack {
+	seen := make([]contextAtGiveBack, 0, len(ctxs))
+	for _, ctx := range ctxs {
+		seen = append(seen, contextAtGiveBack{ctx.Err(), context.Cause(ctx)})
+	}
+	return seen
+}
+
+func checkAllEnded(t *testing.T, what string, seen []contextAtGiveBack, wantCause error) {
+	t.Helper()
+	for i, s := range seen {
+		if s.err == nil || (wantCause != nil && !errors.Is(s.cause, wantCause)) {
+			t.Errorf("%s context %d when the lock was given back: err %v, cause %v, want it ended (cause %v)", what, i, s.err, s.cause, wantCause)
+		}
+	}
+}
+
+func TestElection_EveryLeaderContextHasEndedBeforeALostHoldGivesTheLockBack(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		session := newSession()
+		e := startLeader(t, leadertest.Deps(storeOf(session).locks(), every(fastInterval)))
+		endedFirst, _, endParents := issueMany(t, e, 4)
+		for _, endParent := range endParents {
+			endParent()
+		}
+		live, liveReleases, _ := issueMany(t, e, 4)
+		releasing, racingReleases, _ := issueMany(t, e, 64)
+		var seenEnded, seenLive, seenReleasing []contextAtGiveBack
+		var once sync.Once
+		givenBack := make(chan struct{})
+		session.whenGivenBack(func() {
+			once.Do(func() {
+				seenEnded, seenLive, seenReleasing = snapshot(endedFirst), snapshot(live), snapshot(releasing)
+				close(givenBack)
+			})
+		})
+		t.Cleanup(func() {
+			for _, release := range liveReleases {
+				release()
+			}
+		})
+
+		for _, release := range racingReleases {
+			go release()
+		}
+		session.fail(errors.New("session terminated"))
+		waitFor(t, givenBack, "the unlock or discard of the lost hold")
+		synctest.Wait()
+
+		checkAllEnded(t, "a parent-ended", seenEnded, nil)
+		checkAllEnded(t, "a live", seenLive, leadertest.ErrLeadershipLost)
+		checkAllEnded(t, "a released-while-lost", seenReleasing, nil)
+	})
+}
+
 func TestElection_ARefusedLeaderContextIsAlreadyEndedAndSafeToRelease(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		standbySession := newSession()

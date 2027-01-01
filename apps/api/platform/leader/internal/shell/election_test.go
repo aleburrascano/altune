@@ -300,6 +300,7 @@ type fakeSession struct {
 	held                   bool
 	endedBy                error
 	table                  *lockTable
+	atGiveBack             func()
 
 	locked     *signal
 	checked    *signal
@@ -352,8 +353,11 @@ func (s *fakeSession) CheckHeld(ctx context.Context) error {
 
 func (s *fakeSession) Unlock(ctx context.Context) error {
 	s.mu.Lock()
-	waits := s.unlockWaitsForDeadline
+	waits, atGiveBack := s.unlockWaitsForDeadline, s.atGiveBack
 	s.mu.Unlock()
+	if atGiveBack != nil {
+		atGiveBack()
+	}
 	if waits {
 		<-ctx.Done()
 	}
@@ -398,11 +402,23 @@ func (s *fakeSession) Release() {
 
 func (s *fakeSession) Discard(context.Context) error {
 	s.mu.Lock()
+	atGiveBack := s.atGiveBack
+	s.mu.Unlock()
+	if atGiveBack != nil {
+		atGiveBack()
+	}
+	s.mu.Lock()
 	s.calls.discards++
 	s.letGo()
 	s.mu.Unlock()
 	s.releasedAt.fire()
 	return nil
+}
+
+func (s *fakeSession) whenGivenBack(run func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.atGiveBack = run
 }
 
 func (s *fakeSession) wasReleased() bool {
