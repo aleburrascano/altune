@@ -51,7 +51,7 @@ spec/cases/telemetry/* none
 spec/cases/playback/saved-queue.json ./playback/internal/core
 spec/errors/codes.json none
 spec/events/catalog.json ./platform/monitoring/internal/core
-spec/events/catalog.json ./search/internal/core
+spec/events/catalog.json ./search/internal/core/event
 spec/features/* none
 spec/slo/* ./platform/requestmetrics
 spec/wire/* none
