@@ -15,8 +15,6 @@ import (
 )
 
 const (
-	settleIntervals = 2.5
-
 	shutdownReleaseBudget = 5 * time.Second
 
 	shutdownLoopBudget = 2 * time.Second
@@ -25,15 +23,15 @@ const (
 type Election struct {
 	locks     ports.LockStore
 	key       int64
-	interval  time.Duration
+	interval  core.Interval
 	now       clock.Func
 	newTimer  clock.TimerFunc
 	newTicker clock.TickerFunc
 
-	mu        sync.RWMutex
-	conn      ports.LockSession
-	heldSince time.Time
-	term      *term
+	mu    sync.RWMutex
+	state core.Leadership
+	conn  ports.LockSession
+	term  *term
 
 	counters electionCounters
 
@@ -67,7 +65,8 @@ func NewElection(d Deps) (*Election, error) {
 	if d.Locks == nil {
 		return nil, fmt.Errorf("NewElection: %w", errLocksRequired)
 	}
-	if d.Interval <= 0 {
+	interval, ok := core.NewInterval(d.Interval)
+	if !ok {
 		return nil, fmt.Errorf("NewElection: %w (got %v)", errIntervalTooLow, d.Interval)
 	}
 	if d.Now == nil {
@@ -82,7 +81,7 @@ func NewElection(d Deps) (*Election, error) {
 	return &Election{
 		locks:     d.Locks,
 		key:       d.Key,
-		interval:  d.Interval,
+		interval:  interval,
 		now:       d.Now,
 		newTimer:  d.NewTimer,
 		newTicker: d.NewTicker,
@@ -129,7 +128,7 @@ func (e *Election) Start(ctx context.Context) {
 
 func (e *Election) loop(ctx context.Context) {
 	e.tick(ctx)
-	ticks, stop := e.newTicker(e.interval)
+	ticks, stop := e.newTicker(e.interval.Duration())
 	defer stop()
 	for {
 		select {
@@ -152,11 +151,11 @@ func (e *Election) tick(ctx context.Context) {
 func (e *Election) holding() bool {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
-	return e.conn != nil
+	return e.state.Holding()
 }
 
 func (e *Election) operationContext(base context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(base, e.interval)
+	return context.WithTimeout(base, e.interval.Duration())
 }
 
 func (e *Election) acquire(base context.Context) {
@@ -167,9 +166,9 @@ func (e *Election) acquire(base context.Context) {
 	if !won {
 		return
 	}
-	e.hold(conn)
+	e.move(core.Won, conn)
 	e.counters.wins.Add(1)
-	slog.InfoContext(ctx, "leader.lock_won", "key", e.key, "settle", e.settleWindow().String())
+	slog.InfoContext(ctx, "leader.lock_won", "key", e.key, "settle", e.interval.Settle().String())
 }
 
 func (e *Election) lockedConn(base, ctx context.Context) (ports.LockSession, bool) {
@@ -199,25 +198,40 @@ func (e *Election) acquireFailed(base context.Context, stage string, err error) 
 	slog.WarnContext(base, "leader.acquire_failed", "key", e.key, "stage", stage, logging.KeyError, err)
 }
 
-func (e *Election) hold(conn ports.LockSession) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	e.conn = conn
-	e.heldSince = e.now()
+type moved struct {
+	began    bool
+	detached ports.LockSession
 }
 
-func (e *Election) settleWindow() time.Duration {
-	return time.Duration(settleIntervals * float64(e.interval))
+func (e *Election) move(ev core.Event, won ports.LockSession) moved {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	from := e.state
+	e.state = core.Next(from, ev, e.now(), e.interval)
+	var m moved
+	if !from.Holding() && e.state.Holding() {
+		e.conn = won
+	}
+	if from.Phase() != core.Leading && e.state.Phase() == core.Leading {
+		e.term = newTerm()
+		m.began = true
+	}
+	if from.Phase() == core.Leading && e.state.Phase() != core.Leading {
+		e.term.end()
+		e.term = nil
+		e.counters.termEnds.Add(1)
+	}
+	if from.Holding() && !e.state.Holding() {
+		m.detached = e.conn
+		e.conn = nil
+	}
+	return m
 }
 
 func (e *Election) settle(ctx context.Context) {
-	e.mu.Lock()
-	if e.conn == nil || e.term != nil || e.now().Sub(e.heldSince) < e.settleWindow() {
-		e.mu.Unlock()
+	if !e.move(core.Verified, nil).began {
 		return
 	}
-	e.term = newTerm()
-	e.mu.Unlock()
 	e.once.Do(func() { close(e.won) })
 	slog.InfoContext(ctx, "leader.acquired", "key", e.key)
 }
@@ -242,7 +256,7 @@ func (e *Election) verify(base context.Context) {
 }
 
 func (e *Election) release(base context.Context) {
-	conn := e.detach()
+	conn := e.move(core.Lost, nil).detached
 	if conn == nil {
 		return
 	}
@@ -254,19 +268,6 @@ func (e *Election) release(base context.Context) {
 		return
 	}
 	conn.Release()
-}
-
-func (e *Election) detach() ports.LockSession {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	conn := e.conn
-	e.conn = nil
-	if e.term != nil {
-		e.term.end()
-		e.counters.termEnds.Add(1)
-	}
-	e.term = nil
-	return conn
 }
 
 func (e *Election) Shutdown(ctx context.Context) {
