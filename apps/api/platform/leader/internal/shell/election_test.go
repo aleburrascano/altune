@@ -297,6 +297,8 @@ type fakeSession struct {
 	unlockValue            any
 	calls                  sessionCalls
 	unlocked               bool
+	held                   bool
+	endedBy                error
 	table                  *lockTable
 
 	locked     *signal
@@ -323,7 +325,9 @@ func (s *fakeSession) TryLock(ctx context.Context) (bool, error) {
 	if s.lockErr != nil {
 		return false, s.lockErr
 	}
-	return !s.lockLost && (s.table == nil || s.table.try(s)), nil
+	won := !s.lockLost && (s.table == nil || s.table.try(s))
+	s.held = s.held || won
+	return won, nil
 }
 
 func (s *fakeSession) Ping(ctx context.Context) error {
@@ -362,8 +366,22 @@ func (s *fakeSession) Unlock(ctx context.Context) error {
 		s.unlockCtxErr = err
 		return err
 	}
+	if s.endedBy != nil {
+		return fmt.Errorf("unlock on an ended session: %w", s.endedBy)
+	}
+	if !s.held {
+		return errKeyNotHeld
+	}
+	s.letGo()
 	s.unlocked = true
 	return nil
+}
+
+func (s *fakeSession) letGo() {
+	s.held = false
+	if s.table != nil {
+		s.table.free(s)
+	}
 }
 
 func (s *fakeSession) Release() {
@@ -398,6 +416,8 @@ func (s *fakeSession) fail(err error) {
 	defer s.mu.Unlock()
 	s.pingErr = err
 	s.lockLost = true
+	s.endedBy = err
+	s.letGo()
 }
 
 func (s *fakeSession) hang() {
@@ -412,6 +432,7 @@ func (s *fakeSession) heal() {
 	defer s.mu.Unlock()
 	s.pingErr = nil
 	s.lockLost = false
+	s.endedBy = nil
 }
 
 func (s *fakeSession) state() (unlockAttempted, unlocked, released bool, unlockCtxErr error) {
@@ -426,7 +447,10 @@ func (s *fakeSession) callsMade() sessionCalls {
 	return s.calls
 }
 
-var errSessionEnded = errors.New("the session ended")
+var (
+	errSessionEnded = errors.New("the session ended")
+	errKeyNotHeld   = errors.New("the session does not hold the key")
+)
 
 type lockTable struct {
 	mu     sync.Mutex
@@ -447,6 +471,14 @@ func (l *lockTable) try(s *fakeSession) bool {
 	}
 	l.holder = s
 	return true
+}
+
+func (l *lockTable) free(s *fakeSession) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.holder == s {
+		l.holder = nil
+	}
 }
 
 func (l *lockTable) endHolder(t *testing.T) {
