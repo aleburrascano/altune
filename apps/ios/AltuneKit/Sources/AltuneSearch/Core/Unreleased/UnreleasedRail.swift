@@ -16,7 +16,7 @@ extension Load where Value == UnreleasedList {
         case .failed:
             return .unavailable
         case .loaded(let list) where !list.isServed:
-            return .unavailable
+            return .hidden
         case .loaded(let list) where !list.items.isEmpty:
             return .shown
         case .loaded(let list):

@@ -215,14 +215,13 @@
       "code": "search",
       "screens": ["search"],
       "routes": [
-        "GET /v1/discovery/search",
-        "GET /v1/discovery/suggest",
-        "GET /v1/discovery/search-history",
-        "POST /v1/discovery/search-history",
-        "GET /v1/discovery/favorites",
-        "PUT /v1/discovery/favorites",
-        "DELETE /v1/discovery/favorites",
-        "POST /v1/discovery/events"
+        "GET /v1/search",
+        "GET /v1/search/history",
+        "POST /v1/search/history",
+        "GET /v1/search/favorites",
+        "PUT /v1/search/favorites",
+        "DELETE /v1/search/favorites",
+        "POST /v1/search/events"
       ],
       "errors": ["search.*", "auth_failure.*"],
       "strings": ["search"],
@@ -231,18 +230,18 @@
         "library_add",
         "search_failed",
         "search_degraded",
-        "next_page_shown"
+        "next_page_shown",
+        "scrolled_to_end_of_page"
       ]
     },
     "track-detail": {
-      "says": "I open a song and see its details and related songs",
+      "says": "I open a song and see its details",
       "code": {
         "web": ["apps/web/src/features/search"],
         "ios": ["apps/ios/AltuneKit/Sources/AltuneSearch", "apps/ios/Altune/Screens/Search/Detail"],
         "server": ["apps/api/search"]
       },
       "screens": ["track"],
-      "routes": ["GET /v1/discovery/tracks/{provider}/{externalId}/related"],
       "strings": ["search.track", "search.detail", "search.fact"],
       "events": ["search_detail_health", "detail_shown"]
     },
@@ -254,7 +253,7 @@
         "server": ["apps/api/search"]
       },
       "screens": ["album"],
-      "routes": ["GET /v1/discovery/albums/{provider}/{externalId}/tracks"],
+      "routes": ["GET /v1/search/albums/{album}"],
       "strings": ["search.album"]
     },
     "artist-detail": {
@@ -265,12 +264,7 @@
         "server": ["apps/api/search"]
       },
       "screens": ["artist"],
-      "routes": [
-        "GET /v1/discovery/artists/{provider}/{externalId}/content",
-        "GET /v1/discovery/enrichment",
-        "GET /v1/discovery/enrichment/deezer"
-      ],
-      "errors": ["enrichment_unavailable"],
+      "routes": ["GET /v1/search/artists/{channel}"],
       "strings": ["search.artist", "search.wrongAlbum"],
       "events": ["wrong_album"]
     },
@@ -285,10 +279,7 @@
         "server": ["apps/api/search"]
       },
       "screens": ["artist_unreleased"],
-      "routes": [
-        "GET /v1/discovery/artists/{provider}/{externalId}/unreleased",
-        "GET /v1/discovery/unreleased/search"
-      ],
+      "routes": ["GET /v1/search/artists/{channel}/unreleased", "GET /v1/search/unreleased"],
       "strings": ["search.unreleased", "search.seeAll", "search.versions"],
       "cases": ["spec/cases/search/unreleased-card.json"]
     },
@@ -418,7 +409,7 @@
         "ios": ["apps/ios/AltuneKit/Sources/AltunePlayback"],
         "server": ["apps/api/search"]
       },
-      "routes": ["GET /v1/discovery/lyrics"],
+      "routes": ["GET /v1/playback/lyrics"],
       "strings": ["playback.lyrics"],
       "cases": ["spec/cases/playback/extras/lyrics.json"]
     },
@@ -487,7 +478,7 @@
         "server": ["apps/api/search"]
       },
       "screens": ["settings"],
-      "routes": ["DELETE /v1/discovery/search-history"],
+      "routes": ["DELETE /v1/search/history"],
       "strings": ["settings"]
     }
   }

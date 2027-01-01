@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -51,6 +52,7 @@ func depsOver(db queueDB, tracks playback.TrackSource) playback.Deps {
 		NowPlayingLookupTimeout: time.Second,
 		ErasureScanTimeout:      time.Second,
 		QueueSaveLimit:          playback.QueueSaveLimit{Every: time.Second, Burst: 10},
+		LyricsCalls:             &http.Client{},
 	}
 }
 
@@ -71,6 +73,7 @@ func TestNew_RefusesDepsMissingARequiredPart(t *testing.T) {
 		"no database":            func(d *playback.Deps) { d.DB = nil },
 		"no metrics registry":    func(d *playback.Deps) { d.Metrics = nil },
 		"no track source":        func(d *playback.Deps) { d.Tracks = nil },
+		"no lyrics client":       func(d *playback.Deps) { d.LyricsCalls = nil },
 		"a zero lookup timeout":  func(d *playback.Deps) { d.NowPlayingLookupTimeout = 0 },
 		"a zero erasure timeout": func(d *playback.Deps) { d.ErasureScanTimeout = 0 },
 		"a zero save interval":   func(d *playback.Deps) { d.QueueSaveLimit.Every = 0 },
@@ -147,6 +150,45 @@ func resumeQueue(t *testing.T, router chi.Router, user ids.UserId) savedQueue {
 		t.Fatalf("decode the resumed queue: %v", err)
 	}
 	return got
+}
+
+type askedHosts struct {
+	mu    sync.Mutex
+	hosts []string
+}
+
+func (a *askedHosts) RoundTrip(req *http.Request) (*http.Response, error) {
+	a.mu.Lock()
+	a.hosts = append(a.hosts, req.URL.Host)
+	a.mu.Unlock()
+	return &http.Response{StatusCode: http.StatusServiceUnavailable, Body: http.NoBody, Header: http.Header{}, Request: req}, nil
+}
+
+func (a *askedHosts) asked() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Clone(a.hosts)
+}
+
+func TestModule_LyricsAreAskedOfDeezer(t *testing.T) {
+	transport := &askedHosts{}
+	deps := depsOver(unreachablePool(t), titledTracks{})
+	deps.LyricsCalls = &http.Client{Transport: transport}
+	module, err := playback.New(deps)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/playback/lyrics?kind=track&title=Probe+Song&subtitle=Probe+Artist", nil)
+	answer := httptest.NewRecorder()
+
+	mountedRoutes(t, module).ServeHTTP(answer, playbacktest.AsUser(req, ids.NewUserId(ids.Real())))
+
+	if answer.Code != http.StatusOK {
+		t.Errorf("GET lyrics = %d, want 200 with degraded lyrics; body=%s", answer.Code, answer.Body.String())
+	}
+	if !slices.Contains(transport.asked(), "api.deezer.com") {
+		t.Errorf("GET lyrics asked %v, want api.deezer.com", transport.asked())
+	}
 }
 
 func TestModule_ASavedQueueResumesWithItsCurrentTrack(t *testing.T) {

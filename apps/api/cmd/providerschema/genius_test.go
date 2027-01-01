@@ -26,7 +26,6 @@ func TestGeniusSendsTheAdapterRequests(t *testing.T) {
 	src := newGeniusSource(srv.Client(), srv.URL, "tok")
 	cases := []struct{ entity, id, uri string }{
 		{"search", "Nia Archives songs", "/search?q=Nia+Archives+songs"},
-		{"search_songs", "Cardi B WAP", "/search?q=Cardi+B+WAP"},
 		{"artist_songs", "2696344|2", "/artists/2696344/songs?sort=popularity&per_page=50&page=2"},
 		{"song", "8427586", "/songs/8427586"},
 	}

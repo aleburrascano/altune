@@ -10,11 +10,8 @@ describe('route', () => {
     expect(route('/v1/tracks/{trackId}/retry', { trackId: 'a b/c' })).toBe(
       '/v1/tracks/a%20b%2Fc/retry',
     );
-    expect(
-      route('/v1/discovery/albums/{provider}/{externalId}/tracks', {
-        provider: 'deezer',
-        externalId: '42',
-      }),
-    ).toBe('/v1/discovery/albums/deezer/42/tracks');
+    expect(route('/v1/search/artists/{channel}/unreleased', { channel: 'UC?x' })).toBe(
+      '/v1/search/artists/UC%3Fx/unreleased',
+    );
   });
 });

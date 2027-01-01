@@ -1,5 +1,4 @@
 import AltuneShared
-import AltuneStrings
 
 public enum MorePages: Equatable, Sendable {
     case idle
@@ -11,10 +10,6 @@ public enum MorePages: Equatable, Sendable {
         return message
     }
 
-    package func showsButton(hasMorePages: Bool) -> Bool {
-        hasMorePages || !isIdle
-    }
-
     private var isIdle: Bool {
         switch self {
         case .idle:
@@ -22,10 +17,6 @@ public enum MorePages: Equatable, Sendable {
         case .loading, .failed:
             return false
         }
-    }
-
-    package func after(_ failure: RequestFailure) -> MorePages {
-        after(failure, saying: Strings.Search.LoadMore.failed(reason:))
     }
 
     package func after(
@@ -49,24 +40,12 @@ public enum MorePages: Equatable, Sendable {
         }
     }
 
-    package func canLoad(after pages: [SearchPage]) -> Bool {
-        canLoad && NextPage.after(pages) != nil
-    }
-
     func canLoad(after page: LibraryTrackPage?) -> Bool {
         canLoad && page?.hasMore == true
     }
 
     package func asksNextPage(when row: TrackID, appearsIn page: LibraryTrackPage?) -> Bool {
         isIdle && page?.items.last?.id == row
-    }
-
-    package var title: String {
-        switch self {
-        case .loading: Strings.Search.LoadMore.Loading.status
-        case .failed: Strings.Search.LoadMore.Retry.action
-        case .idle: Strings.Library.LoadMore.action
-        }
     }
 }
 

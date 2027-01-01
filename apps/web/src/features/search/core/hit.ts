@@ -14,13 +14,6 @@ export interface SourceLink {
   readonly url: string;
 }
 
-export type FeaturedRole = 'featured' | 'unknown';
-
-export interface FeaturedArtist {
-  readonly name: string;
-  readonly role: FeaturedRole;
-}
-
 export interface HitDetails {
   readonly disambiguation: string | null;
   readonly composer: string | null;
@@ -68,7 +61,6 @@ export interface Hit {
   readonly mbid: string | null;
   readonly trackNumber: number | null;
   readonly previewUrl: string | null;
-  readonly featuredArtists: readonly FeaturedArtist[];
   readonly links: readonly SourceLink[];
   readonly details: HitDetails;
   readonly hasLyrics: boolean;

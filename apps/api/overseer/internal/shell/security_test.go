@@ -19,7 +19,7 @@ const (
 	suiteSize               = 4
 	burstSize               = 8
 	maxErrLen               = 200
-	searchPath              = "/v1/discovery/search"
+	searchPath              = "/v1/search"
 	selftestQuery           = "q=overseer-selftest"
 )
 

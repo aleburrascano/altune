@@ -22,7 +22,7 @@ func runJourneyCheckWithConfig(cfg *config.Config) error {
 	}
 	defer pool.Close()
 
-	searcher, err := journey.RankingOnlySearcher(ctx, cfg, pool)
+	searcher, err := journey.TrackFinder(ctx, cfg, pool)
 	if err != nil {
 		return journey.StepFailed("search", err)
 	}

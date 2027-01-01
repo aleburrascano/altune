@@ -2,6 +2,7 @@ package fansheets
 
 import (
 	"altune/api/search/internal/core"
+	unreleasedcore "altune/api/search/internal/core/unreleased"
 	"altune/api/shared/music"
 	"strings"
 )
@@ -9,7 +10,7 @@ import (
 type trackerRow struct {
 	title        string
 	quality      string
-	links        []core.AudioLink
+	links        []unreleasedcore.AudioLink
 	offStreaming bool
 	openURL      string
 	openHost     string
@@ -46,11 +47,11 @@ func isWholeSong(portion string) bool {
 	return strings.EqualFold(p, "full") || strings.EqualFold(p, "og file")
 }
 
-type linkReader func(raw string) (core.AudioLink, bool)
+type linkReader func(raw string) (unreleasedcore.AudioLink, bool)
 
-func audioLink(raw string) (core.AudioLink, bool) {
+func audioLink(raw string) (unreleasedcore.AudioLink, bool) {
 	if file, ok := music.ParseFileLink(raw); ok {
-		return core.AudioLink{Provider: core.AudioProvider(file.Provider), ExternalID: core.ProviderExternalID(file.ID), URL: file.PageURL}, true
+		return unreleasedcore.AudioLink{Provider: unreleasedcore.AudioProvider(file.Provider), ExternalID: core.ProviderExternalID(file.ID), URL: file.PageURL}, true
 	}
-	return core.SoundCloudLink(raw)
+	return unreleasedcore.SoundCloudLink(raw)
 }

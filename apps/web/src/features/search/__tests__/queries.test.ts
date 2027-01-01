@@ -1,8 +1,8 @@
 import type { DetailPort, SearchPort } from '@features/search';
 import type { RowSource } from '@features/search/core/queries';
 import {
-  albumTracksOptions,
-  enrichmentOptions,
+  albumPageOptions,
+  artistUnreleasedOptions,
   historyOptions,
   resolveHitOptions,
   searchHistoryChanged,
@@ -16,20 +16,19 @@ import type { QueryKey } from '@tanstack/react-query';
 import { InfiniteQueryObserver, QueryClient, QueryObserver } from '@tanstack/react-query';
 import { deferred } from '@testing/fakeAuthSource';
 import { flushPromises } from '@testing/flushPromises';
-import { fakeSearchPorts, hitListOf, hitOf, pageOf } from '@testing/searchFakes';
+import { albumPageOf, fakeSearchPorts, hitOf, pageOf } from '@testing/searchFakes';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const SAME_QUERY = 'first light ada artist';
 const PAGE_SIZE = 20;
+const RAIL_LIMIT = 20;
 const LAST_OFFSET = 200;
 const POLL_MS = 5_000;
 const QUIET_POLLS = 3;
 const TWO_ASKS = 2;
-const RETRY_WINDOW_MS = 60_000;
-const LOOKUP = { kind: 'album', title: 'Dawn', subtitle: 'Ada', mbid: null } as const;
 const FIRST_PAGE = { offset: 0, searchId: null };
 const SOURCE = { provider: 'deezer', externalId: '1' };
-const HINT = { title: 'Dawn', artist: null };
+const ALBUM_SOURCE = { provider: 'youtube', externalId: 'MPREb_dawnAlbum01' };
 const PENDING_HIT = hitOf({ ownedTrackId: 'lib-1', ownedStatus: 'pending' });
 
 function recordingSearch(pages: readonly SearchPage[]) {
@@ -153,18 +152,18 @@ describe('asking again while something downloads', () => {
     expect([first, afterPoll, requests.length]).toEqual([1, TWO_ASKS, TWO_ASKS]);
   });
 
-  it('asks the album tracks again every five seconds only while a track is downloading', async () => {
+  it('asks the album page again every five seconds only while a track is downloading', async () => {
     vi.useFakeTimers();
-    const answers = [hitListOf([PENDING_HIT]), hitListOf([hitOf()])];
+    const answers = [albumPageOf({ tracks: [PENDING_HIT] }), albumPageOf({ tracks: [hitOf()] })];
     const asked: number[] = [];
     const detail: DetailPort = {
       ...fakeSearchPorts().detail,
-      albumTracks: () => {
+      albumPage: () => {
         asked.push(asked.length);
-        return Promise.resolve(answers[asked.length - 1] ?? hitListOf([]));
+        return Promise.resolve(answers[asked.length - 1] ?? null);
       },
     };
-    const observer = new QueryObserver(new QueryClient(), albumTracksOptions(detail, SOURCE, HINT));
+    const observer = new QueryObserver(new QueryClient(), albumPageOptions(detail, ALBUM_SOURCE));
 
     const stop = observer.subscribe(() => undefined);
     await vi.advanceTimersByTimeAsync(0);
@@ -178,39 +177,22 @@ describe('asking again while something downloads', () => {
   });
 });
 
-describe('the enrichment of a detail page', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it('asks MusicBrainz and Deezer once each, and does not try again when they fail', async () => {
-    vi.useFakeTimers();
-    const asked: string[] = [];
+describe("an artist's unreleased songs", () => {
+  it('asks the full list on its own, after the rail asked for twenty', async () => {
+    const limits: (number | null)[] = [];
     const detail: DetailPort = {
       ...fakeSearchPorts().detail,
-      releaseFacts: () => {
-        asked.push('musicbrainz');
-        return Promise.reject(new Error('down'));
-      },
-      credits: () => {
-        asked.push('deezer');
-        return Promise.reject(new Error('down'));
+      artistUnreleased: (_source, _q, limit) => {
+        limits.push(limit);
+        return Promise.resolve({ items: [], count: 0, pending: false });
       },
     };
-    const options = enrichmentOptions(detail, LOOKUP);
     const client = new QueryClient();
-    const observers = [
-      new QueryObserver(client, options.releaseFacts),
-      new QueryObserver(client, options.credits),
-    ];
 
-    const stops = observers.map((observer) => observer.subscribe(() => undefined));
-    await vi.advanceTimersByTimeAsync(RETRY_WINDOW_MS);
-    stops.forEach((stop) => {
-      stop();
-    });
+    await client.fetchQuery(artistUnreleasedOptions(detail, ALBUM_SOURCE, '', RAIL_LIMIT));
+    await client.fetchQuery(artistUnreleasedOptions(detail, ALBUM_SOURCE, '', null));
 
-    expect(asked).toEqual(['musicbrainz', 'deezer']);
+    expect(limits).toEqual([RAIL_LIMIT, null]);
   });
 });
 
@@ -232,16 +214,14 @@ describe('the search history', () => {
 const CATALOGUE: readonly QueryKey[] = [
   searchKeys.results('results'),
   searchKeys.resolve('track', SOURCE, 'first light'),
-  searchKeys.albumTracks(SOURCE),
-  searchKeys.related(SOURCE),
-  searchKeys.artistContent(SOURCE),
+  searchKeys.albumPage(SOURCE),
+  searchKeys.artistPage(SOURCE),
 ];
 const UNRELEASED: readonly QueryKey[] = [
   searchKeys.unreleased('results'),
   [...searchKeys.artistUnreleased(SOURCE), 'first light'],
 ];
 const OTHERS: readonly QueryKey[] = [
-  searchKeys.suggestions('results'),
   searchKeys.history,
   searchKeys.favorites,
   searchKeys.library({ by: 'artist', identityKey: 'ada' }),

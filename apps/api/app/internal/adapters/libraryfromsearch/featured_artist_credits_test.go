@@ -9,34 +9,36 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 )
 
-const deezerTrackID = "3135556"
-
-type fakeDeezerFeatured struct {
-	feats []search.FeaturedArtist
-	err   error
-}
-
-func (f fakeDeezerFeatured) ResolveID(context.Context, search.ResultKind, string, string) (string, error) {
-	return deezerTrackID, f.err
-}
-
-func (f fakeDeezerFeatured) LookupTrackFeatured(_ context.Context, trackID string) ([]search.FeaturedArtist, error) {
-	if trackID != deezerTrackID {
-		return nil, nil
-	}
-	return f.feats, nil
-}
+const guestMBID = "f27ec8db-af05-4f36-916e-3d57f91ecf5e"
 
 func resolverOverCatalogCredits(t *testing.T, feats []librarytest.FeaturedArtist, err error) library.FeaturedArtistResolver {
-	upstream := make([]search.FeaturedArtist, 0, len(feats))
-	for _, f := range feats {
-		upstream = append(upstream, search.FeaturedArtist{Name: f.Name, MBID: searchtest.MusicBrainzID(f.MBID), DeezerID: searchtest.DeezerArtistID(f.DeezerID)})
+	if err != nil {
+		return library.NewFeaturedArtistResolver(libraryfromsearch.NewFeaturedArtistCredits(searchtest.NewFailingTracks(t, err)))
 	}
-	discovered := searchtest.NewFeaturedResolver(t, searchtest.NoMBFeatured{}, fakeDeezerFeatured{feats: upstream, err: err})
-	return library.NewFeaturedArtistResolver(libraryfromsearch.NewFeaturedArtistCredits(discovered))
+	song := searchtest.FoundTrack{Title: "Song", Artists: []string{"Artist"}, YouTube: "c-8abSPAPOU"}
+	for _, f := range feats {
+		song.Artists = append(song.Artists, f.Name)
+		song.Credits = append(song.Credits, searchtest.FoundCredit{Name: f.Name, MusicBrainz: string(f.MBID)})
+	}
+	return library.NewFeaturedArtistResolver(libraryfromsearch.NewFeaturedArtistCredits(searchtest.NewTracks(t, song)))
+}
+
+func TestFeaturedArtistCredits_TheGuestOnTheFoundSongIsCreditedWithItsStoredID(t *testing.T) {
+	song := searchtest.FoundTrack{
+		Title: "Work", Artists: []string{"Drake", "Rihanna"}, YouTube: "HL1UzIK-flA",
+		Credits: []searchtest.FoundCredit{{Name: "Rihanna", MusicBrainz: guestMBID}},
+	}
+
+	got, err := libraryfromsearch.NewFeaturedArtistCredits(searchtest.NewTracks(t, song)).FeaturedArtistCredits(t.Context(), "Drake", "Work")
+
+	want := []library.FeaturedArtistCredit{{Name: "Rihanna", MBID: guestMBID}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("credits = %+v, %v; want %+v with no Deezer id", got, err, want)
+	}
 }
 
 type stubSource struct {
@@ -46,14 +48,14 @@ type stubSource struct {
 	title  string
 }
 
-func (s *stubSource) Resolve(_ context.Context, artist, title string) ([]search.FeaturedArtist, error) {
+func (s *stubSource) FeaturedArtists(_ context.Context, artist, title string) ([]search.FeaturedArtist, error) {
 	s.artist, s.title = artist, title
 	return s.feats, s.err
 }
 
 func TestFeaturedArtistCredits_CarriesEachArtistsIdentityInOrder(t *testing.T) {
 	source := &stubSource{feats: []search.FeaturedArtist{
-		{Name: "Guest", MBID: "f27ec8db-af05-4f36-916e-3d57f91ecf5e", DeezerID: 259, Role: "featured"},
+		{Name: "Guest", MBID: "f27ec8db-af05-4f36-916e-3d57f91ecf5e", Role: "featured"},
 		{Name: "  Unnamed  "},
 	}}
 
@@ -63,7 +65,7 @@ func TestFeaturedArtistCredits_CarriesEachArtistsIdentityInOrder(t *testing.T) {
 	}
 
 	want := []library.FeaturedArtistCredit{
-		{Name: "Guest", MBID: "f27ec8db-af05-4f36-916e-3d57f91ecf5e", DeezerID: 259},
+		{Name: "Guest", MBID: "f27ec8db-af05-4f36-916e-3d57f91ecf5e"},
 		{Name: "  Unnamed  "},
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -74,6 +76,19 @@ func TestFeaturedArtistCredits_CarriesEachArtistsIdentityInOrder(t *testing.T) {
 	}
 }
 
+func TestKnownCatalogProviders_AcceptTheProviderSearchAnswersFrom(t *testing.T) {
+	found, err := searchtest.NewTracks(t, searchtest.FoundTrack{Title: "Song", Artists: []string{"Artist"}, YouTube: "c-8abSPAPOU"}).
+		FindRecordings(t.Context(), "Artist Song", 1)
+	if err != nil || len(found) != 1 || len(found[0].Sources) == 0 {
+		t.Fatalf("FindRecordings = %+v, %v; want the one song with its source", found, err)
+	}
+	for _, source := range found[0].Sources {
+		if !slices.Contains(librarytest.KnownCatalogProviders(), source.Provider) {
+			t.Errorf("search answers from %q, which catalog source validation rejects", source.Provider)
+		}
+	}
+}
+
 func TestFeaturedArtistCredits_ReturnsDiscoverysError(t *testing.T) {
 	cause := errors.New("provider down")
 
@@ -81,29 +96,5 @@ func TestFeaturedArtistCredits_ReturnsDiscoverysError(t *testing.T) {
 
 	if !errors.Is(err, cause) || got != nil {
 		t.Errorf("credits = %v, err = %v; want none and %v", got, err, cause)
-	}
-}
-
-func liveDiscoveryProviderNames() []string {
-	var names []string
-	for _, p := range searchtest.SearchProviders() {
-		names = append(names, p.String())
-	}
-	return names
-}
-
-func TestKnownCatalogProviders_AcceptEveryLiveDiscoveryProvider(t *testing.T) {
-	accepted := map[string]bool{}
-	for _, name := range librarytest.KnownCatalogProviders() {
-		accepted[name] = true
-	}
-	live := liveDiscoveryProviderNames()
-	if len(live) == 0 {
-		t.Fatal("discovery parses none of its own provider names")
-	}
-	for _, name := range live {
-		if !accepted[name] {
-			t.Errorf("discovery provider %q is rejected by catalog source validation", name)
-		}
 	}
 }

@@ -6,11 +6,6 @@ extension FakeSearchServer.Call {
         return false
     }
 
-    var isSuggest: Bool {
-        if case .suggest = self { return true }
-        return false
-    }
-
     var isHistory: Bool { self == .history }
 
     var isUnreleased: Bool {
@@ -20,18 +15,13 @@ extension FakeSearchServer.Call {
 }
 
 extension FakeDetailServer.Call {
-    var isAlbumTracks: Bool {
-        if case .albumTracks = self { return true }
-        return false
-    }
-
-    var isRelated: Bool {
-        if case .related = self { return true }
+    var isAlbumPage: Bool {
+        if case .albumPage = self { return true }
         return false
     }
 
     var isArtistUnreleased: Bool {
-        if case .artistUnreleased = self { return true }
+        if case .unreleasedPage = self { return true }
         return false
     }
 
@@ -43,15 +33,6 @@ extension FakeDetailServer.Call {
     var isWrongAlbum: Bool {
         if case .wrongAlbum = self { return true }
         return false
-    }
-
-    var isEnrichment: Bool {
-        switch self {
-        case .releaseYear, .guestArtists:
-            return true
-        default:
-            return false
-        }
     }
 }
 

@@ -11,7 +11,8 @@ import {
   createHttpLibraryPort,
   createHttpSearchPort,
 } from '@features/search';
-import type { Credits, ReleaseFacts } from '@features/search/core/enrichment';
+import type { AlbumPage } from '@features/search/core/albumPage';
+import type { ArtistPage } from '@features/search/core/artistPage';
 import type { Hit } from '@features/search/core/hit';
 import { NO_DETAILS } from '@features/search/core/hit';
 import type { HitList } from '@features/search/core/listView';
@@ -69,7 +70,6 @@ export function hitOf(overrides: Partial<Hit> = {}): Hit {
     mbid: null,
     trackNumber: null,
     previewUrl: null,
-    featuredArtists: [],
     links: [],
     details: NO_DETAILS,
     hasLyrics: false,
@@ -108,31 +108,6 @@ export function unreleasedHitOf(overrides: Partial<UnreleasedHit> = {}): Unrelea
   };
 }
 
-export function releaseFactsOf(overrides: Partial<ReleaseFacts> = {}): ReleaseFacts {
-  return {
-    year: null,
-    genres: [],
-    rating: null,
-    ratingVotes: 0,
-    primaryType: null,
-    secondaryTypes: [],
-    artworkUrl: null,
-    degraded: false,
-    ...overrides,
-  };
-}
-
-export function creditsOf(overrides: Partial<Credits> = {}): Credits {
-  return {
-    featuredArtists: [],
-    genres: [],
-    label: null,
-    explicit: false,
-    degraded: false,
-    ...overrides,
-  };
-}
-
 export function versionOf(overrides: Partial<UnreleasedVersion> = {}): UnreleasedVersion {
   return {
     title: 'Demo take',
@@ -141,8 +116,6 @@ export function versionOf(overrides: Partial<UnreleasedVersion> = {}): Unrelease
     openUrl: null,
     openHost: null,
     audioLinks: [],
-    durationSeconds: null,
-    releaseDate: null,
     ...overrides,
   };
 }
@@ -168,6 +141,45 @@ export function pageOf(overrides: Partial<SearchPage> = {}): SearchPage {
 
 export function hitListOf(items: readonly Hit[], overrides: Partial<HitList> = {}): HitList {
   return { items, outcome: 'ok', failure: null, partial: false, provider: null, ...overrides };
+}
+
+export function artistPageOf(overrides: Partial<ArtistPage> = {}): ArtistPage {
+  return {
+    about: {
+      imageUrl: null,
+      description: null,
+      audience: null,
+      views: null,
+      area: null,
+      genres: [],
+      rating: null,
+    },
+    sections: [],
+    ...overrides,
+  };
+}
+
+export function albumPageOf(overrides: Partial<AlbumPage> = {}): AlbumPage {
+  return {
+    about: {
+      title: 'Dawn',
+      artists: ['Ada Artist'],
+      year: null,
+      releaseType: null,
+      explicit: false,
+      imageUrl: null,
+      label: null,
+      genres: [],
+      rating: null,
+      copyright: null,
+      sources: [{ provider: 'youtube', externalId: 'MPREb_dawnAlbum01' }],
+      links: [{ provider: 'youtube', url: 'https://music.youtube.com/browse/MPREb_dawnAlbum01' }],
+      identityKey: 'dawn|ada artist',
+      favoriteKey: 'ada artist|dawn',
+    },
+    tracks: [],
+    ...overrides,
+  };
 }
 
 export function libraryPageOf(overrides: Partial<LibraryTrackPage> = {}): LibraryTrackPage {
@@ -200,20 +212,16 @@ export function fakeSearchPorts(overrides: Partial<SearchPorts> = {}): SearchPor
   return {
     search: {
       search: () => Promise.resolve(pageOf()),
-      suggest: () => Promise.resolve([]),
       listHistory: () => Promise.resolve([]),
       recordHistory: () => Promise.resolve(),
       clearHistory: () => Promise.resolve(),
       searchUnreleased: () => Promise.resolve([]),
     },
     detail: {
-      albumTracks: () => Promise.resolve(hitListOf([])),
-      relatedTracks: () => Promise.resolve(hitListOf([])),
-      artistContent: () => Promise.resolve({ topTracks: hitListOf([]), albums: hitListOf([]) }),
-      artistUnreleased: () => Promise.resolve({ items: [], pending: false }),
+      artistPage: () => Promise.resolve(artistPageOf()),
+      albumPage: () => Promise.resolve(albumPageOf()),
+      artistUnreleased: () => Promise.resolve({ items: [], count: 0, pending: false }),
       libraryTracks: () => Promise.resolve(libraryPageOf()),
-      releaseFacts: () => Promise.resolve(releaseFactsOf()),
-      credits: () => Promise.resolve(creditsOf()),
       reportWrongAlbum: () => Promise.resolve(),
     },
     favorites: {

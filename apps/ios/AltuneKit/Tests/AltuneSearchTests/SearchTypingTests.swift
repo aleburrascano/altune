@@ -17,12 +17,12 @@ struct SearchTypingTests: SearchModelSuite {
         model.edit("da")
         model.edit("daf")
         model.edit("daft")
-        try await rig.clock.waitForSleepers(2)
+        try await rig.clock.waitForSleepers(1)
         try #require(model.results == nil)
         rig.clock.advance(by: 0.3)
         await model.settled()
 
-        #expect(await searches() == [firstPage("daft")])
+        #expect(await searches() == [find("daft")])
         #expect(model.results?.plainResults == [Fixture.track("t1")])
         #expect(await !rig.search.log.calls.contains(.record("daft")))
     }
@@ -32,7 +32,7 @@ struct SearchTypingTests: SearchModelSuite {
         let model = rig.searchModel()
         await answer(with: [Fixture.track("t1")])
         model.edit("daft")
-        try await rig.clock.waitForSleepers(2)
+        try await rig.clock.waitForSleepers(1)
 
         rig.clock.advance(by: 0.299)
         let waitingAt299 = rig.clock.pendingDeadlines.count
@@ -45,7 +45,7 @@ struct SearchTypingTests: SearchModelSuite {
         #expect(waitingAt299 == 1)
         #expect(resultsAt299 == nil)
         #expect(waitingAt300 == 0)
-        #expect(await searches() == [firstPage("daft")])
+        #expect(await searches() == [find("daft")])
     }
 
     @Test("typed text is not rewritten while the person types")
@@ -54,12 +54,12 @@ struct SearchTypingTests: SearchModelSuite {
         await answer(with: [])
 
         model.edit("daft   punk ")
-        try await rig.clock.waitForSleepers(2)
+        try await rig.clock.waitForSleepers(1)
         rig.clock.advance(by: 0.3)
         await model.settled()
 
         #expect(model.text == "daft   punk ")
-        #expect(await searches() == [firstPage("daft punk")])
+        #expect(await searches() == [find("daft punk")])
     }
 
     @Test("one character is too short: the person is told and nothing is sent")
@@ -97,17 +97,17 @@ struct SearchTypingTests: SearchModelSuite {
         await answer(with: [Fixture.track("t1")])
 
         model.edit("da")
-        try await rig.clock.waitForSleepers(2)
+        try await rig.clock.waitForSleepers(1)
         rig.clock.advance(by: 0.2)
         model.edit("daft")
-        try await rig.clock.waitForSleepers(2)
+        try await rig.clock.waitForSleepers(1)
         let waiting = rig.clock.pendingDeadlines.map {
             ($0.timeIntervalSince(Rig.start) * 1_000).rounded()
         }
         rig.clock.advance(by: 0.3)
         try await rig.search.log.waitForCalls(1, matching: { $0.isSearch })
 
-        #expect(waiting == [320, 500])
-        #expect(await searches() == [firstPage("daft")])
+        #expect(waiting == [500])
+        #expect(await searches() == [find("daft")])
     }
 }

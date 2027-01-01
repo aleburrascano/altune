@@ -158,6 +158,41 @@ func saveQueueInput(body saveQueueRequest) (shell.SaveQueueStateInput, error) {
 	}, nil
 }
 
+type lyricsQuery struct {
+	Kind     string `query:"kind" required:"true"`
+	Title    string `query:"title" required:"true"`
+	Subtitle string `query:"subtitle"`
+}
+
+type LyricsResponseDTO struct {
+	Plain       string          `json:"plain"`
+	SyncedLines []SyncedLineDTO `json:"synced_lines"`
+	Writers     []string        `json:"writers"`
+	Copyright   string          `json:"copyright"`
+	Degraded    bool            `json:"degraded"`
+}
+
+type SyncedLineDTO struct {
+	Timecode     string `json:"timecode"`
+	Line         string `json:"line"`
+	Milliseconds int64  `json:"milliseconds"`
+	Duration     int64  `json:"duration"`
+}
+
+func lyricsResponseOf(a core.LyricsAnswer) LyricsResponseDTO {
+	lines := make([]SyncedLineDTO, len(a.Lyrics.SyncedLines))
+	for i, l := range a.Lyrics.SyncedLines {
+		lines[i] = SyncedLineDTO{Timecode: l.Timecode, Line: l.Line, Milliseconds: l.Milliseconds, Duration: l.Duration}
+	}
+	return LyricsResponseDTO{
+		Plain:       a.Lyrics.Plain,
+		SyncedLines: lines,
+		Writers:     append([]string{}, a.Lyrics.Writers...),
+		Copyright:   a.Lyrics.Copyright,
+		Degraded:    a.Degraded,
+	}
+}
+
 func sourceFromDTO(dto *queueSourceRequest) core.QueueSource {
 	if dto == nil {
 		return core.QueueSource{}

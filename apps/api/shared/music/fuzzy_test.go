@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func TestTokenSortRatio(t *testing.T) {
@@ -100,10 +101,10 @@ func TestTokenSortRatio(t *testing.T) {
 	}
 }
 
-func TestLevenshteinDistance(t *testing.T) {
+func TestTokenSortRatio_CountsEachEditBetweenTheWords(t *testing.T) {
 	tests := []struct {
-		a, b string
-		want int
+		a, b  string
+		edits int
 	}{
 		{"", "", 0},
 		{"abc", "", 3},
@@ -115,9 +116,13 @@ func TestLevenshteinDistance(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.a+"_"+tt.b, func(t *testing.T) {
-			got := music.LevenshteinDistance(tt.a, tt.b)
-			if got != tt.want {
-				t.Errorf("LevenshteinDistance(%q, %q) = %d, want %d", tt.a, tt.b, got, tt.want)
+			total := utf8.RuneCountInString(tt.a) + utf8.RuneCountInString(tt.b)
+			want := 100.0
+			if total > 0 {
+				want = 100 * float64(max(total-2*tt.edits, 0)) / float64(total)
+			}
+			if got := music.TokenSortRatio(tt.a, tt.b); math.Abs(got-want) > 1e-9 {
+				t.Errorf("TokenSortRatio(%q, %q) = %.4f, want %.4f (%d edits)", tt.a, tt.b, got, want, tt.edits)
 			}
 		})
 	}
@@ -143,17 +148,12 @@ func TestTokenSortRatio_Symmetry(t *testing.T) {
 }
 
 func TestFuzzyBoundedForHugeInput(t *testing.T) {
-	const runeCap = 512
 	huge := strings.Repeat("a", 900_000)
 	other := strings.Repeat("b", 900_000)
 	start := clock.Now()
-	d := music.LevenshteinDistance(huge, other)
 	r := music.TokenSortRatio(huge, other)
 	if el := clock.Now().Sub(start); el > 2*time.Second {
 		t.Fatalf("took %v", el)
-	}
-	if d != runeCap {
-		t.Fatalf("distance %d, want the %d-rune cap", d, runeCap)
 	}
 	if r != 0 {
 		t.Fatalf("ratio %v", r)

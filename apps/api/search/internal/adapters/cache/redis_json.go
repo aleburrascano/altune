@@ -10,8 +10,6 @@ import (
 	goredis "github.com/redis/go-redis/v9"
 )
 
-const redisNegSentinel = "1"
-
 type redisJSON struct {
 	client *goredis.Client
 	signal *Signal
@@ -48,19 +46,6 @@ func (r redisJSON) recordReadFailure(ctx context.Context, key string, err error)
 		return
 	}
 	r.signal.failure(ctx, kindOf(key), opGet, err)
-}
-
-func (r redisJSON) getNegative(ctx context.Context, key string) (bool, error) {
-	_, err := r.client.Get(ctx, key).Result()
-	if err == nil {
-		r.signal.count(kindOf(key), outcomeHit)
-		return true, nil
-	}
-	r.recordReadFailure(ctx, key, err)
-	if errors.Is(err, goredis.Nil) {
-		return false, nil
-	}
-	return false, fmt.Errorf("read negative marker %s: %w", key, err)
 }
 
 func (r redisJSON) setJSON(ctx context.Context, key string, v any, ttl time.Duration) error {

@@ -11,12 +11,6 @@ type TrackPosition struct {
 	Track int
 }
 
-type Contributor struct {
-	ProviderID string
-	Name       string
-	Role       string
-}
-
 type RecordingIdentity struct {
 	Title            string
 	Artist           string
@@ -33,7 +27,6 @@ type RecordingIdentity struct {
 	DeezerAlbumID    string
 	Position         TrackPosition
 	TrackCount       int
-	Contributors     []Contributor
 	Explicit         *bool
 	DurationSeconds  float64
 	Sources          []ProviderRef

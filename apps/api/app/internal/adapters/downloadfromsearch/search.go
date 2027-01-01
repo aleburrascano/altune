@@ -2,49 +2,29 @@ package downloadfromsearch
 
 import (
 	"altune/api/download"
-	"altune/api/search"
-	"altune/api/shared/ids"
 	"altune/api/shared/music"
 	"context"
 	"fmt"
 )
 
-type searcher interface {
-	Execute(ctx context.Context, userId ids.UserId, query *search.SearchQuery) (*search.SearchOutput, error)
+type recordingFinder interface {
+	FindRecordings(ctx context.Context, text string, limit int) ([]music.RecordingIdentity, error)
 }
 
 type Search struct {
-	searcher searcher
+	finder recordingFinder
 }
 
 var _ download.RecordingSearch = Search{}
 
-func NewSearch(s searcher) Search {
-	return Search{searcher: s}
+func NewSearch(f recordingFinder) Search {
+	return Search{finder: f}
 }
 
 func (s Search) SearchRecordings(ctx context.Context, text string, limit int) ([]music.RecordingIdentity, error) {
-	tracksOnly, err := search.NewSearchQuery(text, search.ResultKindSet{search.ResultKindTrack: true}, limit)
+	recordings, err := s.finder.FindRecordings(ctx, text, limit)
 	if err != nil {
-		return nil, fmt.Errorf("build resolve query: %w", err)
+		return nil, fmt.Errorf("find recordings: %w", err)
 	}
-	out, err := s.searcher.Execute(ctx, ids.UserId{}, tracksOnly)
-	if err != nil {
-		return nil, fmt.Errorf("search recordings: %w", err)
-	}
-	if out == nil {
-		return nil, nil
-	}
-	return recordingsOf(out.Results), nil
-}
-
-func recordingsOf(results []search.SearchResult) []music.RecordingIdentity {
-	var recordings []music.RecordingIdentity
-	for _, res := range results {
-		if res.Kind != search.ResultKindTrack {
-			continue
-		}
-		recordings = append(recordings, res.RecordingIdentity())
-	}
-	return recordings
+	return recordings, nil
 }

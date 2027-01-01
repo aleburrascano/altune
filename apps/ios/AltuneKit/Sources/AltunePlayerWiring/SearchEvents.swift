@@ -10,8 +10,6 @@ private struct AddJourneys {
 
 @MainActor
 public final class SearchEvents {
-    private static let suggestKey = "suggest"
-
     private let recorder: TelemetryRecorder
     private let acquisitions: AcquisitionJourneys
     private let details: DetailJourneys
@@ -19,8 +17,6 @@ public final class SearchEvents {
     private let shownResults = JourneyBook<Journey<ResultsShownStart>>()
     private let adds = JourneyBook<AddJourneys>()
     private let rows = JourneyBook<Journey<TrackSaveRequestedStart>>()
-    private let suggestions = JourneyBook<Journey<SuggestRequestedStart>>()
-    private let suggestionsOpen = JourneyBook<Journey<SuggestionsShownStart>>()
     private static let listingsKept = 16
 
     private var listings: [String: [ShownResult]] = [:]
@@ -49,8 +45,6 @@ public final class SearchEvents {
         shownResults.clear()
         adds.clear()
         rows.clear()
-        suggestions.clear()
-        suggestionsOpen.clear()
         listings.removeAll()
         listingOrder.removeAll()
         details.clear()
@@ -157,11 +151,7 @@ public final class SearchEvents {
                 submitted(recorder.begin { ClientEvent.beginSearchSubmitted(env: $0) })
             }
             $0.rowShowsAdded = { [self] key in rowShowsAdded(key.value) }
-            $0.suggestRequested = { [self] in suggestRequested() }
-            $0.suggestionsShown = { [self] in suggestionsShown() }
-            $0.suggestionPicked = { [self] position in suggestionPicked(position) }
             $0.searchLeft = { [self] searchID in searchLeft(searchID.value) }
-            $0.pageRequested = { [self] searchID in pageRequested(searchID?.value) }
             $0.historyRead = { [self] reappeared, afterClear in
                 recorder.record(
                     ClientEvent.buildSearchHistoryRead(
@@ -198,33 +188,6 @@ public final class SearchEvents {
         guard let shown = shownResults.take(searchID) else { return }
         recorder.record(
             ClientEvent.endSearchEnded(journey: shown, noPick: true, searchID: searchID))
-    }
-
-    private func suggestRequested() {
-        suggestions.hold(
-            recorder.begin { ClientEvent.beginSuggestRequested(env: $0) }, key: Self.suggestKey)
-    }
-
-    private func suggestionsShown() {
-        guard let requested = suggestions.take(Self.suggestKey) else { return }
-        recorder.record(ClientEvent.endSuggestionsShown(journey: requested))
-        let open = recorder.companion(of: requested) {
-            ClientEvent.beginSuggestionsShown(env: $0)
-        }
-        suggestionsOpen.hold(open, key: Self.suggestKey)
-    }
-
-    private func suggestionPicked(_ position: Int) {
-        guard let open = suggestionsOpen.take(Self.suggestKey) else { return }
-        recorder.record(
-            ClientEvent.endSuggestionPicked(journey: open, picked: true, pickedPosition: position))
-    }
-
-    private func pageRequested(_ searchID: String?) -> SignalFinish {
-        let started = recorder.begin {
-            ClientEvent.beginScrolledToEndOfPage(env: $0, searchID: searchID)
-        }
-        return { [recorder] in recorder.record(ClientEvent.endNextPageShown(journey: started)) }
     }
 
     private func rowShowsBusy(_ key: String) {

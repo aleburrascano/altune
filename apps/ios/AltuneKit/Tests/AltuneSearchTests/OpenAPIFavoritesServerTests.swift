@@ -22,7 +22,7 @@ struct OpenAPIFavoritesServerTests {
 
         let sent = transport.requests
         #expect(sent.map(\.method) == ["PUT", "DELETE"])
-        #expect(sent.map(\.path) == ["/v1/discovery/favorites", "/v1/discovery/favorites"])
+        #expect(sent.map(\.path) == ["/v1/search/favorites", "/v1/search/favorites"])
         let body = try #require(
             try JSONSerialization.jsonObject(with: Data(sent[0].body.utf8)) as? [String: String])
         #expect(

@@ -25,12 +25,7 @@ final class Seen {
     var failed: [AddFailure] = []
     var retried: [String] = []
     var rowsShown: [String] = []
-    var suggestRequests = 0
-    var suggestionsShown = 0
-    var picked: [Int] = []
     var left: [String] = []
-    var pages: [String?] = []
-    var pagesFinished = 0
     var history: [String] = []
     var busy: [String] = []
     var listed: [(searchID: String, count: Int)] = []
@@ -50,14 +45,7 @@ final class Seen {
             $0.retryRequested = { [self] trackID in retried.append(trackID.value) }
             $0.typedSearch = { [self] in typed += 1 }
             $0.rowShowsAdded = { [self] key in rowsShown.append(key.value) }
-            $0.suggestRequested = { [self] in suggestRequests += 1 }
-            $0.suggestionsShown = { [self] in suggestionsShown += 1 }
-            $0.suggestionPicked = { [self] position in picked.append(position) }
             $0.searchLeft = { [self] searchID in left.append(searchID.value) }
-            $0.pageRequested = { [self] searchID in
-                pages.append(searchID?.value)
-                return { [self] in pagesFinished += 1 }
-            }
             $0.historyRead = { [self] reappeared, afterClear in
                 history.append("\(reappeared)/\(afterClear)")
             }
@@ -88,7 +76,7 @@ struct SearchSignalsTests {
         await rig.search.onSearch { request in Fixture.page([], query: request.query.text) }
 
         model.edit("daft")
-        try await rig.clock.waitForSleepers(2)
+        try await rig.clock.waitForSleepers(1)
         try #require(seen.typed == 0)
         rig.clock.advance(by: 0.3)
         await model.settled()
@@ -153,61 +141,6 @@ struct SearchSignalsTests {
         #expect(seen.rowsShown.isEmpty)
     }
 
-    @Test("[discover.suggestion.pick] suggestions are told as requested, shown and picked")
-    func suggestions() async throws {
-        let model = rig.feature(signals: seen.signals).makeSearchModel()
-        await rig.search.onSuggest { _ in [Suggestion(text: "daft punk", kind: .artist)] }
-        await rig.search.onSearch { request in Fixture.page([], query: request.query.text) }
-
-        model.edit("daf")
-        try await rig.clock.waitForSleepers(2)
-        rig.clock.advance(by: 0.12)
-        await model.suggestionsSettled()
-        await model.pick(suggestion: "daft punk", at: 0)
-
-        #expect(seen.suggestRequests == 1)
-        #expect(seen.suggestionsShown == 1)
-        #expect(seen.picked == [0])
-    }
-
-    @Test("no suggestions found means none are told as shown")
-    func noSuggestionsFound() async throws {
-        let model = rig.feature(signals: seen.signals).makeSearchModel()
-        await rig.search.onSuggest { _ in [] }
-        await rig.search.onSearch { request in Fixture.page([], query: request.query.text) }
-
-        model.edit("daf")
-        try await rig.clock.waitForSleepers(2)
-        rig.clock.advance(by: 0.12)
-        await model.suggestionsSettled()
-
-        #expect(seen.suggestRequests == 1)
-        #expect(seen.suggestionsShown == 0)
-    }
-
-    @Test("text cut too short during the suggestion pause asks for no suggestions")
-    func textCutShortAsksForNoSuggestions() async throws {
-        let model = rig.feature(signals: seen.signals).makeSearchModel()
-        await rig.search.onSuggest { _ in [] }
-
-        model.edit("daft")
-        try await rig.clock.waitForSleepers(2)
-        model.edit("d")
-        rig.clock.advance(by: 0.12)
-        await model.suggestionsSettled()
-        let suggestedWhenCut = await rig.search.log.calls.filter(\.isSuggest)
-        let toldWhenCut = seen.suggestRequests
-        model.edit("daft p")
-        try await rig.clock.waitForSleepers(2)
-        rig.clock.advance(by: 0.12)
-        await model.suggestionsSettled()
-
-        #expect(suggestedWhenCut == [])
-        #expect(toldWhenCut == 0)
-        #expect(await rig.search.log.calls.filter(\.isSuggest) == [.suggest("daft p")])
-        #expect(seen.suggestRequests == 1)
-    }
-
     @Test("[discover.query.submit] leaving the results, or searching again, is told once each")
     func searchLeft() async {
         let model = rig.feature(signals: seen.signals).makeSearchModel()
@@ -219,26 +152,6 @@ struct SearchSignalsTests {
         model.disappear()
 
         #expect(seen.left == ["search-1", "search-1"])
-    }
-
-    @Test("[discover.more.load] loading the next page tells the port when it starts and ends")
-    func nextPage() async {
-        let first = Fixture.page([Fixture.track("t1")]) {
-            $0.hasMore = true
-            $0.searchID = "s-1"
-        }
-        let second = Fixture.page([Fixture.track("t2")]) {
-            $0.offset = 1
-            $0.hasMore = false
-            $0.searchID = "s-1"
-        }
-        await rig.search.onSearch { $0.offset == 0 ? first : second }
-        let model = rig.feature(signals: seen.signals).makeSearchModel()
-        await model.submit("daft")
-        await model.results?.loadMore()
-
-        #expect(seen.pages == ["s-1"])
-        #expect(seen.pagesFinished == 1)
     }
 
     @Test("[discover.result.add] only an add that starts saving tells the port the row is busy")

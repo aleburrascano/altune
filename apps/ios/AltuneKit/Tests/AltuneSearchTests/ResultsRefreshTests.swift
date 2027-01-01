@@ -65,98 +65,6 @@ struct ResultsRefreshTests {
         #expect(rig.clock.pendingDeadlines.isEmpty)
     }
 
-    @Test("a look again reads as many pages as were shown, in order")
-    func refreshReadsEveryShownPage() async throws {
-        let first = Fixture.page([Fixture.track("t1")]) {
-            $0.hasMore = true
-            $0.searchID = "s-1"
-        }
-        let second = Fixture.page([Fixture.track("t2")]) {
-            $0.offset = 1
-            $0.searchID = "s-1"
-        }
-        await rig.search.onSearch { $0.offset == 0 ? first : second }
-        let (screen, model) = try await results()
-        await ended { await model.loadMore() }
-
-        await ended { await screen.refresh() }
-        model.select(.track)
-
-        #expect(model.filteredHits.map(\.title) == ["Song t1", "Song t2"])
-        let firstAsked = FakeSearchServer.Call.search(SearchRequest(query: "daft", limit: 20))
-        let nextAsked = FakeSearchServer.Call.search(
-            SearchRequest(query: "daft", limit: 20) {
-                $0.offset = 1
-                $0.searchID = "s-1"
-            })
-        #expect(
-            await rig.search.log.calls.filter(\.isSearch) == [
-                firstAsked, nextAsked, firstAsked, nextAsked,
-            ])
-    }
-
-    @Test("a page loaded while a look again is running is kept when the look ends")
-    func refreshKeepsAPageLoadedMeanwhile() async throws {
-        let first = Fixture.page([Fixture.track("t1")]) {
-            $0.hasMore = true
-            $0.searchID = "s-1"
-        }
-        let second = Fixture.page([Fixture.track("t2")]) {
-            $0.offset = 1
-            $0.searchID = "s-1"
-        }
-        await rig.search.onSearch { $0.offset == 0 ? first : second }
-        let (screen, model) = try await results()
-        let gate = Gate()
-        await rig.search.onSearch { request in
-            guard request.offset == 0 else { return second }
-            await gate.pass()
-            return first
-        }
-
-        let looking = Task { await screen.refresh() }
-        try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
-        let paging = Task { await model.loadMore() }
-        try await eventually { model.morePages == .loading }
-        await gate.open()
-        await ended(looking)
-        await ended(paging)
-        model.select(.track)
-
-        #expect(model.filteredHits.map(\.title) == ["Song t1", "Song t2"])
-    }
-
-    @Test("a look while a download runs asks again only for the pages that hold it")
-    func pollAsksOnlyDownloadingPages() async throws {
-        let first = Fixture.page([Fixture.track("t1")]) {
-            $0.hasMore = true
-            $0.searchID = "s-1"
-        }
-        let pending = Fixture.track("t2", owned: Fixture.owned(.pending))
-        let second = Fixture.page([pending]) {
-            $0.offset = 1
-            $0.searchID = "s-1"
-        }
-        await rig.search.onSearch { $0.offset == 0 ? first : second }
-        let (screen, model) = try await results()
-        await ended { await model.loadMore() }
-        await screen.appear()
-
-        try await rig.clock.waitForSleepers(1)
-        rig.clock.advance(by: 5)
-        try await rig.search.log.waitForCalls(3, matching: { $0.isSearch })
-        screen.disappear()
-
-        let firstAsked = FakeSearchServer.Call.search(SearchRequest(query: "daft", limit: 20))
-        let nextAsked = FakeSearchServer.Call.search(
-            SearchRequest(query: "daft", limit: 20) {
-                $0.offset = 1
-                $0.searchID = "s-1"
-            })
-        #expect(
-            await rig.search.log.calls.filter(\.isSearch) == [firstAsked, nextAsked, nextAsked])
-    }
-
     @Test("a second look again while one is running sends nothing")
     func refreshOnce() async throws {
         await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) }
@@ -212,6 +120,27 @@ struct ResultsRefreshTests {
 
         #expect(
             failed == "Couldn't refresh. The server had a problem. Pull down to try again.")
+    }
+
+    @Test("a pull on failed results shows them loading until the find answers")
+    func pullOnFailedResultsLoads() async throws {
+        await rig.search.onSearch { _ in .failure(.refused(.server)) }
+        let (screen, model) = try await results()
+        try #require(model.view != .loading && model.view != .results)
+        let gate = Gate()
+        await rig.search.onSearch { _ in
+            await gate.pass()
+            return Fixture.page([Fixture.track("t1")])
+        }
+
+        let pulling = Task { await screen.refresh() }
+        try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
+        let during = model.view
+        await gate.open()
+        await ended(pulling)
+
+        #expect(during == .loading)
+        #expect(model.view == .results)
     }
 
     @Test("a pull before any search reads the recent searches again")

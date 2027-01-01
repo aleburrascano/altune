@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: search-ordered-reads.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell calls a server's read, through any name that holds the server (search, suggest, history, unreleased, albumTracks, relatedTracks, artistContent, artistUnreleased, libraryTracks, releaseYear, guestArtists, list) outside its one home: a Loader's fetch closure or the read a detail page hands to frame.loader, which builds its Loader, a ReadQueue's run { } block, where the reads of one list run one at a time in the order asked, or a function that issues a NewestReadTickets ticket, where reads run at once and only the newest answer shows, either directly or through private functions only called from there; or when a file declares more than one ReadQueue, or runs a read on a queue it does not declare, so each list has one line of reads; or when a server write (favourites add or remove, addTrack, retryDownload, record, clearHistory, reportWrongAlbum) runs inside a Task block, so it can land after its mark; or when a function takes its ticket's stamp after a server read, made there or in a function it called first, so the stamp comes after the answer; or when a Shell file names a write token (a parameter of type Writing, or the name a write or writeAll closure gives it) inside a Task, assigns it, appends it or captures it in a closure it assigns, or when a tracked .swift file in AltuneKit/Sources declares a let or var whose type spells Writing, so a write token outlives its write; or when a file in AltuneSearch outside Shell/ReadQueue.swift, Shell/WriteMarks.swift and Core/Reads/ReadCounter.swift calls ReadCounter or builds a WriteOrder, or calls next, ask, settle, begin or land there on any name that ends in counter or Counter; or when a file outside Shell/SearchFeature.swift builds a ReadCounter, or the feature builds a second one; or when a file builds a WriteMarks anywhere but as its one stored let property, or in an assignment to that property, so a stamp or token is made outside the queue or a write skips its list's marks. The compiler holds the rest: only Core/Reads/ReadCounter.swift can build a ReadAsked or a Writing, a read is asked and settled only inside the counter's read, and every server write takes a Writing. So every list a page reads lands in the order it was asked. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
+usage="usage: search-ordered-reads.sh [repo-root]   fails when a tracked .swift file in AltuneSearch/Shell calls a server's read, through any name that holds the server (search, history, unreleased, albumPage, artistPage, page, artistUnreleased, libraryTracks, list) outside its one home: a Loader's fetch closure or the read a detail page hands to frame.loader, which builds its Loader, a function that returns a detail page's Find, which only its HitResolution runs, in its own turn, a ReadQueue's run { } block, where the reads of one list run one at a time in the order asked, or a function that issues a NewestReadTickets ticket, where reads run at once and only the newest answer shows, either directly or through private functions only called from there; or when a file declares more than one ReadQueue, or runs a read on a queue it does not declare, so each list has one line of reads; or when a server write (favourites add or remove, addTrack, retryDownload, record, clearHistory, reportWrongAlbum) runs inside a Task block, so it can land after its mark; or when a function takes its ticket's stamp after a server read, made there or in a function it called first, so the stamp comes after the answer; or when a Shell file names a write token (a parameter of type Writing, or the name a write or writeAll closure gives it) inside a Task, assigns it, appends it or captures it in a closure it assigns, or when a tracked .swift file in AltuneKit/Sources declares a let or var whose type spells Writing, so a write token outlives its write; or when a file in AltuneSearch outside Shell/ReadQueue.swift, Shell/WriteMarks.swift and Core/Reads/ReadCounter.swift calls ReadCounter or builds a WriteOrder, or calls next, ask, settle, begin or land there on any name that ends in counter or Counter; or when a file outside Shell/SearchFeature.swift builds a ReadCounter, or the feature builds a second one; or when a file builds a WriteMarks anywhere but as its one stored let property, or in an assignment to that property, so a stamp or token is made outside the queue or a write skips its list's marks. The compiler holds the rest: only Core/Reads/ReadCounter.swift can build a ReadAsked or a Writing, a read is asked and settled only inside the counter's read, and every server write takes a Writing. So every list a page reads lands in the order it was asked. Exit 0 at zero violations, 1 on any, 2 when nothing could be checked"
 [ $# -le 1 ] || { echo "$usage" >&2; exit 2; }
 
 root=${1:-$(CDPATH='' cd -- "$(dirname "$0")/../../.." >/dev/null 2>&1 && pwd)}
@@ -56,6 +56,7 @@ FNR == NR {
     name = substr(line, RSTART + 5, RLENGTH - 5)
     while (fsp > 0 && !fopen[fsp]) fsp--
     fsp++; fname[fsp] = name; fdepth[fsp] = depth; fopen[fsp] = 0
+    if (line ~ /[)][ ]*->[ ]*Find[ ]*[{][ ]*$/) home[name] = 1
   }
   cur = (fsp > 0) ? fname[fsp] : ""
   if (cur != "" && line ~ /[Tt]ickets[.]issue[(]/) root[cur] = 1
@@ -68,7 +69,7 @@ FNR == NR {
   }
   probe = line
   gsub(/self[?]?[.]/, "", probe)
-  if (probe ~ /[A-Za-z_][A-Za-z0-9_]*[?]?[.](search|suggest|history|unreleased|albumTracks|relatedTracks|artistContent|artistUnreleased|libraryTracks|releaseYear|guestArtists|list)[(]/) {
+  if (probe ~ /[A-Za-z_][A-Za-z0-9_]*[?]?[.](search|history|unreleased|albumPage|artistPage|page|artistUnreleased|libraryTracks|list)[(]/) {
     np++; pline[np] = FNR; ptext[np] = line; pfunc[np] = cur; pdirect[np] = here
     if (cur != "") reading[cur] = 1
   }
@@ -103,7 +104,7 @@ END {
     changed = 0
     for (f in declared) {
       if (f in turn) continue
-      if (f in root) { turn[f] = 1; changed = 1; continue }
+      if (f in root || f in home) { turn[f] = 1; changed = 1; continue }
       total = 0; ok = 1
       for (i = 1; i <= nc; i++) if (callee[i] == f) {
         total++

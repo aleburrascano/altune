@@ -22,11 +22,8 @@ struct OpenAPILibraryServerTests {
             $0.durationSeconds = 320
             $0.explicit = true
             $0.album = "Discovery"
-            $0.isrc = "FR1"
-            $0.genre = "House"
             $0.mbid = "mb-1"
             $0.trackNumber = 1
-            $0.featuredArtists = ["Romanthony"]
         }
 
         let saved = try await Rig.liveServers(transport).collection.library.addTrack(
@@ -43,8 +40,7 @@ struct OpenAPILibraryServerTests {
                 == Schema.CreateTrackRequest(
                     album: "Discovery", artist: "Daft Punk",
                     artworkUrl: "https://img.altune.test/omt.jpg", durationSeconds: 320,
-                    explicit: true, featuredArtists: [.init(name: "Romanthony")], genre: "House",
-                    isrc: "FR1", mbid: "mb-1",
+                    explicit: true, mbid: "mb-1",
                     sources: [.init(externalId: "9", provider: "deezer")], title: "One More Time",
                     trackNumber: 1, year: 2000))
     }

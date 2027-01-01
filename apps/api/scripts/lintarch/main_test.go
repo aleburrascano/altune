@@ -177,6 +177,67 @@ func TestACreatedTableRenamedAndWrittenIsNotFlagged(t *testing.T) {
 	}
 }
 
+const retiringPath = "scripts/lintarch/retiring.txt"
+
+func TestARetiringTableNoRepoWritesIsNotFlagged(t *testing.T) {
+	dir := newTree(t)
+	writeFile(t, dir, "migrations/004.sql", "CREATE TABLE search_models (id int);\n")
+	writeFile(t, dir, retiringPath, "search_models #4481\n")
+
+	code, out, _ := lint(t, dir)
+
+	if code != 0 || !strings.Contains(out, "architecture violations: 0") {
+		t.Fatalf("exit = %d, want 0 for a listed table with no writer:\n%s", code, out)
+	}
+}
+
+func TestARetiringTableAMigrationDroppedIsFlagged(t *testing.T) {
+	dir := newTree(t)
+	writeFile(t, dir, retiringPath, "old_stuff #4481\n")
+
+	code, out, _ := lint(t, dir)
+
+	want := "scripts/lintarch/retiring.txt:1: retiring: old_stuff is listed as kept for a rollback, but no migration leaves it; remove the line"
+	if code != 1 || !strings.Contains(out, want) {
+		t.Fatalf("exit = %d, want 1 naming the dropped table:\n%s", code, out)
+	}
+}
+
+func TestARetiringTableARepoWritesIsFlagged(t *testing.T) {
+	dir := newTree(t)
+	writeFile(t, dir, retiringPath, "# kept for a rollback\n\nplays #4481\n")
+
+	code, out, _ := lint(t, dir)
+
+	want := "scripts/lintarch/retiring.txt:3: retiring: plays is listed as kept for a rollback, but feat writes it; remove the line"
+	if code != 1 || !strings.Contains(out, want) {
+		t.Fatalf("exit = %d, want 1 naming the written table and its writer:\n%s", code, out)
+	}
+}
+
+func TestARetiringLineWithoutItsTicketIsFlagged(t *testing.T) {
+	cases := map[string]string{
+		"no ticket":          "search_models\n",
+		"a ticket with no #": "search_models 4481\n",
+		"a third word":       "search_models #4481 later\n",
+		"a bare #":           "search_models #\n",
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := newTree(t)
+			writeFile(t, dir, "migrations/004.sql", "CREATE TABLE search_models (id int);\n")
+			writeFile(t, dir, retiringPath, body)
+
+			code, out, _ := lint(t, dir)
+
+			want := "scripts/lintarch/retiring.txt:1: retiring: a line is a table and the ticket that stops its writes, such as `search_models #4481`"
+			if code != 1 || !strings.Contains(out, want) {
+				t.Fatalf("exit = %d, want 1 naming the line:\n%s", code, out)
+			}
+		})
+	}
+}
+
 func TestOwnedListsTheTablesAModuleOwns(t *testing.T) {
 	dir := newTree(t)
 	code, out, _ := lint(t, "--owned", "feat", dir)

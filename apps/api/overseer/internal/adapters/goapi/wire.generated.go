@@ -92,24 +92,6 @@ type DependencyDetailDTO struct {
 	RedisLatencyMs int64     `json:"redis_latency_ms"`
 }
 
-type DiscographyCaseDTO struct {
-	Artist             string           `json:"artist"`
-	ArtistRef          string           `json:"artist_ref"`
-	LastSeen           time.Time        `json:"last_seen"`
-	ProviderCounts     map[string]int64 `json:"provider_counts"`
-	Releases           int64            `json:"releases"`
-	SingleProvider     int64            `json:"single_provider"`
-	SingleProviderNoID int64            `json:"single_provider_no_id"`
-}
-
-type DiscographyQualityResponse struct {
-	Cases        []DiscographyCaseDTO `json:"cases"`
-	GroupBy      string               `json:"group_by"`
-	LastSampleAt time.Time            `json:"last_sample_at"`
-	SuspectRate  float64              `json:"suspect_rate"`
-	WindowDays   int64                `json:"window_days"`
-}
-
 type EvalQueryDTO struct {
 	Expect   string `json:"expect"`
 	Passed   bool   `json:"passed"`

@@ -126,12 +126,6 @@ public final class Loader<Value: Sendable> {
 
 public typealias LibraryTracks = Loader<LibraryTrackPage>
 
-extension Loader where Value == HitList {
-    public var view: ListView {
-        state.listView
-    }
-}
-
 extension Loader where Value == LibraryTrackPage {
     static func section(
         _ filter: LibraryFilter?, from access: DetailAccess

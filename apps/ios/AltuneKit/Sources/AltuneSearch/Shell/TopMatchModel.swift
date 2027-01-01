@@ -62,7 +62,7 @@ public final class TopMatchModel {
     private func lookUp(_ name: String) async -> TopMatchOutcome {
         guard let query = SearchQuery.query(name) else { return .notSearchable(name) }
         do throws(RequestFailure) {
-            let page = try await search.search(NextPage.topMatchRequest(query: query))
+            let page = try await search.search(SearchRequest.topMatch(query))
             return TopMatchOutcome(page: page, name: query.text, isCancelled: Task.isCancelled)
         } catch {
             return TopMatchOutcome(failure: error, name: query.text)

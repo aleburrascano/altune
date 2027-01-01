@@ -18,7 +18,7 @@ struct SearchFeatureTests {
 
         await search.submit("daft punk")
         let results = try #require(search.results)
-        let row = search.rows.row(for: results.plainResults[0], at: 0)
+        let row = search.rows.row(for: try #require(results.plainResults.first), at: 0)
         let page = rig.feature.makeTrackDetail(try #require(row.detail))
         await page.load()
         await page.rows.save(song)
@@ -30,19 +30,17 @@ struct SearchFeatureTests {
         #expect(page.rows.row(for: song, at: 0).error == nil)
     }
 
-    @Test("a person opens an artist, sees the releases, then searches the unreleased songs")
+    @Test("a person opens an artist, sees its sections, then searches its unreleased songs")
     func browseAnArtist() async throws {
         let artist = Fixture.artist("r1")
-        let single = Hit(kind: .album, title: "Single") {
-            $0.sources = [Fixture.source("s1")]
-            $0.recordType = .single
-        }
         await rig.search.onSearch { _ in Fixture.page([artist]) }
         await rig.detail.set(
-            content: .success(
-                ArtistContent(
-                    topTracks: HitList(items: []),
-                    albums: HitList(items: [Fixture.album("a1"), single]))))
+            artistPage: .success(
+                .served([
+                    ArtistSection(kind: .albums, items: [Fixture.album("a1")]),
+                    ArtistSection(kind: .singles, items: [Fixture.album("s1")]),
+                    ArtistSection(kind: .fansAlsoLike, items: [Fixture.artist("r2")]),
+                ])))
         await rig.detail.onUnreleased { query in
             let titles = query.isEmpty ? ["Leak a", "Leak b"] : ["Leak b"]
             return .success(
@@ -60,7 +58,7 @@ struct SearchFeatureTests {
         rig.clock.advance(by: 0.25)
         await list.settled()
 
-        #expect(page.releaseSections.map(\.group) == [.albums, .singles])
+        #expect(page.sections.map(\.kind.title) == ["Albums", "Singles", "Fans also like"])
         #expect(page.unreleasedRail.map(\.id) == ["Leak a", "Leak b"])
         #expect(list.view.rows.map(\.id) == ["Leak b"])
     }
@@ -116,11 +114,11 @@ struct SearchJourneyTests {
         let search = feature.makeSearchModel()
 
         search.edit("daft punk")
-        try await clock.waitForSleepers(2)
+        try await clock.waitForSleepers(1)
         clock.advance(by: 0.3)
         await search.settled()
         let results = try #require(search.results)
-        let first = try #require(results.plainResults.first)
+        let first = try #require(results.page?.topResult)
         let row = search.rows.row(for: first, at: 0)
         let page = feature.makeTrackDetail(try #require(row.detail))
         await page.load()
@@ -129,7 +127,7 @@ struct SearchJourneyTests {
 
         let saves = transport.requests.filter { $0.method == "POST" && $0.path == "/v1/tracks" }
         #expect(results.view == .results)
-        #expect(results.plainResults.map(\.title) == ["Get Lucky", "Discovery"])
+        #expect(results.page?.sections.map { $0.previewItems.map(\.title) } == [["Discovery"]])
         #expect(page.resolution.phase == .ready(row.hit))
         #expect(saves.count == 1)
         #expect(saves.first?.body.contains("Get Lucky") == true)

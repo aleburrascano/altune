@@ -1,4 +1,5 @@
 import { axeFindings, expectAccessible } from '@testing/axe';
+import axe from 'axe-core';
 import { describe, expect, it } from 'vitest';
 
 async function rulesFound(html: string): Promise<readonly string[]> {
@@ -42,8 +43,25 @@ describe('the a11y check (axe, WCAG 2.2 AA tags) catches a planted violation', (
     }
   });
 
-  it('a11y: expectAccessible leaves no theme set on the page', async () => {
-    await expectAccessible();
-    expect(document.documentElement.dataset.theme).toBeUndefined();
+  it('a11y: expectAccessible scans the page once, since no theme stylesheet reaches the test page', async () => {
+    let scans = 0;
+    axe.configure({
+      checks: [
+        {
+          id: 'count-scans',
+          evaluate: () => {
+            scans += 1;
+            return true;
+          },
+        },
+      ],
+      rules: [{ id: 'count-scans', selector: 'body', tags: ['wcag2a'], any: ['count-scans'] }],
+    });
+    try {
+      await expectAccessible();
+      expect(scans).toBe(1);
+    } finally {
+      axe.reset();
+    }
   });
 });

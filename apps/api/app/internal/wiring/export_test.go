@@ -32,6 +32,8 @@ var (
 
 func requestMetricsNow() time.Time { return time.Date(2026, 12, 11, 10, 30, 0, 0, time.UTC) }
 
+const SearchUnreleasedBuildInterval = searchUnreleasedBuildInterval
+
 type AuthSurface struct{ a *Module }
 
 func NewAuthSurface(cfg *config.Config) AuthSurface {

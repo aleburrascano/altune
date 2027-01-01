@@ -3,11 +3,15 @@ import AltuneStrings
 public struct UnreleasedList: Equatable, ListedHits {
     package static let unserved = UnreleasedList(items: [], outcome: .failed)
 
-    let items: [UnreleasedHit]
+    package let items: [UnreleasedHit]
+    package let count: Int
     let outcome: ProviderOutcome
 
-    package init(items: [UnreleasedHit], outcome: ProviderOutcome = .answered) {
+    package init(
+        items: [UnreleasedHit], count: Int? = nil, outcome: ProviderOutcome = .answered
+    ) {
         self.items = items
+        self.count = count ?? items.count
         self.outcome = outcome
     }
 

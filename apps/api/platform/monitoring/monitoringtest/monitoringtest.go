@@ -4,7 +4,6 @@ import (
 	"altune/api/platform/monitoring/internal/adapters/handler"
 	"altune/api/platform/monitoring/internal/adapters/notifier"
 	"altune/api/platform/monitoring/internal/core"
-	"altune/api/platform/monitoring/internal/ports"
 	"altune/api/platform/monitoring/internal/shell"
 )
 
@@ -18,13 +17,10 @@ type (
 )
 
 const (
-	DepDown                  = handler.DepDown
-	DepNotConfigured         = handler.DepNotConfigured
-	DepUp                    = handler.DepUp
-	GroupByArtist            = ports.GroupByArtist
-	GroupByContaminationBand = ports.GroupByContaminationBand
-	GroupByProvider          = ports.GroupByProvider
-	SeverityWatch            = core.SeverityWatch
+	DepDown          = handler.DepDown
+	DepNotConfigured = handler.DepNotConfigured
+	DepUp            = handler.DepUp
+	SeverityWatch    = core.SeverityWatch
 )
 
 var MustNewEventTap = shell.MustNewEventTap

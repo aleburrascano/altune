@@ -3,7 +3,7 @@ import AltuneShared
 import Foundation
 import Testing
 
-@Suite("The adapters spell each kind and confidence as the API does", .timeLimit(.minutes(1)))
+@Suite("The adapters spell each kind as the API does", .timeLimit(.minutes(1)))
 struct WireSpellingTests {
 
     @Test("each kind the API names becomes the hit's kind and favourite section")
@@ -31,19 +31,20 @@ struct WireSpellingTests {
         #expect(list == FavoriteList(entries: entries, total: 5))
     }
 
-    @Test("a search asks for each kind by the API's name, and other as unknown")
-    func kindsOut() async throws {
-        let transport = StubTransport(wire: WireBody.page([]))
+    @Test("a search for chosen kinds keeps each section the API names by that kind")
+    func kindsKept() async throws {
+        let kinds: [Schema.ResultKindName] = [.track, .album, .artist, .playlist, .unknown]
+        let transport = StubTransport(
+            wire: WireBody.find(
+                kinds.enumerated().map { index, kind in
+                    let item = WireBody.found(kind: kind, id: "\(index)")
+                    return WireBody.foundSection(kind: kind, items: [item])
+                }))
 
-        _ = try await Rig.liveServers(transport).catalog.search.search(
-            SearchRequest(query: "daft", limit: 20) {
-                $0.offset = 20
-                $0.searchID = "s1"
-                $0.kinds = [.track, .album, .artist, .playlist, .other]
-            })
+        let page = try? await Rig.liveServers(transport).catalog.search.search(
+            SearchRequest(query: "daft", kinds: [.track, .album, .artist, .playlist, .other]))
 
-        let sent = try #require(transport.requests.first)
-        #expect(sent.query["kinds"] == "track,album,artist,playlist,unknown")
+        #expect(page?.sections.map(\.kind) == [.track, .album, .artist, .playlist, .other])
     }
 
     @Test(
@@ -61,20 +62,5 @@ struct WireSpellingTests {
         let body = try #require(transport.requests.first?.body)
         let sent = try JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: String]
         #expect(sent?["kind"] == name)
-    }
-
-    @Test("each confidence the API names becomes the same confidence on the hit")
-    func confidenceIn() async throws {
-        let transport = StubTransport(
-            wire: WireBody.page([
-                WireBody.hit(id: "1") { $0.confidence = .low },
-                WireBody.hit(id: "2") { $0.confidence = .medium },
-                WireBody.hit(id: "3") { $0.confidence = .high },
-            ]))
-
-        let page = try await Rig.liveServers(transport).catalog.search.search(
-            SearchRequest(query: "daft", limit: 20))
-
-        #expect(page.results.map(\.confidence) == [.low, .medium, .high])
     }
 }

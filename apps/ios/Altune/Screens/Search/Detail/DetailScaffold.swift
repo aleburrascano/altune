@@ -100,9 +100,9 @@ struct HitListSection: View {
     let emptyText: String
     let actions: RowActions
     var savesDisabled = false
-    let retryAction: ActionName
+    var retryAction: ActionName?
     var settles: EventDetailSettledContentKind?
-    let onRetry: @MainActor () -> Void
+    var onRetry: (@MainActor () -> Void)?
 
     @Environment(\.detailHit) private var detailHit
     @Environment(\.searchEvents) private var searchEvents
@@ -118,10 +118,12 @@ struct HitListSection: View {
             case .pending:
                 VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
                     MutedText(Strings.Search.List.Pending.status)
-                    ActionButton(
-                        Strings.Search.CheckAgain.action, action: retryAction, perform: onRetry
-                    )
-                    .buttonStyle(PillButtonStyle(kind: .secondary))
+                    if let retryAction, let onRetry {
+                        ActionButton(
+                            Strings.Search.CheckAgain.action, action: retryAction, perform: onRetry
+                        )
+                        .buttonStyle(PillButtonStyle(kind: .secondary))
+                    }
                 }
             case .failed:
                 ErrorNotice(

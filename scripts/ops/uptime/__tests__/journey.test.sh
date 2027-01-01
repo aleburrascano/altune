@@ -11,7 +11,8 @@ trap 'rm -rf "$WORK"' EXIT
 PASSWORD='s3cret-"probe"-pw'
 TOKEN='eyJ.probe-access-token.sig'
 SIGNIN_BODY="{\"access_token\":\"$TOKEN\"}"
-RESULTS_BODY='{"code":"","results":[{"title":"Bohemian Rhapsody"}],"total":1}'
+RESULTS_BODY='{"search_id":"5ea2c41d-0000-4000-8000-000000000001","query":"Bohemian Rhapsody","top_result":{"kind":"track","title":"Bohemian Rhapsody"},"sections":[]}'
+EMPTY_BODY='{"search_id":"5ea2c41d-0000-4000-8000-000000000001","query":"Bohemian Rhapsody","sections":[]}'
 
 mkdir -p "$WORK/bin"
 cat >"$WORK/bin/curl" <<'EOF'
@@ -26,7 +27,7 @@ done
 { echo "ARGV $url"; cat; echo; } >>"$STUB_DIR/requests.log"
 case "$url" in
     */auth/v1/token*) code=$STUB_SIGNIN_CODE body=$STUB_SIGNIN_BODY ;;
-    */v1/discovery/search*) code=$STUB_SEARCH_CODE body=$STUB_SEARCH_BODY ;;
+    */v1/search\?*) code=$STUB_SEARCH_CODE body=$STUB_SEARCH_BODY ;;
     *) code=404 body= ;;
 esac
 [ "$code" = "000" ] && { printf '000'; exit 7; }
@@ -85,15 +86,26 @@ expect_rc 0
 expect_out "search 200 with 1 results"
 expect_request "ARGV https://auth.example/auth/v1/token?grant_type=password"
 expect_request '"password": "s3cret-\"probe\"-pw"'
-expect_request "ARGV https://api.example/v1/discovery/search?q=Bohemian%20Rhapsody&save_history=false"
+expect_request "ARGV https://api.example/v1/search?q=Bohemian%20Rhapsody"
 expect_request "Authorization: Bearer $TOKEN"
 expect_no_secrets_printed
+grep -qF "/v1/discovery" "$WORK/requests.log" && fail "asked the old discovery route"
+
+CASE="the top result and every section's items are counted"
+STUB_SEARCH_BODY='{"search_id":"5ea2c41d-0000-4000-8000-000000000001","query":"Bohemian Rhapsody","top_result":{"kind":"track"},"sections":[{"kind":"track","items":[{"kind":"track"},{"kind":"track"}],"has_more":false},{"kind":"artist","items":[{"kind":"artist"}],"has_more":false}]}' run_probe
+expect_rc 0
+expect_out "search 200 with 4 results"
+
+CASE="sections with items and no top result still pass"
+STUB_SEARCH_BODY='{"search_id":"5ea2c41d-0000-4000-8000-000000000001","query":"Bohemian Rhapsody","sections":[{"kind":"track","items":[{"kind":"track"}],"has_more":false}]}' run_probe
+expect_rc 0
+expect_out "search 200 with 1 results"
 
 CASE="a rejected sign-in fails at the sign-in stage and never searches"
 STUB_SIGNIN_CODE=400 STUB_SIGNIN_BODY='{"error":"invalid_grant"}' run_probe
 expect_rc 1
 expect_out "::error::find-music journey probe: sign-in failed (HTTP 400)"
-grep -qF "/v1/discovery/search" "$WORK/requests.log" && fail "searched after a failed sign-in"
+grep -qF "/v1/search" "$WORK/requests.log" && fail "searched after a failed sign-in"
 expect_no_secrets_printed
 
 CASE="an unreachable auth server fails at the sign-in stage"
@@ -110,10 +122,10 @@ CASE="a 200 sign-in with an empty access_token fails at the sign-in stage"
 STUB_SIGNIN_BODY='{"access_token":""}' run_probe
 expect_rc 1
 expect_out "::error::find-music journey probe: sign-in answered 200 without an access_token"
-grep -qF "/v1/discovery/search" "$WORK/requests.log" && fail "searched with an empty access_token"
+grep -qF "/v1/search" "$WORK/requests.log" && fail "searched with an empty access_token"
 
 CASE="a non-200 search fails at the search stage, naming the API's code"
-STUB_SEARCH_CODE=503 STUB_SEARCH_BODY='{"code":"all_providers_failed","results":[]}' run_probe
+STUB_SEARCH_CODE=503 STUB_SEARCH_BODY='{"code":"all_providers_failed"}' run_probe
 expect_rc 1
 expect_out "::error::find-music journey probe: search failed (HTTP 503, all_providers_failed)"
 expect_no_secrets_printed
@@ -129,7 +141,7 @@ expect_rc 1
 expect_out "sign-in failed (HTTP 000)"
 
 CASE="a 200 search with zero results fails"
-STUB_SEARCH_BODY='{"code":"","results":[],"total":0}' run_probe
+STUB_SEARCH_BODY="$EMPTY_BODY" run_probe
 expect_rc 1
 expect_out "::error::find-music journey probe: search answered 200 with zero results"
 
@@ -198,25 +210,25 @@ grep -qE '"password": ?"back\\\\slash"' "$WORK/requests.log" ||
 CASE="the API base keeps a path prefix in front of /health"
 UPTIME_HEALTH_URL='https://gw.example/api/health' run_probe
 expect_rc 0
-expect_request "ARGV https://gw.example/api/v1/discovery/search?q=Bohemian%20Rhapsody&save_history=false"
+expect_request "ARGV https://gw.example/api/v1/search?q=Bohemian%20Rhapsody"
 
-CASE="a 200 search with null results fails"
-STUB_SEARCH_BODY='{"code":"","results":null,"total":0}' run_probe
+CASE="a 200 search with null sections fails"
+STUB_SEARCH_BODY='{"search_id":"5ea2c41d-0000-4000-8000-000000000001","sections":null}' run_probe
 expect_rc 1
 expect_out "::error::"
 
-CASE="a 200 search body without a results field fails"
-STUB_SEARCH_BODY='{"code":""}' run_probe
+CASE="a 200 search body without a sections field fails"
+STUB_SEARCH_BODY='{"search_id":"5ea2c41d-0000-4000-8000-000000000001","top_result":{"kind":"track"}}' run_probe
 expect_rc 1
 expect_out "::error::"
 
-CASE="a 200 search whose results is a string fails"
-STUB_SEARCH_BODY='{"code":"","results":"Bohemian Rhapsody"}' run_probe
+CASE="a 200 search whose sections is a string fails"
+STUB_SEARCH_BODY='{"search_id":"5ea2c41d-0000-4000-8000-000000000001","sections":"Bohemian Rhapsody"}' run_probe
 expect_rc 1
 expect_out "::error::find-music journey probe: search answered 200 with an unreadable body"
 
-CASE="a 200 search whose results is an object fails"
-STUB_SEARCH_BODY='{"code":"","results":{"title":"Bohemian Rhapsody"}}' run_probe
+CASE="a 200 search whose sections is an object fails"
+STUB_SEARCH_BODY='{"search_id":"5ea2c41d-0000-4000-8000-000000000001","sections":{"kind":"track"}}' run_probe
 expect_rc 1
 expect_out "::error::find-music journey probe: search answered 200 with an unreadable body"
 
@@ -224,7 +236,7 @@ for stage in "401 search" "zero results" "unreadable search" "sign-in timeout" "
     CASE="the ${stage} failure prints neither the password nor the token"
     case "$stage" in
         "401 search") STUB_SEARCH_CODE=401 STUB_SEARCH_BODY='{"code":"unauthorized"}' run_probe ;;
-        "zero results") STUB_SEARCH_BODY='{"code":"","results":[],"total":0}' run_probe ;;
+        "zero results") STUB_SEARCH_BODY="$EMPTY_BODY" run_probe ;;
         "unreadable search") STUB_SEARCH_BODY='<html>bad gateway</html>' run_probe ;;
         "sign-in timeout") STUB_CURL_EXIT=28 run_probe ;;
         "no token") STUB_SIGNIN_BODY='{"user":{}}' run_probe ;;

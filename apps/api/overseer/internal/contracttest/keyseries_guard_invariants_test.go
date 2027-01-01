@@ -61,7 +61,7 @@ func runBucketOnce(b core.Bucket, wrote func() bool) (cleanCollect bool) {
 var offlineProofByBucket = map[string]string{
 	"backendperf":   "backendperf/backendperf_test.go: TestCollectRecordsEachOverallSeriesOnce",
 	"cost":          "cost/cost_test.go: TestRefreshSpendRecordsOnePointOnANewReading",
-	"domainquality": "domainquality/domainquality_test.go: TestCollectRecordsDiscoSuccessRateSeries",
+	"domainquality": "shell/domainquality_test.go: TestCollectRecordsAcquisitionRateOnceWindowed",
 	"postgres":      "shell/postgres_test.go: TestPostgresCollectRecordsTheWALSizeUnderItsKeySeries",
 	"usage":         "usage/usage_test.go: TestCollectRecordsRequestsAndUsersOncePerCompletedWindow",
 	"reliability":   "reliability/reliability_test.go: TestAnsweredProbeWritesUnderTheDeclaredKeySeries",

@@ -4,6 +4,7 @@ import (
 	"altune/api/app/internal/jobs"
 	"altune/api/app/internal/wiring"
 	"altune/api/platform/leader"
+	"altune/api/search/searchtest"
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/config"
@@ -208,6 +209,16 @@ func TestAcquisitionUpgrade_NoSchedulerStartsNoUpgrade(t *testing.T) {
 
 	if logged := assembleLogging(t, cfg).logs.String(); strings.Contains(logged, "acquisition upgrade started") {
 		t.Errorf("the acquisition upgrade started without a scheduler to upgrade through:\n%s", logged)
+	}
+}
+
+const unreleasedSaveRoom = 10 * time.Second
+
+func TestSearchUnreleasedBuild_TheBuildEndsWithRoomToSaveBeforeTheRunBudget(t *testing.T) {
+	budget := background.RunBudget(wiring.SearchUnreleasedBuildInterval)
+
+	if end := searchtest.UnreleasedBuildDeadline + unreleasedSaveRoom; end > budget {
+		t.Errorf("the build's own deadline %v plus %v to save ends at %v, past the job's run budget %v: the budget would throw every slow build away", searchtest.UnreleasedBuildDeadline, unreleasedSaveRoom, end, budget)
 	}
 }
 
@@ -462,12 +473,6 @@ func newJobWorld(t *testing.T) *jobWorld {
 	cfg.AcquisitionLowBitrateFloorKbps = 112
 	cfg.AcquisitionUpgradeRetryAfter = time.Hour
 	cfg.GeniusAccessToken = "genius-token"
-	cfg.GeniusUnreleasedMaxPages = 1
-	cfg.GeniusUnreleasedMaxDetails = 5
-	cfg.GeniusUnreleasedDetailConcurrency = 1
-	cfg.GeniusUnreleasedTTL = 24 * time.Hour
-	cfg.GeniusUnreleasedEmptyTTL = time.Hour
-	cfg.GeniusUnreleasedJobTimeout = time.Minute
 	cfg.MusicDirTimeout = 30 * time.Second
 	cfg.Env = "development"
 	redis := goredis.NewClient(&goredis.Options{Addr: miniredis.RunT(t).Addr()})
@@ -551,14 +556,12 @@ func jobProofs(w *jobWorld, rig *jobRig) map[jobs.Name]jobProof {
 		jobs.AcquisitionRequeue:      {seed: w.seedUnqueuedTrack, state: w.unqueuedTrackState, shows: []string{"jobs=1"}},
 		jobs.AcquisitionUpgrade:      {seed: w.seedUpgradableTrack, state: w.upgradableTrackState, shows: []string{"jobs=1"}},
 		jobs.StreamRecovery:          {seed: w.seedMissingAudioTrack, act: w.recoverMissingAudio(rig), state: w.missingAudioState, shows: []string{"audio_ref=none", "jobs=1"}},
-		jobs.UnreleasedRefresh:       {seed: w.seedDueUnreleasedArtist, state: w.unreleasedState, shows: []string{"song_count=1"}},
-		jobs.SpellingHintsRefresh:    {state: w.vocabularyState, shows: []string{"discovery:vocab:v1:"}},
 		jobs.AcquisitionSourceCanary: {state: canaryState(rig), shows: []string{"ok=true"}, hidden: []string{"ok=false"}},
 		jobs.AlertMonitor:            {seed: w.seedZeroResultSearches, state: alertState(rig), shows: []string{"coverage_zero_result fired=1"}},
 		jobs.RouteOutcomeFlush:       {act: w.flushProbeOutcome(rig), state: w.flushedOutcomeState, shows: []string{"probe routes=1"}},
 		jobs.TelemetryRefusalFlush:   {act: w.refuseOneEvent(rig), state: w.refusalState, shows: []string{"refusal rows=1"}},
 		jobs.SLOLive:                 {state: w.sloState(rig), shows: []string{"evaluating=true live=true"}},
-		jobs.SLORollup:               {seed: w.seedGoodSearch, state: w.sloState(rig), shows: []string{"rollup=true", "search-fanout-cost=1/1", "search-zero-results-rare=1/1"}},
+		jobs.SLORollup:               {seed: w.seedGoodSearch, state: w.sloState(rig), shows: []string{"rollup=true", "search-requests-per-search=1/1", "search-zero-results-rare=1/1"}},
 	}
 }
 
@@ -735,60 +738,6 @@ func (w *jobWorld) missingAudioState(t *testing.T) string {
 		rowsAsText(t, w.pool, `SELECT count(*) FROM download_jobs WHERE track_id = $1`, w.recoverTrack.UUID()))
 }
 
-func (w *jobWorld) seedDueUnreleasedArtist(t *testing.T) {
-	t.Helper()
-	mustExec(t, w.pool, `INSERT INTO unreleased_artists (provider, external_id, name) VALUES ('deezer', '42', 'Seed Artist')`)
-}
-
-func (w *jobWorld) unreleasedState(t *testing.T) string {
-	t.Helper()
-	return rowsAsText(t, w.pool, `SELECT 'built=' || COALESCE(built_at::text, '') || ' complete=' || complete || ' song_count=' || song_count || ' songs=' ||
-		(SELECT count(*) FROM unreleased_songs s WHERE s.provider = a.provider AND s.external_id = a.external_id)
-		FROM unreleased_artists a WHERE provider = 'deezer' AND external_id = '42'`)
-}
-
-func (w *jobWorld) vocabularyState(t *testing.T) string {
-	t.Helper()
-	keys, err := w.redis.Keys(t.Context(), "discovery:vocab:v1:*").Result()
-	if err != nil {
-		t.Fatalf("list the vocabulary keys: %v", err)
-	}
-	slices.Sort(keys)
-	var lines []string
-	for _, key := range keys {
-		lines = append(lines, key+"="+w.redisValue(t, key))
-	}
-	return strings.Join(lines, "\n")
-}
-
-func (w *jobWorld) redisValue(t *testing.T, key string) string {
-	t.Helper()
-	kind, err := w.redis.Type(t.Context(), key).Result()
-	if err != nil {
-		t.Fatalf("type of %s: %v", key, err)
-	}
-	var value any
-	switch kind {
-	case "string":
-		value, err = w.redis.Get(t.Context(), key).Result()
-	case "hash":
-		value, err = w.redis.HGetAll(t.Context(), key).Result()
-	case "set":
-		var members []string
-		members, err = w.redis.SMembers(t.Context(), key).Result()
-		slices.Sort(members)
-		value = members
-	case "zset":
-		value, err = w.redis.ZRangeWithScores(t.Context(), key, 0, -1).Result()
-	default:
-		t.Fatalf("vocabulary key %s has the unexpected type %s", key, kind)
-	}
-	if err != nil {
-		t.Fatalf("read %s: %v", key, err)
-	}
-	return fmt.Sprint(value)
-}
-
 var canaryResult = regexp.MustCompile(`msg=acquisition\.source_canary source=(\S+) ok=(true|false)`)
 
 func canaryState(rig *jobRig) func(t *testing.T) string {
@@ -882,7 +831,7 @@ func (w *jobWorld) refusalState(t *testing.T) string {
 func (w *jobWorld) seedGoodSearch(t *testing.T) {
 	t.Helper()
 	mustExec(t, w.pool, `INSERT INTO search_events (user_id, event_type, query_norm, payload, occurred_at, platform, app_version)
-		VALUES ($1, 'results_shown', 'seed query', '{"provider_calls":1,"requests":1,"partial":false,"zero_results":false}'::jsonb, now() - interval '1 hour', 'ios', $2)`,
+		VALUES ($1, 'results_shown', 'seed query', '{"requests":1,"partial":false,"zero_results":false}'::jsonb, now() - interval '1 hour', 'ios', $2)`,
 		w.upgradeOwner.UUID(), sloProofVersion)
 }
 
@@ -1021,7 +970,7 @@ func (w *jobWorld) recordEventsThroughTheRoutes(t *testing.T, rig *jobRig, owner
 	telemetry := fmt.Sprintf(`{"type":"screen_view","event_id":%q,"correlation_id":%q,"client_occurred_at":"2026-01-02T03:04:05Z","payload":{}}`,
 		ids.Real().String(), ids.Real().String())
 	discovery := fmt.Sprintf(`{"type":"screen_view","event_id":%q}`, ids.Real().String())
-	for path, body := range map[string]string{"/v1/telemetry/events": telemetry, "/v1/discovery/events": discovery} {
+	for path, body := range map[string]string{"/v1/telemetry/events": telemetry, "/v1/search/events": discovery} {
 		if code := postAs(t, rig.handler(), path, token, body); code != http.StatusNoContent {
 			t.Fatalf("POST %s as %s = %d, want 204", path, owner, code)
 		}

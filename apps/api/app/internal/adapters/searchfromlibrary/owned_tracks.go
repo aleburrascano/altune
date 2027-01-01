@@ -40,22 +40,3 @@ func (o ownedTracks) ListOwnedTracks(ctx context.Context, userId ids.UserId) ([]
 	}
 	return tracks, nil
 }
-
-type TrackNumberSetter interface {
-	Execute(ctx context.Context, userId ids.UserId, trackId library.TrackId, trackNumber int) (bool, error)
-}
-
-type trackNumberFiller struct {
-	setter TrackNumberSetter
-}
-
-func NewTrackNumberFiller(setter TrackNumberSetter) search.TrackNumberFiller {
-	return trackNumberFiller{setter: setter}
-}
-
-func (f trackNumberFiller) FillTrackNumber(ctx context.Context, userId ids.UserId, trackId ids.TrackId, trackNumber int) error {
-	if _, err := f.setter.Execute(ctx, userId, trackId, trackNumber); err != nil {
-		return fmt.Errorf("fill track number: %w", err)
-	}
-	return nil
-}

@@ -13,6 +13,20 @@ struct SpecCoverageTests {
     private struct EnumField {
         var values: Set<String> = []
         var required = false
+        var isList = false
+    }
+
+    private struct FieldName: Hashable, Comparable {
+        let parent: String?
+        let key: String
+
+        var text: String {
+            "\(key) under \(parent ?? "the reply")"
+        }
+
+        static func < (left: FieldName, right: FieldName) -> Bool {
+            (left.key, left.parent ?? "") < (right.key, right.parent ?? "")
+        }
     }
 
     private struct Spec {
@@ -46,10 +60,12 @@ struct SpecCoverageTests {
             return values
         }
 
-        func enumFields(in node: [String: Any], seen: inout Set<String>) -> [String: EnumField] {
-            var found: [String: EnumField] = [:]
+        func enumFields(
+            in node: [String: Any], under parent: String?, seen: inout Set<String>
+        ) -> [FieldName: EnumField] {
+            var found: [FieldName: EnumField] = [:]
             if let reference = node["$ref"] as? String {
-                guard seen.insert(reference).inserted else { return found }
+                guard seen.insert("\(parent ?? "")|\(reference)").inserted else { return found }
             }
             let schema = resolve(node)
             let children =
@@ -58,7 +74,7 @@ struct SpecCoverageTests {
                     $0 as? [String: Any]
                 }
             for child in children {
-                merge(&found, enumFields(in: child, seen: &seen))
+                merge(&found, enumFields(in: child, under: parent, seen: &seen))
             }
             let required = Set((schema["required"] as? [String]) ?? [])
             let properties = (schema["properties"] as? [String: Any]) ?? [:]
@@ -66,20 +82,22 @@ struct SpecCoverageTests {
                 guard let property = value as? [String: Any] else { continue }
                 let values = enumValues(of: property)
                 if !values.isEmpty {
-                    merge(
-                        &found,
-                        [name: EnumField(values: values, required: required.contains(name))])
+                    let field = EnumField(
+                        values: values, required: required.contains(name),
+                        isList: resolve(property)["type"] as? String == "array")
+                    merge(&found, [FieldName(parent: parent, key: name): field])
                 }
-                merge(&found, enumFields(in: property, seen: &seen))
+                merge(&found, enumFields(in: property, under: name, seen: &seen))
             }
             return found
         }
 
-        private func merge(_ into: inout [String: EnumField], _ other: [String: EnumField]) {
+        func merge(_ into: inout [FieldName: EnumField], _ other: [FieldName: EnumField]) {
             for (name, field) in other {
                 var merged = into[name] ?? EnumField()
                 merged.values.formUnion(field.values)
                 merged.required = merged.required || field.required
+                merged.isList = merged.isList || field.isList
                 into[name] = merged
             }
         }
@@ -134,7 +152,9 @@ struct SpecCoverageTests {
         return try filteredPaths().flatMap { spec.operations(at: $0) }
     }
 
-    @Test("every enum field on a reply the client decodes has a rule with the spec's values")
+    @Test(
+        "every enum field on a reply the client decodes, under each parent, has a rule with its values"
+    )
     func everyEnumFieldHasARule() throws {
         let spec = try loadSpec()
         var problems: [String] = []
@@ -142,26 +162,24 @@ struct SpecCoverageTests {
         for operation in try generatedOperations() {
             let rules = EnumRules.byOperation[operation.id] ?? []
             var seen: Set<String> = []
-            var fields: [String: EnumField] = [:]
+            var fields: [FieldName: EnumField] = [:]
             for schema in spec.successSchemas(operation) {
-                for (name, field) in spec.enumFields(in: schema, seen: &seen) {
-                    fields[name, default: EnumField()].values.formUnion(field.values)
-                    fields[name, default: EnumField()].required =
-                        fields[name]?.required == true || field.required
-                }
+                spec.merge(&fields, spec.enumFields(in: schema, under: nil, seen: &seen))
             }
             for (name, field) in fields.sorted(by: { $0.key < $1.key }) {
-                guard let rule = rules.first(where: { $0.key == name }) else {
-                    problems.append("\(operation.id): \(name) has no rule")
+                let place = "\(operation.id): \(name.text)"
+                guard let rule = EnumFallback.rule(for: name.key, under: name.parent, in: rules)
+                else {
+                    problems.append("\(place) has no rule")
                     continue
                 }
                 if rule.known != field.values {
                     let knows = rule.known.sorted()
                     let has = field.values.sorted()
-                    problems.append("\(operation.id): \(name) rule knows \(knows), spec has \(has)")
+                    problems.append("\(place): its rule knows \(knows), spec has \(has)")
                 }
-                if rule.fallback == .drop, field.required {
-                    problems.append("\(operation.id): \(name) is required, so it is not dropped")
+                if rule.fallback == .drop, field.required, !field.isList {
+                    problems.append("\(place) is required, so it is not dropped")
                 }
             }
         }

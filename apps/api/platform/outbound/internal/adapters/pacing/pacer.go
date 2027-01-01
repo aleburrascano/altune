@@ -27,7 +27,7 @@ type hostLimiter struct {
 	boundedQueue bool
 	maxWait      time.Duration
 
-	backgroundHalted bool
+	haltedUntil time.Time
 }
 
 type Pacer struct {
@@ -62,15 +62,15 @@ func (p *Pacer) WaitRetry(req *http.Request) error {
 	return p.pace(req, (*hostLimiter).waitUncapped)
 }
 
-func (p *Pacer) Observe(req *http.Request, status int) {
+func (p *Pacer) Observe(req *http.Request, status int, retryAfter time.Duration) {
 	if l := p.limiter(req.URL.Host); l != nil {
-		l.observe(req.Context(), status, core.IsRefusal(req.URL.Host, status))
+		l.observe(req.Context(), status, core.IsRefusal(req.URL.Host, status), retryAfter)
 	}
 }
 
 func (p *Pacer) Refuse(req *http.Request) {
 	if l := p.limiter(req.URL.Host); l != nil {
-		l.observe(req.Context(), http.StatusOK, true)
+		l.observe(req.Context(), http.StatusOK, true, 0)
 	}
 }
 
@@ -103,10 +103,10 @@ func (l *hostLimiter) trySpare(ctx context.Context) (time.Duration, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
-	if l.backgroundHalted {
+	now := l.now()
+	if now.Before(l.haltedUntil) {
 		return 0, ErrBackgroundHalted
 	}
-	now := l.now()
 	missing := float64(l.limiter.Burst()) - l.limiter.TokensAt(now)
 	if missing > 0 {
 		return max(time.Duration(missing/float64(l.limiter.Limit())*float64(time.Second)), time.Millisecond), nil
@@ -117,14 +117,20 @@ func (l *hostLimiter) trySpare(ctx context.Context) (time.Duration, error) {
 	return 0, nil
 }
 
-func (l *hostLimiter) observe(ctx context.Context, status int, refused bool) {
+const longestHold = time.Hour
+
+func (l *hostLimiter) observe(ctx context.Context, status int, refused bool, retryAfter time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	switch {
 	case refused:
-		l.backgroundHalted = true
+		hold := longestHold
+		if retryAfter > 0 {
+			hold = min(retryAfter, longestHold)
+		}
+		l.haltedUntil = l.now().Add(hold)
 	case status < http.StatusBadRequest && !isBackground(ctx):
-		l.backgroundHalted = false
+		l.haltedUntil = time.Time{}
 	}
 }
 

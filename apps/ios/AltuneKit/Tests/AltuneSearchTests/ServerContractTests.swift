@@ -35,8 +35,7 @@ struct ServerWorld {
                 let failure: RequestFailure? = refused ? .refused(.server) : nil
                 await rig.favorites.failChanges(with: failure)
                 await rig.library.fail(with: failure)
-                await rig.detail.set(
-                    albumTracks: failure.map { .failure($0) } ?? .success(HitList(items: [])))
+                await rig.detail.set(albumPage: failure.map { .failure($0) } ?? .success(nil))
                 await rig.search.onSearch { _ in .failure(failure ?? .refused(.server)) }
             },
             stockLibrary: { ids in
@@ -213,47 +212,37 @@ struct ServerContractTests {
         await world.refuse(true)
 
         let search = await #expect(throws: RequestFailure.self) {
-            try await world.servers.catalog.search.search(SearchRequest(query: "daft", limit: 20))
+            try await world.servers.catalog.search.search(SearchRequest(query: "daft"))
         }
         let save = await #expect(throws: RequestFailure.self) {
             try await world.servers.collection.library.addTrack(
                 NewTrack(hit: Hit(kind: .track, title: "x")))
         }
         let album = await #expect(throws: RequestFailure.self) {
-            try await world.servers.catalog.detail.albumTracks(
-                of: Self.source, hint: AlbumHint(title: "A", artist: nil))
+            try await world.servers.catalog.detail.albumPage(of: AlbumWire.source)
         }
 
         #expect([search, save, album] == Array(repeating: .refused(.server), count: 3))
     }
 
     @Test(
-        "a source with nothing to give answers empty, finished lists",
+        "a source with nothing to give answers empty, finished lists, and an album it lacks is none",
         arguments: ServerKind.allCases
     )
     func emptyAnswers(kind: ServerKind) async throws {
         let servers = ServerWorld.make(kind).servers
-        let empty = HitList(items: [])
-
-        let album = try await servers.catalog.detail.albumTracks(
-            of: Self.source, hint: AlbumHint(title: "A", artist: nil))
-        let related = try await servers.catalog.detail.relatedTracks(of: Self.source)
-        let content = try await servers.catalog.detail.artistContent(of: Self.source)
+        let album = try await servers.catalog.detail.albumPage(of: AlbumWire.source)
+        let artist = try await servers.catalog.detail.artistPage(of: ArtistWire.source)
         let unreleased = try await servers.catalog.detail.artistUnreleased(
-            of: Self.source, artistName: "Ada", matching: "")
+            of: ArtistWire.source, limit: 20, matching: "")
         let library = try await servers.catalog.detail.libraryTracks(
             .album(identityKey: "k"), .rereading(nil))
-        let lookup = EnrichmentLookup(kind: .album, title: "A")
 
-        #expect(album == empty)
-        #expect(related == empty)
-        #expect(content == ArtistContent(topTracks: empty, albums: empty))
+        #expect(album == nil)
+        #expect(artist == .served([]))
         #expect(unreleased == UnreleasedList(items: []))
         #expect(library == LibraryTrackPage(items: [], total: 0))
-        #expect(try await servers.catalog.detail.releaseYear(of: lookup) == nil)
-        #expect(try await servers.catalog.detail.guestArtists(of: lookup).isEmpty)
         #expect(try await servers.catalog.search.history().isEmpty)
-        #expect(try await servers.catalog.search.suggest("da").isEmpty)
         #expect(try await servers.catalog.search.unreleased(matching: "da").isEmpty)
     }
 }

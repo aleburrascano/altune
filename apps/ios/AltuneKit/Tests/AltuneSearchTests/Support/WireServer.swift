@@ -13,8 +13,8 @@ final class WireServer: @unchecked Sendable {
     private var isFull = false
     private var refusal: Int?
     private var libraryTracks: [Schema.TrackDTO] = []
-    private var searchHits: [Schema.SearchResultDTO] = []
-    private var unreleasedSongs: [Schema.UnreleasedItemDTO] = []
+    private var searchHits: [Schema.FoundItemDTO] = []
+    private var unreleasedSongs: [Schema.UnreleasedSongDTO] = []
 
     func fillFavorites() { lock.withLock { isFull = true } }
     func refuse(with status: Int?) { lock.withLock { refusal = status } }
@@ -25,7 +25,7 @@ final class WireServer: @unchecked Sendable {
     func stockSearch(_ hits: [(kind: Schema.ResultKindName, title: String)]) {
         lock.withLock {
             searchHits = hits.enumerated().map { hit in
-                WireBody.hit(kind: hit.element.kind, id: "h\(hit.offset)") {
+                WireBody.found(kind: hit.element.kind, id: "h\(hit.offset)") {
                     $0.title = hit.element.title
                 }
             }
@@ -49,17 +49,20 @@ final class WireServer: @unchecked Sendable {
 
     private func route(_ sent: StubTransport.Sent) -> StubTransport.Reply {
         switch (sent.method, sent.path) {
-        case ("GET", "/v1/discovery/favorites"):
+        case ("GET", "/v1/search/favorites"):
             return .wire(200, listed())
-        case ("PUT", "/v1/discovery/favorites"):
+        case ("PUT", "/v1/search/favorites"):
             return add(sent.body)
-        case ("DELETE", "/v1/discovery/favorites"):
+        case ("DELETE", "/v1/search/favorites"):
             return remove(sent.body)
         case ("GET", "/v1/tracks"):
             return .wire(200, libraryPage(sent.query))
-        case ("GET", "/v1/discovery/search"):
-            return .wire(200, searchPage(sent.query))
-        case ("GET", let path) where path.hasSuffix("/unreleased"):
+        case ("GET", "/v1/search"):
+            return .wire(200, foundPage())
+        case ("GET", let path) where path.hasPrefix("/v1/search/albums/"):
+            return .wire(404, WireBody.problem(status: 404))
+        case ("GET", let path)
+        where path.hasPrefix("/v1/search/artists/") && path.hasSuffix("/unreleased"):
             return .wire(200, unreleased(matching: sent.query["q"] ?? ""))
         case ("POST", "/v1/tracks"):
             return .wire(201, WireBody.track(status: .pending, id: "saved-1"))
@@ -79,19 +82,19 @@ final class WireServer: @unchecked Sendable {
             limit: limit, offset: offset, total: libraryTracks.count)
     }
 
-    private func searchPage(_ query: [String: String]) -> Schema.DiscoverySearchResponse {
-        let kinds = (query["kinds"] ?? "").split(separator: ",").map(String.init)
-        let wanted = searchHits.filter { kinds.isEmpty || kinds.contains($0.kind.rawValue) }
-        let offset = min(Int(query["offset"] ?? "") ?? 0, wanted.count)
-        let limit = Int(query["limit"] ?? "") ?? 20
-        let end = min(offset + limit, wanted.count)
-        return WireBody.page(Array(wanted[offset..<end])) {
-            $0.hasMore = end < wanted.count
-            $0.offset = offset
+    private func foundPage() -> Schema.FindResponse {
+        let rest = searchHits.dropFirst()
+        let kinds = rest.map(\.kind).reduce(into: [Schema.ResultKindName]()) { kinds, kind in
+            if !kinds.contains(kind) { kinds.append(kind) }
         }
+        return WireBody.find(
+            top: searchHits.first,
+            kinds.map { kind in
+                WireBody.foundSection(kind: kind, items: rest.filter { $0.kind == kind })
+            })
     }
 
-    private func unreleased(matching query: String) -> Schema.UnreleasedResponseDTO {
+    private func unreleased(matching query: String) -> Schema.UnreleasedPageResponse {
         let needle = Self.normalized(query)
         let kept = unreleasedSongs.filter {
             needle.isEmpty || Self.normalized($0.title).contains(needle)
@@ -101,35 +104,18 @@ final class WireServer: @unchecked Sendable {
 
     private static var emptyAnswers: [String: StubTransport.Reply] {
         [
-            "/v1/discovery/suggest": .wire(200, Schema.SuggestResponse(suggestions: [])),
-            "/v1/discovery/search-history": .wire(200, WireBody.history([])),
-            "/v1/discovery/unreleased/search": .wire(200, WireBody.unreleasedSearch([])),
-            "/v1/discovery/enrichment": .wire(
-                200, WireBody.musicBrainz(year: 0, hasContent: false)),
-            "/v1/discovery/enrichment/deezer": .wire(
-                200, WireBody.deezer(guests: [], hasContent: false)),
+            "/v1/search/history": .wire(200, WireBody.history([])),
+            "/v1/search/unreleased": .wire(200, WireBody.unreleasedSearch([])),
         ]
     }
 
-    private static var emptyAnswersBySuffix: [(String, StubTransport.Reply)] {
-        [
-            (
-                "/content",
-                .wire(
-                    200,
-                    WireBody.artistContent(
-                        topTracks: WireBody.content(items: []), albums: WireBody.content(items: []))
-                )
-            ),
-            ("/tracks", .wire(200, WireBody.content(items: []))),
-            ("/related", .wire(200, WireBody.content(items: []))),
-        ]
+    private static var emptyArtistPage: StubTransport.Reply {
+        .wire(200, Schema.ArtistPageResponse(artist: .init(genres: []), partial: [], sections: []))
     }
 
     private static func emptyAnswer(_ path: String) -> StubTransport.Reply {
-        emptyAnswers[path]
-            ?? emptyAnswersBySuffix.first { path.hasSuffix($0.0) }?.1
-            ?? .empty(204)
+        guard !path.hasPrefix("/v1/search/artists/") else { return emptyArtistPage }
+        return emptyAnswers[path] ?? .empty(204)
     }
 
     private func listed() -> Schema.FavoritesResponse {

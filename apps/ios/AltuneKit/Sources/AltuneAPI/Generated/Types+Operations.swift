@@ -2069,8094 +2069,6 @@ public enum Operations {
             }
         }
     }
-    public enum GetV1DiscoveryAlbumsProviderExternalIdTracks {
-        public static let id: Swift.String = "get/v1/discovery/albums/{provider}/{externalId}/tracks"
-        public struct Input: Sendable, Hashable {
-            public struct Path: Sendable, Hashable {
-                public var provider: Swift.String
-                public var externalId: Swift.String
-                public init(
-                    provider: Swift.String,
-                    externalId: Swift.String
-                ) {
-                    self.provider = provider
-                    self.externalId = externalId
-                }
-            }
-            public var path: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Input.Path
-            public struct Query: Sendable, Hashable {
-                public var artist: Swift.String?
-                public var ids: Swift.String?
-                public var limit: Swift.Int?
-                public var mbid: Swift.String?
-                public var title: Swift.String?
-                public init(
-                    artist: Swift.String? = nil,
-                    ids: Swift.String? = nil,
-                    limit: Swift.Int? = nil,
-                    mbid: Swift.String? = nil,
-                    title: Swift.String? = nil
-                ) {
-                    self.artist = artist
-                    self.ids = ids
-                    self.limit = limit
-                    self.mbid = mbid
-                    self.title = title
-                }
-            }
-            public var query: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Input.Query
-            public struct Headers: Sendable, Hashable {
-                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.AcceptableContentType>]
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.AcceptableContentType>] = .defaultValues()) {
-                    self.accept = accept
-                }
-            }
-            public var headers: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Input.Headers
-            public init(
-                path: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Input.Path,
-                query: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Input.Query = .init(),
-                headers: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Input.Headers = .init()
-            ) {
-                self.path = path
-                self.query = query
-                self.headers = headers
-            }
-        }
-        @frozen public enum Output: Sendable, Hashable {
-            public struct Ok: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    case json(Components.Schemas.ContentFetchResponseDTO)
-                    public var json: Components.Schemas.ContentFetchResponseDTO {
-                        get throws {
-                            switch self {
-                            case let .json(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.Ok.Body
-                public init(body: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.Ok.Body) {
-                    self.body = body
-                }
-            }
-            case ok(Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.Ok)
-            public var ok: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.Ok {
-                get throws {
-                    switch self {
-                    case let .ok(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "ok",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct BadRequest: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_invalidProvider = "discovery.invalid_provider"
-                                case search_invalidProvider = "search.invalid_provider"
-                                case discovery_invalidParam = "discovery.invalid_param"
-                                case search_invalidParam = "search.invalid_param"
-                            }
-                            public var code: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.BadRequest.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.BadRequest.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.BadRequest.Body
-                public init(body: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.BadRequest.Body) {
-                    self.body = body
-                }
-            }
-            case badRequest(Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.BadRequest)
-            public var badRequest: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.BadRequest {
-                get throws {
-                    switch self {
-                    case let .badRequest(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "badRequest",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct Unauthorized: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_tokenMissing = "auth.token_missing"
-                                case auth_tokenMalformed = "auth.token_malformed"
-                                case auth_tokenInvalid = "auth.token_invalid"
-                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
-                                case auth_tokenExpired = "auth.token_expired"
-                                case auth_tokenRevoked = "auth.token_revoked"
-                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
-                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
-                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
-                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
-                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
-                            }
-                            public var code: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.Unauthorized.Body
-                public init(body: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.Unauthorized.Body) {
-                    self.body = body
-                }
-            }
-            case unauthorized(Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.Unauthorized)
-            public var unauthorized: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.Unauthorized {
-                get throws {
-                    switch self {
-                    case let .unauthorized(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "unauthorized",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct NotFound: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_contentUnserved = "discovery.content_unserved"
-                                case search_contentUnserved = "search.content_unserved"
-                            }
-                            public var code: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.NotFound.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.NotFound.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.NotFound.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.NotFound.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.NotFound.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.NotFound.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.NotFound.Body
-                public init(body: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.NotFound.Body) {
-                    self.body = body
-                }
-            }
-            case notFound(Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.NotFound)
-            public var notFound: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.NotFound {
-                get throws {
-                    switch self {
-                    case let .notFound(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "notFound",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct TooManyRequests: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_rateLimited = "discovery.rate_limited"
-                                case search_rateLimited = "search.rate_limited"
-                                case auth_throttled = "auth.throttled"
-                            }
-                            public var code: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.TooManyRequests.Body
-                public init(body: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.TooManyRequests.Body) {
-                    self.body = body
-                }
-            }
-            case tooManyRequests(Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.TooManyRequests)
-            public var tooManyRequests: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.TooManyRequests {
-                get throws {
-                    switch self {
-                    case let .tooManyRequests(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "tooManyRequests",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct InternalServerError: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case _internal = "internal"
-                            }
-                            public var code: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.InternalServerError.Body
-                public init(body: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.InternalServerError.Body) {
-                    self.body = body
-                }
-            }
-            case internalServerError(Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.InternalServerError)
-            public var internalServerError: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.InternalServerError {
-                get throws {
-                    switch self {
-                    case let .internalServerError(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "internalServerError",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct BadGateway: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_providerError = "discovery.provider_error"
-                                case search_providerError = "search.provider_error"
-                            }
-                            public var code: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.BadGateway.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.BadGateway.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.BadGateway.Body
-                public init(body: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.BadGateway.Body) {
-                    self.body = body
-                }
-            }
-            case badGateway(Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.BadGateway)
-            public var badGateway: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.BadGateway {
-                get throws {
-                    switch self {
-                    case let .badGateway(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "badGateway",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct ServiceUnavailable: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_providerRateLimited = "discovery.provider_rate_limited"
-                                case search_providerRateLimited = "search.provider_rate_limited"
-                                case discovery_providerCircuitOpen = "discovery.provider_circuit_open"
-                                case search_providerCircuitOpen = "search.provider_circuit_open"
-                                case auth_unavailable = "auth.unavailable"
-                                case service_unavailable = "service.unavailable"
-                            }
-                            public var code: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.ServiceUnavailable.Body
-                public init(body: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.ServiceUnavailable.Body) {
-                    self.body = body
-                }
-            }
-            case serviceUnavailable(Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.ServiceUnavailable)
-            public var serviceUnavailable: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.ServiceUnavailable {
-                get throws {
-                    switch self {
-                    case let .serviceUnavailable(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "serviceUnavailable",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct GatewayTimeout: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_providerTimeout = "discovery.provider_timeout"
-                                case search_providerTimeout = "search.provider_timeout"
-                            }
-                            public var code: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.GatewayTimeout.Body
-                public init(body: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.GatewayTimeout.Body) {
-                    self.body = body
-                }
-            }
-            case gatewayTimeout(Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.GatewayTimeout)
-            public var gatewayTimeout: Operations.GetV1DiscoveryAlbumsProviderExternalIdTracks.Output.GatewayTimeout {
-                get throws {
-                    switch self {
-                    case let .gatewayTimeout(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "gatewayTimeout",
-                            response: self
-                        )
-                    }
-                }
-            }
-            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
-        }
-        @frozen public enum AcceptableContentType: AcceptableProtocol {
-            case json
-            case applicationProblemJson
-            case other(Swift.String)
-            public init?(rawValue: Swift.String) {
-                switch rawValue.lowercased() {
-                case "application/json":
-                    self = .json
-                case "application/problem+json":
-                    self = .applicationProblemJson
-                default:
-                    self = .other(rawValue)
-                }
-            }
-            public var rawValue: Swift.String {
-                switch self {
-                case let .other(string):
-                    return string
-                case .json:
-                    return "application/json"
-                case .applicationProblemJson:
-                    return "application/problem+json"
-                }
-            }
-            public static var allCases: [Self] {
-                [
-                    .json,
-                    .applicationProblemJson
-                ]
-            }
-        }
-    }
-    public enum GetV1DiscoveryArtistsProviderExternalIdContent {
-        public static let id: Swift.String = "get/v1/discovery/artists/{provider}/{externalId}/content"
-        public struct Input: Sendable, Hashable {
-            public struct Path: Sendable, Hashable {
-                public var provider: Swift.String
-                public var externalId: Swift.String
-                public init(
-                    provider: Swift.String,
-                    externalId: Swift.String
-                ) {
-                    self.provider = provider
-                    self.externalId = externalId
-                }
-            }
-            public var path: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Input.Path
-            public struct Query: Sendable, Hashable {
-                public var albumsLimit: Swift.Int?
-                public var ids: Swift.String?
-                public var tracksLimit: Swift.Int?
-                public init(
-                    albumsLimit: Swift.Int? = nil,
-                    ids: Swift.String? = nil,
-                    tracksLimit: Swift.Int? = nil
-                ) {
-                    self.albumsLimit = albumsLimit
-                    self.ids = ids
-                    self.tracksLimit = tracksLimit
-                }
-            }
-            public var query: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Input.Query
-            public struct Headers: Sendable, Hashable {
-                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1DiscoveryArtistsProviderExternalIdContent.AcceptableContentType>]
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1DiscoveryArtistsProviderExternalIdContent.AcceptableContentType>] = .defaultValues()) {
-                    self.accept = accept
-                }
-            }
-            public var headers: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Input.Headers
-            public init(
-                path: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Input.Path,
-                query: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Input.Query = .init(),
-                headers: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Input.Headers = .init()
-            ) {
-                self.path = path
-                self.query = query
-                self.headers = headers
-            }
-        }
-        @frozen public enum Output: Sendable, Hashable {
-            public struct Ok: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    case json(Components.Schemas.ArtistContentResponseDTO)
-                    public var json: Components.Schemas.ArtistContentResponseDTO {
-                        get throws {
-                            switch self {
-                            case let .json(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.Ok.Body
-                public init(body: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.Ok.Body) {
-                    self.body = body
-                }
-            }
-            case ok(Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.Ok)
-            public var ok: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.Ok {
-                get throws {
-                    switch self {
-                    case let .ok(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "ok",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct BadRequest: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_invalidProvider = "discovery.invalid_provider"
-                                case search_invalidProvider = "search.invalid_provider"
-                                case discovery_invalidParam = "discovery.invalid_param"
-                                case search_invalidParam = "search.invalid_param"
-                            }
-                            public var code: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.BadRequest.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.BadRequest.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.BadRequest.Body
-                public init(body: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.BadRequest.Body) {
-                    self.body = body
-                }
-            }
-            case badRequest(Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.BadRequest)
-            public var badRequest: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.BadRequest {
-                get throws {
-                    switch self {
-                    case let .badRequest(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "badRequest",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct Unauthorized: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_tokenMissing = "auth.token_missing"
-                                case auth_tokenMalformed = "auth.token_malformed"
-                                case auth_tokenInvalid = "auth.token_invalid"
-                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
-                                case auth_tokenExpired = "auth.token_expired"
-                                case auth_tokenRevoked = "auth.token_revoked"
-                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
-                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
-                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
-                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
-                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
-                            }
-                            public var code: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.Unauthorized.Body
-                public init(body: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.Unauthorized.Body) {
-                    self.body = body
-                }
-            }
-            case unauthorized(Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.Unauthorized)
-            public var unauthorized: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.Unauthorized {
-                get throws {
-                    switch self {
-                    case let .unauthorized(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "unauthorized",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct NotFound: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_contentUnserved = "discovery.content_unserved"
-                                case search_contentUnserved = "search.content_unserved"
-                            }
-                            public var code: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.NotFound.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.NotFound.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.NotFound.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.NotFound.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.NotFound.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.NotFound.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.NotFound.Body
-                public init(body: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.NotFound.Body) {
-                    self.body = body
-                }
-            }
-            case notFound(Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.NotFound)
-            public var notFound: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.NotFound {
-                get throws {
-                    switch self {
-                    case let .notFound(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "notFound",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct TooManyRequests: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_rateLimited = "discovery.rate_limited"
-                                case search_rateLimited = "search.rate_limited"
-                                case auth_throttled = "auth.throttled"
-                            }
-                            public var code: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.TooManyRequests.Body
-                public init(body: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.TooManyRequests.Body) {
-                    self.body = body
-                }
-            }
-            case tooManyRequests(Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.TooManyRequests)
-            public var tooManyRequests: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.TooManyRequests {
-                get throws {
-                    switch self {
-                    case let .tooManyRequests(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "tooManyRequests",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct InternalServerError: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case _internal = "internal"
-                            }
-                            public var code: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.InternalServerError.Body
-                public init(body: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.InternalServerError.Body) {
-                    self.body = body
-                }
-            }
-            case internalServerError(Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.InternalServerError)
-            public var internalServerError: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.InternalServerError {
-                get throws {
-                    switch self {
-                    case let .internalServerError(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "internalServerError",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct BadGateway: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_providerError = "discovery.provider_error"
-                                case search_providerError = "search.provider_error"
-                            }
-                            public var code: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.BadGateway.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.BadGateway.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.BadGateway.Body
-                public init(body: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.BadGateway.Body) {
-                    self.body = body
-                }
-            }
-            case badGateway(Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.BadGateway)
-            public var badGateway: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.BadGateway {
-                get throws {
-                    switch self {
-                    case let .badGateway(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "badGateway",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct ServiceUnavailable: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_providerRateLimited = "discovery.provider_rate_limited"
-                                case search_providerRateLimited = "search.provider_rate_limited"
-                                case discovery_providerCircuitOpen = "discovery.provider_circuit_open"
-                                case search_providerCircuitOpen = "search.provider_circuit_open"
-                                case auth_unavailable = "auth.unavailable"
-                                case service_unavailable = "service.unavailable"
-                            }
-                            public var code: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.ServiceUnavailable.Body
-                public init(body: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.ServiceUnavailable.Body) {
-                    self.body = body
-                }
-            }
-            case serviceUnavailable(Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.ServiceUnavailable)
-            public var serviceUnavailable: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.ServiceUnavailable {
-                get throws {
-                    switch self {
-                    case let .serviceUnavailable(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "serviceUnavailable",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct GatewayTimeout: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_providerTimeout = "discovery.provider_timeout"
-                                case search_providerTimeout = "search.provider_timeout"
-                            }
-                            public var code: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.GatewayTimeout.Body
-                public init(body: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.GatewayTimeout.Body) {
-                    self.body = body
-                }
-            }
-            case gatewayTimeout(Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.GatewayTimeout)
-            public var gatewayTimeout: Operations.GetV1DiscoveryArtistsProviderExternalIdContent.Output.GatewayTimeout {
-                get throws {
-                    switch self {
-                    case let .gatewayTimeout(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "gatewayTimeout",
-                            response: self
-                        )
-                    }
-                }
-            }
-            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
-        }
-        @frozen public enum AcceptableContentType: AcceptableProtocol {
-            case json
-            case applicationProblemJson
-            case other(Swift.String)
-            public init?(rawValue: Swift.String) {
-                switch rawValue.lowercased() {
-                case "application/json":
-                    self = .json
-                case "application/problem+json":
-                    self = .applicationProblemJson
-                default:
-                    self = .other(rawValue)
-                }
-            }
-            public var rawValue: Swift.String {
-                switch self {
-                case let .other(string):
-                    return string
-                case .json:
-                    return "application/json"
-                case .applicationProblemJson:
-                    return "application/problem+json"
-                }
-            }
-            public static var allCases: [Self] {
-                [
-                    .json,
-                    .applicationProblemJson
-                ]
-            }
-        }
-    }
-    public enum GetV1DiscoveryArtistsProviderExternalIdUnreleased {
-        public static let id: Swift.String = "get/v1/discovery/artists/{provider}/{externalId}/unreleased"
-        public struct Input: Sendable, Hashable {
-            public struct Path: Sendable, Hashable {
-                public var provider: Swift.String
-                public var externalId: Swift.String
-                public init(
-                    provider: Swift.String,
-                    externalId: Swift.String
-                ) {
-                    self.provider = provider
-                    self.externalId = externalId
-                }
-            }
-            public var path: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Input.Path
-            public struct Query: Sendable, Hashable {
-                public var ids: Swift.String?
-                public var name: Swift.String?
-                public var q: Swift.String?
-                public init(
-                    ids: Swift.String? = nil,
-                    name: Swift.String? = nil,
-                    q: Swift.String? = nil
-                ) {
-                    self.ids = ids
-                    self.name = name
-                    self.q = q
-                }
-            }
-            public var query: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Input.Query
-            public struct Headers: Sendable, Hashable {
-                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.AcceptableContentType>]
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.AcceptableContentType>] = .defaultValues()) {
-                    self.accept = accept
-                }
-            }
-            public var headers: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Input.Headers
-            public init(
-                path: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Input.Path,
-                query: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Input.Query = .init(),
-                headers: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Input.Headers = .init()
-            ) {
-                self.path = path
-                self.query = query
-                self.headers = headers
-            }
-        }
-        @frozen public enum Output: Sendable, Hashable {
-            public struct Ok: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    case json(Components.Schemas.UnreleasedResponseDTO)
-                    public var json: Components.Schemas.UnreleasedResponseDTO {
-                        get throws {
-                            switch self {
-                            case let .json(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.Ok.Body
-                public init(body: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.Ok.Body) {
-                    self.body = body
-                }
-            }
-            case ok(Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.Ok)
-            public var ok: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.Ok {
-                get throws {
-                    switch self {
-                    case let .ok(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "ok",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct BadRequest: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_invalidProvider = "discovery.invalid_provider"
-                                case search_invalidProvider = "search.invalid_provider"
-                                case discovery_invalidParam = "discovery.invalid_param"
-                                case search_invalidParam = "search.invalid_param"
-                            }
-                            public var code: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.BadRequest.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.BadRequest.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.BadRequest.Body
-                public init(body: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.BadRequest.Body) {
-                    self.body = body
-                }
-            }
-            case badRequest(Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.BadRequest)
-            public var badRequest: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.BadRequest {
-                get throws {
-                    switch self {
-                    case let .badRequest(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "badRequest",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct Unauthorized: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_tokenMissing = "auth.token_missing"
-                                case auth_tokenMalformed = "auth.token_malformed"
-                                case auth_tokenInvalid = "auth.token_invalid"
-                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
-                                case auth_tokenExpired = "auth.token_expired"
-                                case auth_tokenRevoked = "auth.token_revoked"
-                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
-                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
-                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
-                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
-                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
-                            }
-                            public var code: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.Unauthorized.Body
-                public init(body: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.Unauthorized.Body) {
-                    self.body = body
-                }
-            }
-            case unauthorized(Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.Unauthorized)
-            public var unauthorized: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.Unauthorized {
-                get throws {
-                    switch self {
-                    case let .unauthorized(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "unauthorized",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct NotFound: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_contentUnserved = "discovery.content_unserved"
-                                case search_contentUnserved = "search.content_unserved"
-                            }
-                            public var code: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.NotFound.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.NotFound.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.NotFound.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.NotFound.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.NotFound.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.NotFound.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.NotFound.Body
-                public init(body: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.NotFound.Body) {
-                    self.body = body
-                }
-            }
-            case notFound(Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.NotFound)
-            public var notFound: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.NotFound {
-                get throws {
-                    switch self {
-                    case let .notFound(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "notFound",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct TooManyRequests: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_rateLimited = "discovery.rate_limited"
-                                case search_rateLimited = "search.rate_limited"
-                                case auth_throttled = "auth.throttled"
-                            }
-                            public var code: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.TooManyRequests.Body
-                public init(body: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.TooManyRequests.Body) {
-                    self.body = body
-                }
-            }
-            case tooManyRequests(Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.TooManyRequests)
-            public var tooManyRequests: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.TooManyRequests {
-                get throws {
-                    switch self {
-                    case let .tooManyRequests(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "tooManyRequests",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct InternalServerError: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case _internal = "internal"
-                            }
-                            public var code: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.InternalServerError.Body
-                public init(body: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.InternalServerError.Body) {
-                    self.body = body
-                }
-            }
-            case internalServerError(Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.InternalServerError)
-            public var internalServerError: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.InternalServerError {
-                get throws {
-                    switch self {
-                    case let .internalServerError(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "internalServerError",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct BadGateway: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_providerError = "discovery.provider_error"
-                                case search_providerError = "search.provider_error"
-                            }
-                            public var code: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.BadGateway.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.BadGateway.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.BadGateway.Body
-                public init(body: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.BadGateway.Body) {
-                    self.body = body
-                }
-            }
-            case badGateway(Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.BadGateway)
-            public var badGateway: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.BadGateway {
-                get throws {
-                    switch self {
-                    case let .badGateway(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "badGateway",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct ServiceUnavailable: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_providerRateLimited = "discovery.provider_rate_limited"
-                                case search_providerRateLimited = "search.provider_rate_limited"
-                                case discovery_providerCircuitOpen = "discovery.provider_circuit_open"
-                                case search_providerCircuitOpen = "search.provider_circuit_open"
-                                case auth_unavailable = "auth.unavailable"
-                                case service_unavailable = "service.unavailable"
-                            }
-                            public var code: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.ServiceUnavailable.Body
-                public init(body: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.ServiceUnavailable.Body) {
-                    self.body = body
-                }
-            }
-            case serviceUnavailable(Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.ServiceUnavailable)
-            public var serviceUnavailable: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.ServiceUnavailable {
-                get throws {
-                    switch self {
-                    case let .serviceUnavailable(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "serviceUnavailable",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct GatewayTimeout: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_providerTimeout = "discovery.provider_timeout"
-                                case search_providerTimeout = "search.provider_timeout"
-                            }
-                            public var code: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.GatewayTimeout.Body
-                public init(body: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.GatewayTimeout.Body) {
-                    self.body = body
-                }
-            }
-            case gatewayTimeout(Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.GatewayTimeout)
-            public var gatewayTimeout: Operations.GetV1DiscoveryArtistsProviderExternalIdUnreleased.Output.GatewayTimeout {
-                get throws {
-                    switch self {
-                    case let .gatewayTimeout(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "gatewayTimeout",
-                            response: self
-                        )
-                    }
-                }
-            }
-            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
-        }
-        @frozen public enum AcceptableContentType: AcceptableProtocol {
-            case json
-            case applicationProblemJson
-            case other(Swift.String)
-            public init?(rawValue: Swift.String) {
-                switch rawValue.lowercased() {
-                case "application/json":
-                    self = .json
-                case "application/problem+json":
-                    self = .applicationProblemJson
-                default:
-                    self = .other(rawValue)
-                }
-            }
-            public var rawValue: Swift.String {
-                switch self {
-                case let .other(string):
-                    return string
-                case .json:
-                    return "application/json"
-                case .applicationProblemJson:
-                    return "application/problem+json"
-                }
-            }
-            public static var allCases: [Self] {
-                [
-                    .json,
-                    .applicationProblemJson
-                ]
-            }
-        }
-    }
-    public enum GetV1DiscoveryEnrichment {
-        public static let id: Swift.String = "get/v1/discovery/enrichment"
-        public struct Input: Sendable, Hashable {
-            public struct Query: Sendable, Hashable {
-                public var kind: Swift.String
-                public var mbid: Swift.String?
-                public var subtitle: Swift.String?
-                public var title: Swift.String?
-                public init(
-                    kind: Swift.String,
-                    mbid: Swift.String? = nil,
-                    subtitle: Swift.String? = nil,
-                    title: Swift.String? = nil
-                ) {
-                    self.kind = kind
-                    self.mbid = mbid
-                    self.subtitle = subtitle
-                    self.title = title
-                }
-            }
-            public var query: Operations.GetV1DiscoveryEnrichment.Input.Query
-            public struct Headers: Sendable, Hashable {
-                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1DiscoveryEnrichment.AcceptableContentType>]
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1DiscoveryEnrichment.AcceptableContentType>] = .defaultValues()) {
-                    self.accept = accept
-                }
-            }
-            public var headers: Operations.GetV1DiscoveryEnrichment.Input.Headers
-            public init(
-                query: Operations.GetV1DiscoveryEnrichment.Input.Query,
-                headers: Operations.GetV1DiscoveryEnrichment.Input.Headers = .init()
-            ) {
-                self.query = query
-                self.headers = headers
-            }
-        }
-        @frozen public enum Output: Sendable, Hashable {
-            public struct Ok: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    case json(Components.Schemas.EnrichmentResponseDTO)
-                    public var json: Components.Schemas.EnrichmentResponseDTO {
-                        get throws {
-                            switch self {
-                            case let .json(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryEnrichment.Output.Ok.Body
-                public init(body: Operations.GetV1DiscoveryEnrichment.Output.Ok.Body) {
-                    self.body = body
-                }
-            }
-            case ok(Operations.GetV1DiscoveryEnrichment.Output.Ok)
-            public var ok: Operations.GetV1DiscoveryEnrichment.Output.Ok {
-                get throws {
-                    switch self {
-                    case let .ok(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "ok",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct BadRequest: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_invalidKind = "discovery.invalid_kind"
-                                case search_invalidKind = "search.invalid_kind"
-                                case discovery_invalidParam = "discovery.invalid_param"
-                                case search_invalidParam = "search.invalid_param"
-                            }
-                            public var code: Operations.GetV1DiscoveryEnrichment.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryEnrichment.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryEnrichment.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryEnrichment.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryEnrichment.Output.BadRequest.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryEnrichment.Output.BadRequest.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryEnrichment.Output.BadRequest.Body
-                public init(body: Operations.GetV1DiscoveryEnrichment.Output.BadRequest.Body) {
-                    self.body = body
-                }
-            }
-            case badRequest(Operations.GetV1DiscoveryEnrichment.Output.BadRequest)
-            public var badRequest: Operations.GetV1DiscoveryEnrichment.Output.BadRequest {
-                get throws {
-                    switch self {
-                    case let .badRequest(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "badRequest",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct Unauthorized: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_tokenMissing = "auth.token_missing"
-                                case auth_tokenMalformed = "auth.token_malformed"
-                                case auth_tokenInvalid = "auth.token_invalid"
-                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
-                                case auth_tokenExpired = "auth.token_expired"
-                                case auth_tokenRevoked = "auth.token_revoked"
-                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
-                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
-                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
-                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
-                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
-                            }
-                            public var code: Operations.GetV1DiscoveryEnrichment.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryEnrichment.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryEnrichment.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryEnrichment.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryEnrichment.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryEnrichment.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryEnrichment.Output.Unauthorized.Body
-                public init(body: Operations.GetV1DiscoveryEnrichment.Output.Unauthorized.Body) {
-                    self.body = body
-                }
-            }
-            case unauthorized(Operations.GetV1DiscoveryEnrichment.Output.Unauthorized)
-            public var unauthorized: Operations.GetV1DiscoveryEnrichment.Output.Unauthorized {
-                get throws {
-                    switch self {
-                    case let .unauthorized(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "unauthorized",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct TooManyRequests: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_rateLimited = "discovery.rate_limited"
-                                case search_rateLimited = "search.rate_limited"
-                                case auth_throttled = "auth.throttled"
-                            }
-                            public var code: Operations.GetV1DiscoveryEnrichment.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryEnrichment.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryEnrichment.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryEnrichment.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryEnrichment.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryEnrichment.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryEnrichment.Output.TooManyRequests.Body
-                public init(body: Operations.GetV1DiscoveryEnrichment.Output.TooManyRequests.Body) {
-                    self.body = body
-                }
-            }
-            case tooManyRequests(Operations.GetV1DiscoveryEnrichment.Output.TooManyRequests)
-            public var tooManyRequests: Operations.GetV1DiscoveryEnrichment.Output.TooManyRequests {
-                get throws {
-                    switch self {
-                    case let .tooManyRequests(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "tooManyRequests",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct InternalServerError: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case _internal = "internal"
-                            }
-                            public var code: Operations.GetV1DiscoveryEnrichment.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryEnrichment.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryEnrichment.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryEnrichment.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryEnrichment.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryEnrichment.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryEnrichment.Output.InternalServerError.Body
-                public init(body: Operations.GetV1DiscoveryEnrichment.Output.InternalServerError.Body) {
-                    self.body = body
-                }
-            }
-            case internalServerError(Operations.GetV1DiscoveryEnrichment.Output.InternalServerError)
-            public var internalServerError: Operations.GetV1DiscoveryEnrichment.Output.InternalServerError {
-                get throws {
-                    switch self {
-                    case let .internalServerError(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "internalServerError",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct ServiceUnavailable: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case enrichmentUnavailable = "enrichment_unavailable"
-                                case auth_unavailable = "auth.unavailable"
-                                case service_unavailable = "service.unavailable"
-                            }
-                            public var code: Operations.GetV1DiscoveryEnrichment.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryEnrichment.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryEnrichment.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryEnrichment.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryEnrichment.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryEnrichment.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryEnrichment.Output.ServiceUnavailable.Body
-                public init(body: Operations.GetV1DiscoveryEnrichment.Output.ServiceUnavailable.Body) {
-                    self.body = body
-                }
-            }
-            case serviceUnavailable(Operations.GetV1DiscoveryEnrichment.Output.ServiceUnavailable)
-            public var serviceUnavailable: Operations.GetV1DiscoveryEnrichment.Output.ServiceUnavailable {
-                get throws {
-                    switch self {
-                    case let .serviceUnavailable(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "serviceUnavailable",
-                            response: self
-                        )
-                    }
-                }
-            }
-            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
-        }
-        @frozen public enum AcceptableContentType: AcceptableProtocol {
-            case json
-            case applicationProblemJson
-            case other(Swift.String)
-            public init?(rawValue: Swift.String) {
-                switch rawValue.lowercased() {
-                case "application/json":
-                    self = .json
-                case "application/problem+json":
-                    self = .applicationProblemJson
-                default:
-                    self = .other(rawValue)
-                }
-            }
-            public var rawValue: Swift.String {
-                switch self {
-                case let .other(string):
-                    return string
-                case .json:
-                    return "application/json"
-                case .applicationProblemJson:
-                    return "application/problem+json"
-                }
-            }
-            public static var allCases: [Self] {
-                [
-                    .json,
-                    .applicationProblemJson
-                ]
-            }
-        }
-    }
-    public enum GetV1DiscoveryEnrichmentDeezer {
-        public static let id: Swift.String = "get/v1/discovery/enrichment/deezer"
-        public struct Input: Sendable, Hashable {
-            public struct Query: Sendable, Hashable {
-                public var kind: Swift.String
-                public var subtitle: Swift.String?
-                public var title: Swift.String
-                public init(
-                    kind: Swift.String,
-                    subtitle: Swift.String? = nil,
-                    title: Swift.String
-                ) {
-                    self.kind = kind
-                    self.subtitle = subtitle
-                    self.title = title
-                }
-            }
-            public var query: Operations.GetV1DiscoveryEnrichmentDeezer.Input.Query
-            public struct Headers: Sendable, Hashable {
-                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1DiscoveryEnrichmentDeezer.AcceptableContentType>]
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1DiscoveryEnrichmentDeezer.AcceptableContentType>] = .defaultValues()) {
-                    self.accept = accept
-                }
-            }
-            public var headers: Operations.GetV1DiscoveryEnrichmentDeezer.Input.Headers
-            public init(
-                query: Operations.GetV1DiscoveryEnrichmentDeezer.Input.Query,
-                headers: Operations.GetV1DiscoveryEnrichmentDeezer.Input.Headers = .init()
-            ) {
-                self.query = query
-                self.headers = headers
-            }
-        }
-        @frozen public enum Output: Sendable, Hashable {
-            public struct Ok: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    case json(Components.Schemas.DeezerEnrichmentResponseDTO)
-                    public var json: Components.Schemas.DeezerEnrichmentResponseDTO {
-                        get throws {
-                            switch self {
-                            case let .json(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryEnrichmentDeezer.Output.Ok.Body
-                public init(body: Operations.GetV1DiscoveryEnrichmentDeezer.Output.Ok.Body) {
-                    self.body = body
-                }
-            }
-            case ok(Operations.GetV1DiscoveryEnrichmentDeezer.Output.Ok)
-            public var ok: Operations.GetV1DiscoveryEnrichmentDeezer.Output.Ok {
-                get throws {
-                    switch self {
-                    case let .ok(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "ok",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct BadRequest: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_invalidKind = "discovery.invalid_kind"
-                                case search_invalidKind = "search.invalid_kind"
-                                case discovery_invalidParam = "discovery.invalid_param"
-                                case search_invalidParam = "search.invalid_param"
-                            }
-                            public var code: Operations.GetV1DiscoveryEnrichmentDeezer.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryEnrichmentDeezer.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryEnrichmentDeezer.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryEnrichmentDeezer.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryEnrichmentDeezer.Output.BadRequest.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryEnrichmentDeezer.Output.BadRequest.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryEnrichmentDeezer.Output.BadRequest.Body
-                public init(body: Operations.GetV1DiscoveryEnrichmentDeezer.Output.BadRequest.Body) {
-                    self.body = body
-                }
-            }
-            case badRequest(Operations.GetV1DiscoveryEnrichmentDeezer.Output.BadRequest)
-            public var badRequest: Operations.GetV1DiscoveryEnrichmentDeezer.Output.BadRequest {
-                get throws {
-                    switch self {
-                    case let .badRequest(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "badRequest",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct Unauthorized: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_tokenMissing = "auth.token_missing"
-                                case auth_tokenMalformed = "auth.token_malformed"
-                                case auth_tokenInvalid = "auth.token_invalid"
-                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
-                                case auth_tokenExpired = "auth.token_expired"
-                                case auth_tokenRevoked = "auth.token_revoked"
-                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
-                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
-                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
-                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
-                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
-                            }
-                            public var code: Operations.GetV1DiscoveryEnrichmentDeezer.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryEnrichmentDeezer.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryEnrichmentDeezer.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryEnrichmentDeezer.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryEnrichmentDeezer.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryEnrichmentDeezer.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryEnrichmentDeezer.Output.Unauthorized.Body
-                public init(body: Operations.GetV1DiscoveryEnrichmentDeezer.Output.Unauthorized.Body) {
-                    self.body = body
-                }
-            }
-            case unauthorized(Operations.GetV1DiscoveryEnrichmentDeezer.Output.Unauthorized)
-            public var unauthorized: Operations.GetV1DiscoveryEnrichmentDeezer.Output.Unauthorized {
-                get throws {
-                    switch self {
-                    case let .unauthorized(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "unauthorized",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct TooManyRequests: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_rateLimited = "discovery.rate_limited"
-                                case search_rateLimited = "search.rate_limited"
-                                case auth_throttled = "auth.throttled"
-                            }
-                            public var code: Operations.GetV1DiscoveryEnrichmentDeezer.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryEnrichmentDeezer.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryEnrichmentDeezer.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryEnrichmentDeezer.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryEnrichmentDeezer.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryEnrichmentDeezer.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryEnrichmentDeezer.Output.TooManyRequests.Body
-                public init(body: Operations.GetV1DiscoveryEnrichmentDeezer.Output.TooManyRequests.Body) {
-                    self.body = body
-                }
-            }
-            case tooManyRequests(Operations.GetV1DiscoveryEnrichmentDeezer.Output.TooManyRequests)
-            public var tooManyRequests: Operations.GetV1DiscoveryEnrichmentDeezer.Output.TooManyRequests {
-                get throws {
-                    switch self {
-                    case let .tooManyRequests(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "tooManyRequests",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct InternalServerError: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case _internal = "internal"
-                            }
-                            public var code: Operations.GetV1DiscoveryEnrichmentDeezer.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryEnrichmentDeezer.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryEnrichmentDeezer.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryEnrichmentDeezer.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryEnrichmentDeezer.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryEnrichmentDeezer.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryEnrichmentDeezer.Output.InternalServerError.Body
-                public init(body: Operations.GetV1DiscoveryEnrichmentDeezer.Output.InternalServerError.Body) {
-                    self.body = body
-                }
-            }
-            case internalServerError(Operations.GetV1DiscoveryEnrichmentDeezer.Output.InternalServerError)
-            public var internalServerError: Operations.GetV1DiscoveryEnrichmentDeezer.Output.InternalServerError {
-                get throws {
-                    switch self {
-                    case let .internalServerError(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "internalServerError",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct ServiceUnavailable: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case enrichmentUnavailable = "enrichment_unavailable"
-                                case auth_unavailable = "auth.unavailable"
-                                case service_unavailable = "service.unavailable"
-                            }
-                            public var code: Operations.GetV1DiscoveryEnrichmentDeezer.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryEnrichmentDeezer.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryEnrichmentDeezer.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryEnrichmentDeezer.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryEnrichmentDeezer.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryEnrichmentDeezer.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryEnrichmentDeezer.Output.ServiceUnavailable.Body
-                public init(body: Operations.GetV1DiscoveryEnrichmentDeezer.Output.ServiceUnavailable.Body) {
-                    self.body = body
-                }
-            }
-            case serviceUnavailable(Operations.GetV1DiscoveryEnrichmentDeezer.Output.ServiceUnavailable)
-            public var serviceUnavailable: Operations.GetV1DiscoveryEnrichmentDeezer.Output.ServiceUnavailable {
-                get throws {
-                    switch self {
-                    case let .serviceUnavailable(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "serviceUnavailable",
-                            response: self
-                        )
-                    }
-                }
-            }
-            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
-        }
-        @frozen public enum AcceptableContentType: AcceptableProtocol {
-            case json
-            case applicationProblemJson
-            case other(Swift.String)
-            public init?(rawValue: Swift.String) {
-                switch rawValue.lowercased() {
-                case "application/json":
-                    self = .json
-                case "application/problem+json":
-                    self = .applicationProblemJson
-                default:
-                    self = .other(rawValue)
-                }
-            }
-            public var rawValue: Swift.String {
-                switch self {
-                case let .other(string):
-                    return string
-                case .json:
-                    return "application/json"
-                case .applicationProblemJson:
-                    return "application/problem+json"
-                }
-            }
-            public static var allCases: [Self] {
-                [
-                    .json,
-                    .applicationProblemJson
-                ]
-            }
-        }
-    }
-    public enum PostV1DiscoveryEvents {
-        public static let id: Swift.String = "post/v1/discovery/events"
-        public struct Input: Sendable, Hashable {
-            public struct Headers: Sendable, Hashable {
-                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.PostV1DiscoveryEvents.AcceptableContentType>]
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.PostV1DiscoveryEvents.AcceptableContentType>] = .defaultValues()) {
-                    self.accept = accept
-                }
-            }
-            public var headers: Operations.PostV1DiscoveryEvents.Input.Headers
-            @frozen public enum Body: Sendable, Hashable {
-                case json(Components.Schemas.DiscoveryEventRequest)
-            }
-            public var body: Operations.PostV1DiscoveryEvents.Input.Body
-            public init(
-                headers: Operations.PostV1DiscoveryEvents.Input.Headers = .init(),
-                body: Operations.PostV1DiscoveryEvents.Input.Body
-            ) {
-                self.headers = headers
-                self.body = body
-            }
-        }
-        @frozen public enum Output: Sendable, Hashable {
-            public struct NoContent: Sendable, Hashable {
-                public init() {}
-            }
-            case noContent(Operations.PostV1DiscoveryEvents.Output.NoContent)
-            public static var noContent: Self {
-                .noContent(.init())
-            }
-            public var noContent: Operations.PostV1DiscoveryEvents.Output.NoContent {
-                get throws {
-                    switch self {
-                    case let .noContent(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "noContent",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct BadRequest: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_invalidBody = "discovery.invalid_body"
-                                case search_invalidBody = "search.invalid_body"
-                                case discovery_invalidEventType = "discovery.invalid_event_type"
-                                case search_invalidEventType = "search.invalid_event_type"
-                                case discovery_invalidEvent = "discovery.invalid_event"
-                                case search_invalidEvent = "search.invalid_event"
-                            }
-                            public var code: Operations.PostV1DiscoveryEvents.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.PostV1DiscoveryEvents.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.PostV1DiscoveryEvents.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.PostV1DiscoveryEvents.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.PostV1DiscoveryEvents.Output.BadRequest.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.PostV1DiscoveryEvents.Output.BadRequest.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.PostV1DiscoveryEvents.Output.BadRequest.Body
-                public init(body: Operations.PostV1DiscoveryEvents.Output.BadRequest.Body) {
-                    self.body = body
-                }
-            }
-            case badRequest(Operations.PostV1DiscoveryEvents.Output.BadRequest)
-            public var badRequest: Operations.PostV1DiscoveryEvents.Output.BadRequest {
-                get throws {
-                    switch self {
-                    case let .badRequest(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "badRequest",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct Unauthorized: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_tokenMissing = "auth.token_missing"
-                                case auth_tokenMalformed = "auth.token_malformed"
-                                case auth_tokenInvalid = "auth.token_invalid"
-                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
-                                case auth_tokenExpired = "auth.token_expired"
-                                case auth_tokenRevoked = "auth.token_revoked"
-                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
-                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
-                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
-                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
-                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
-                            }
-                            public var code: Operations.PostV1DiscoveryEvents.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.PostV1DiscoveryEvents.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.PostV1DiscoveryEvents.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.PostV1DiscoveryEvents.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.PostV1DiscoveryEvents.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.PostV1DiscoveryEvents.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.PostV1DiscoveryEvents.Output.Unauthorized.Body
-                public init(body: Operations.PostV1DiscoveryEvents.Output.Unauthorized.Body) {
-                    self.body = body
-                }
-            }
-            case unauthorized(Operations.PostV1DiscoveryEvents.Output.Unauthorized)
-            public var unauthorized: Operations.PostV1DiscoveryEvents.Output.Unauthorized {
-                get throws {
-                    switch self {
-                    case let .unauthorized(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "unauthorized",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct ContentTooLarge: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case request_tooLarge = "request.too_large"
-                            }
-                            public var code: Operations.PostV1DiscoveryEvents.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.PostV1DiscoveryEvents.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.PostV1DiscoveryEvents.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.PostV1DiscoveryEvents.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.PostV1DiscoveryEvents.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.PostV1DiscoveryEvents.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.PostV1DiscoveryEvents.Output.ContentTooLarge.Body
-                public init(body: Operations.PostV1DiscoveryEvents.Output.ContentTooLarge.Body) {
-                    self.body = body
-                }
-            }
-            case contentTooLarge(Operations.PostV1DiscoveryEvents.Output.ContentTooLarge)
-            public var contentTooLarge: Operations.PostV1DiscoveryEvents.Output.ContentTooLarge {
-                get throws {
-                    switch self {
-                    case let .contentTooLarge(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "contentTooLarge",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct TooManyRequests: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_rateLimited = "discovery.rate_limited"
-                                case search_rateLimited = "search.rate_limited"
-                                case auth_throttled = "auth.throttled"
-                            }
-                            public var code: Operations.PostV1DiscoveryEvents.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.PostV1DiscoveryEvents.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.PostV1DiscoveryEvents.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.PostV1DiscoveryEvents.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.PostV1DiscoveryEvents.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.PostV1DiscoveryEvents.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.PostV1DiscoveryEvents.Output.TooManyRequests.Body
-                public init(body: Operations.PostV1DiscoveryEvents.Output.TooManyRequests.Body) {
-                    self.body = body
-                }
-            }
-            case tooManyRequests(Operations.PostV1DiscoveryEvents.Output.TooManyRequests)
-            public var tooManyRequests: Operations.PostV1DiscoveryEvents.Output.TooManyRequests {
-                get throws {
-                    switch self {
-                    case let .tooManyRequests(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "tooManyRequests",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct InternalServerError: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case _internal = "internal"
-                            }
-                            public var code: Operations.PostV1DiscoveryEvents.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.PostV1DiscoveryEvents.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.PostV1DiscoveryEvents.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.PostV1DiscoveryEvents.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.PostV1DiscoveryEvents.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.PostV1DiscoveryEvents.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.PostV1DiscoveryEvents.Output.InternalServerError.Body
-                public init(body: Operations.PostV1DiscoveryEvents.Output.InternalServerError.Body) {
-                    self.body = body
-                }
-            }
-            case internalServerError(Operations.PostV1DiscoveryEvents.Output.InternalServerError)
-            public var internalServerError: Operations.PostV1DiscoveryEvents.Output.InternalServerError {
-                get throws {
-                    switch self {
-                    case let .internalServerError(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "internalServerError",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct ServiceUnavailable: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_unavailable = "auth.unavailable"
-                                case service_unavailable = "service.unavailable"
-                            }
-                            public var code: Operations.PostV1DiscoveryEvents.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.PostV1DiscoveryEvents.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.PostV1DiscoveryEvents.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.PostV1DiscoveryEvents.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.PostV1DiscoveryEvents.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.PostV1DiscoveryEvents.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.PostV1DiscoveryEvents.Output.ServiceUnavailable.Body
-                public init(body: Operations.PostV1DiscoveryEvents.Output.ServiceUnavailable.Body) {
-                    self.body = body
-                }
-            }
-            case serviceUnavailable(Operations.PostV1DiscoveryEvents.Output.ServiceUnavailable)
-            public var serviceUnavailable: Operations.PostV1DiscoveryEvents.Output.ServiceUnavailable {
-                get throws {
-                    switch self {
-                    case let .serviceUnavailable(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "serviceUnavailable",
-                            response: self
-                        )
-                    }
-                }
-            }
-            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
-        }
-        @frozen public enum AcceptableContentType: AcceptableProtocol {
-            case applicationProblemJson
-            case other(Swift.String)
-            public init?(rawValue: Swift.String) {
-                switch rawValue.lowercased() {
-                case "application/problem+json":
-                    self = .applicationProblemJson
-                default:
-                    self = .other(rawValue)
-                }
-            }
-            public var rawValue: Swift.String {
-                switch self {
-                case let .other(string):
-                    return string
-                case .applicationProblemJson:
-                    return "application/problem+json"
-                }
-            }
-            public static var allCases: [Self] {
-                [
-                    .applicationProblemJson
-                ]
-            }
-        }
-    }
-    public enum GetV1DiscoveryFavorites {
-        public static let id: Swift.String = "get/v1/discovery/favorites"
-        public struct Input: Sendable, Hashable {
-            public struct Headers: Sendable, Hashable {
-                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1DiscoveryFavorites.AcceptableContentType>]
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1DiscoveryFavorites.AcceptableContentType>] = .defaultValues()) {
-                    self.accept = accept
-                }
-            }
-            public var headers: Operations.GetV1DiscoveryFavorites.Input.Headers
-            public init(headers: Operations.GetV1DiscoveryFavorites.Input.Headers = .init()) {
-                self.headers = headers
-            }
-        }
-        @frozen public enum Output: Sendable, Hashable {
-            public struct Ok: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    case json(Components.Schemas.FavoritesResponse)
-                    public var json: Components.Schemas.FavoritesResponse {
-                        get throws {
-                            switch self {
-                            case let .json(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryFavorites.Output.Ok.Body
-                public init(body: Operations.GetV1DiscoveryFavorites.Output.Ok.Body) {
-                    self.body = body
-                }
-            }
-            case ok(Operations.GetV1DiscoveryFavorites.Output.Ok)
-            public var ok: Operations.GetV1DiscoveryFavorites.Output.Ok {
-                get throws {
-                    switch self {
-                    case let .ok(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "ok",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct Unauthorized: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_tokenMissing = "auth.token_missing"
-                                case auth_tokenMalformed = "auth.token_malformed"
-                                case auth_tokenInvalid = "auth.token_invalid"
-                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
-                                case auth_tokenExpired = "auth.token_expired"
-                                case auth_tokenRevoked = "auth.token_revoked"
-                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
-                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
-                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
-                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
-                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
-                            }
-                            public var code: Operations.GetV1DiscoveryFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryFavorites.Output.Unauthorized.Body
-                public init(body: Operations.GetV1DiscoveryFavorites.Output.Unauthorized.Body) {
-                    self.body = body
-                }
-            }
-            case unauthorized(Operations.GetV1DiscoveryFavorites.Output.Unauthorized)
-            public var unauthorized: Operations.GetV1DiscoveryFavorites.Output.Unauthorized {
-                get throws {
-                    switch self {
-                    case let .unauthorized(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "unauthorized",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct TooManyRequests: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_rateLimited = "discovery.rate_limited"
-                                case search_rateLimited = "search.rate_limited"
-                                case auth_throttled = "auth.throttled"
-                            }
-                            public var code: Operations.GetV1DiscoveryFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryFavorites.Output.TooManyRequests.Body
-                public init(body: Operations.GetV1DiscoveryFavorites.Output.TooManyRequests.Body) {
-                    self.body = body
-                }
-            }
-            case tooManyRequests(Operations.GetV1DiscoveryFavorites.Output.TooManyRequests)
-            public var tooManyRequests: Operations.GetV1DiscoveryFavorites.Output.TooManyRequests {
-                get throws {
-                    switch self {
-                    case let .tooManyRequests(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "tooManyRequests",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct InternalServerError: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case _internal = "internal"
-                            }
-                            public var code: Operations.GetV1DiscoveryFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryFavorites.Output.InternalServerError.Body
-                public init(body: Operations.GetV1DiscoveryFavorites.Output.InternalServerError.Body) {
-                    self.body = body
-                }
-            }
-            case internalServerError(Operations.GetV1DiscoveryFavorites.Output.InternalServerError)
-            public var internalServerError: Operations.GetV1DiscoveryFavorites.Output.InternalServerError {
-                get throws {
-                    switch self {
-                    case let .internalServerError(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "internalServerError",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct ServiceUnavailable: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_unavailable = "auth.unavailable"
-                                case service_unavailable = "service.unavailable"
-                            }
-                            public var code: Operations.GetV1DiscoveryFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryFavorites.Output.ServiceUnavailable.Body
-                public init(body: Operations.GetV1DiscoveryFavorites.Output.ServiceUnavailable.Body) {
-                    self.body = body
-                }
-            }
-            case serviceUnavailable(Operations.GetV1DiscoveryFavorites.Output.ServiceUnavailable)
-            public var serviceUnavailable: Operations.GetV1DiscoveryFavorites.Output.ServiceUnavailable {
-                get throws {
-                    switch self {
-                    case let .serviceUnavailable(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "serviceUnavailable",
-                            response: self
-                        )
-                    }
-                }
-            }
-            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
-        }
-        @frozen public enum AcceptableContentType: AcceptableProtocol {
-            case json
-            case applicationProblemJson
-            case other(Swift.String)
-            public init?(rawValue: Swift.String) {
-                switch rawValue.lowercased() {
-                case "application/json":
-                    self = .json
-                case "application/problem+json":
-                    self = .applicationProblemJson
-                default:
-                    self = .other(rawValue)
-                }
-            }
-            public var rawValue: Swift.String {
-                switch self {
-                case let .other(string):
-                    return string
-                case .json:
-                    return "application/json"
-                case .applicationProblemJson:
-                    return "application/problem+json"
-                }
-            }
-            public static var allCases: [Self] {
-                [
-                    .json,
-                    .applicationProblemJson
-                ]
-            }
-        }
-    }
-    public enum PutV1DiscoveryFavorites {
-        public static let id: Swift.String = "put/v1/discovery/favorites"
-        public struct Input: Sendable, Hashable {
-            public struct Headers: Sendable, Hashable {
-                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.PutV1DiscoveryFavorites.AcceptableContentType>]
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.PutV1DiscoveryFavorites.AcceptableContentType>] = .defaultValues()) {
-                    self.accept = accept
-                }
-            }
-            public var headers: Operations.PutV1DiscoveryFavorites.Input.Headers
-            @frozen public enum Body: Sendable, Hashable {
-                case json(Components.Schemas.FavoriteRequest)
-            }
-            public var body: Operations.PutV1DiscoveryFavorites.Input.Body
-            public init(
-                headers: Operations.PutV1DiscoveryFavorites.Input.Headers = .init(),
-                body: Operations.PutV1DiscoveryFavorites.Input.Body
-            ) {
-                self.headers = headers
-                self.body = body
-            }
-        }
-        @frozen public enum Output: Sendable, Hashable {
-            public struct Ok: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    case json(Components.Schemas.FavoriteDTO)
-                    public var json: Components.Schemas.FavoriteDTO {
-                        get throws {
-                            switch self {
-                            case let .json(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.PutV1DiscoveryFavorites.Output.Ok.Body
-                public init(body: Operations.PutV1DiscoveryFavorites.Output.Ok.Body) {
-                    self.body = body
-                }
-            }
-            case ok(Operations.PutV1DiscoveryFavorites.Output.Ok)
-            public var ok: Operations.PutV1DiscoveryFavorites.Output.Ok {
-                get throws {
-                    switch self {
-                    case let .ok(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "ok",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct BadRequest: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_invalidBody = "discovery.invalid_body"
-                                case search_invalidBody = "search.invalid_body"
-                                case discovery_invalidKind = "discovery.invalid_kind"
-                                case search_invalidKind = "search.invalid_kind"
-                                case discovery_invalidParam = "discovery.invalid_param"
-                                case search_invalidParam = "search.invalid_param"
-                                case discovery_invalidFavorite = "discovery.invalid_favorite"
-                                case search_invalidFavorite = "search.invalid_favorite"
-                            }
-                            public var code: Operations.PutV1DiscoveryFavorites.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.PutV1DiscoveryFavorites.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.PutV1DiscoveryFavorites.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.PutV1DiscoveryFavorites.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.PutV1DiscoveryFavorites.Output.BadRequest.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.PutV1DiscoveryFavorites.Output.BadRequest.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.PutV1DiscoveryFavorites.Output.BadRequest.Body
-                public init(body: Operations.PutV1DiscoveryFavorites.Output.BadRequest.Body) {
-                    self.body = body
-                }
-            }
-            case badRequest(Operations.PutV1DiscoveryFavorites.Output.BadRequest)
-            public var badRequest: Operations.PutV1DiscoveryFavorites.Output.BadRequest {
-                get throws {
-                    switch self {
-                    case let .badRequest(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "badRequest",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct Unauthorized: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_tokenMissing = "auth.token_missing"
-                                case auth_tokenMalformed = "auth.token_malformed"
-                                case auth_tokenInvalid = "auth.token_invalid"
-                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
-                                case auth_tokenExpired = "auth.token_expired"
-                                case auth_tokenRevoked = "auth.token_revoked"
-                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
-                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
-                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
-                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
-                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
-                            }
-                            public var code: Operations.PutV1DiscoveryFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.PutV1DiscoveryFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.PutV1DiscoveryFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.PutV1DiscoveryFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.PutV1DiscoveryFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.PutV1DiscoveryFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.PutV1DiscoveryFavorites.Output.Unauthorized.Body
-                public init(body: Operations.PutV1DiscoveryFavorites.Output.Unauthorized.Body) {
-                    self.body = body
-                }
-            }
-            case unauthorized(Operations.PutV1DiscoveryFavorites.Output.Unauthorized)
-            public var unauthorized: Operations.PutV1DiscoveryFavorites.Output.Unauthorized {
-                get throws {
-                    switch self {
-                    case let .unauthorized(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "unauthorized",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct Conflict: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_favoritesFull = "discovery.favorites_full"
-                                case search_favoritesFull = "search.favorites_full"
-                            }
-                            public var code: Operations.PutV1DiscoveryFavorites.Output.Conflict.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.PutV1DiscoveryFavorites.Output.Conflict.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.PutV1DiscoveryFavorites.Output.Conflict.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.PutV1DiscoveryFavorites.Output.Conflict.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.PutV1DiscoveryFavorites.Output.Conflict.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.PutV1DiscoveryFavorites.Output.Conflict.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.PutV1DiscoveryFavorites.Output.Conflict.Body
-                public init(body: Operations.PutV1DiscoveryFavorites.Output.Conflict.Body) {
-                    self.body = body
-                }
-            }
-            case conflict(Operations.PutV1DiscoveryFavorites.Output.Conflict)
-            public var conflict: Operations.PutV1DiscoveryFavorites.Output.Conflict {
-                get throws {
-                    switch self {
-                    case let .conflict(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "conflict",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct ContentTooLarge: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case request_tooLarge = "request.too_large"
-                            }
-                            public var code: Operations.PutV1DiscoveryFavorites.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.PutV1DiscoveryFavorites.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.PutV1DiscoveryFavorites.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.PutV1DiscoveryFavorites.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.PutV1DiscoveryFavorites.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.PutV1DiscoveryFavorites.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.PutV1DiscoveryFavorites.Output.ContentTooLarge.Body
-                public init(body: Operations.PutV1DiscoveryFavorites.Output.ContentTooLarge.Body) {
-                    self.body = body
-                }
-            }
-            case contentTooLarge(Operations.PutV1DiscoveryFavorites.Output.ContentTooLarge)
-            public var contentTooLarge: Operations.PutV1DiscoveryFavorites.Output.ContentTooLarge {
-                get throws {
-                    switch self {
-                    case let .contentTooLarge(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "contentTooLarge",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct TooManyRequests: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_rateLimited = "discovery.rate_limited"
-                                case search_rateLimited = "search.rate_limited"
-                                case auth_throttled = "auth.throttled"
-                            }
-                            public var code: Operations.PutV1DiscoveryFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.PutV1DiscoveryFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.PutV1DiscoveryFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.PutV1DiscoveryFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.PutV1DiscoveryFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.PutV1DiscoveryFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.PutV1DiscoveryFavorites.Output.TooManyRequests.Body
-                public init(body: Operations.PutV1DiscoveryFavorites.Output.TooManyRequests.Body) {
-                    self.body = body
-                }
-            }
-            case tooManyRequests(Operations.PutV1DiscoveryFavorites.Output.TooManyRequests)
-            public var tooManyRequests: Operations.PutV1DiscoveryFavorites.Output.TooManyRequests {
-                get throws {
-                    switch self {
-                    case let .tooManyRequests(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "tooManyRequests",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct InternalServerError: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case _internal = "internal"
-                            }
-                            public var code: Operations.PutV1DiscoveryFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.PutV1DiscoveryFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.PutV1DiscoveryFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.PutV1DiscoveryFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.PutV1DiscoveryFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.PutV1DiscoveryFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.PutV1DiscoveryFavorites.Output.InternalServerError.Body
-                public init(body: Operations.PutV1DiscoveryFavorites.Output.InternalServerError.Body) {
-                    self.body = body
-                }
-            }
-            case internalServerError(Operations.PutV1DiscoveryFavorites.Output.InternalServerError)
-            public var internalServerError: Operations.PutV1DiscoveryFavorites.Output.InternalServerError {
-                get throws {
-                    switch self {
-                    case let .internalServerError(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "internalServerError",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct ServiceUnavailable: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_unavailable = "auth.unavailable"
-                                case service_unavailable = "service.unavailable"
-                            }
-                            public var code: Operations.PutV1DiscoveryFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.PutV1DiscoveryFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.PutV1DiscoveryFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.PutV1DiscoveryFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.PutV1DiscoveryFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.PutV1DiscoveryFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.PutV1DiscoveryFavorites.Output.ServiceUnavailable.Body
-                public init(body: Operations.PutV1DiscoveryFavorites.Output.ServiceUnavailable.Body) {
-                    self.body = body
-                }
-            }
-            case serviceUnavailable(Operations.PutV1DiscoveryFavorites.Output.ServiceUnavailable)
-            public var serviceUnavailable: Operations.PutV1DiscoveryFavorites.Output.ServiceUnavailable {
-                get throws {
-                    switch self {
-                    case let .serviceUnavailable(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "serviceUnavailable",
-                            response: self
-                        )
-                    }
-                }
-            }
-            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
-        }
-        @frozen public enum AcceptableContentType: AcceptableProtocol {
-            case json
-            case applicationProblemJson
-            case other(Swift.String)
-            public init?(rawValue: Swift.String) {
-                switch rawValue.lowercased() {
-                case "application/json":
-                    self = .json
-                case "application/problem+json":
-                    self = .applicationProblemJson
-                default:
-                    self = .other(rawValue)
-                }
-            }
-            public var rawValue: Swift.String {
-                switch self {
-                case let .other(string):
-                    return string
-                case .json:
-                    return "application/json"
-                case .applicationProblemJson:
-                    return "application/problem+json"
-                }
-            }
-            public static var allCases: [Self] {
-                [
-                    .json,
-                    .applicationProblemJson
-                ]
-            }
-        }
-    }
-    public enum DeleteV1DiscoveryFavorites {
-        public static let id: Swift.String = "delete/v1/discovery/favorites"
-        public struct Input: Sendable, Hashable {
-            public struct Headers: Sendable, Hashable {
-                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.DeleteV1DiscoveryFavorites.AcceptableContentType>]
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.DeleteV1DiscoveryFavorites.AcceptableContentType>] = .defaultValues()) {
-                    self.accept = accept
-                }
-            }
-            public var headers: Operations.DeleteV1DiscoveryFavorites.Input.Headers
-            @frozen public enum Body: Sendable, Hashable {
-                case json(Components.Schemas.FavoriteRequest)
-            }
-            public var body: Operations.DeleteV1DiscoveryFavorites.Input.Body
-            public init(
-                headers: Operations.DeleteV1DiscoveryFavorites.Input.Headers = .init(),
-                body: Operations.DeleteV1DiscoveryFavorites.Input.Body
-            ) {
-                self.headers = headers
-                self.body = body
-            }
-        }
-        @frozen public enum Output: Sendable, Hashable {
-            public struct NoContent: Sendable, Hashable {
-                public init() {}
-            }
-            case noContent(Operations.DeleteV1DiscoveryFavorites.Output.NoContent)
-            public static var noContent: Self {
-                .noContent(.init())
-            }
-            public var noContent: Operations.DeleteV1DiscoveryFavorites.Output.NoContent {
-                get throws {
-                    switch self {
-                    case let .noContent(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "noContent",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct BadRequest: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_invalidBody = "discovery.invalid_body"
-                                case search_invalidBody = "search.invalid_body"
-                                case discovery_invalidKind = "discovery.invalid_kind"
-                                case search_invalidKind = "search.invalid_kind"
-                                case discovery_invalidParam = "discovery.invalid_param"
-                                case search_invalidParam = "search.invalid_param"
-                                case discovery_invalidFavorite = "discovery.invalid_favorite"
-                                case search_invalidFavorite = "search.invalid_favorite"
-                            }
-                            public var code: Operations.DeleteV1DiscoveryFavorites.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.DeleteV1DiscoveryFavorites.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.DeleteV1DiscoveryFavorites.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.DeleteV1DiscoveryFavorites.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.DeleteV1DiscoveryFavorites.Output.BadRequest.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.DeleteV1DiscoveryFavorites.Output.BadRequest.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.DeleteV1DiscoveryFavorites.Output.BadRequest.Body
-                public init(body: Operations.DeleteV1DiscoveryFavorites.Output.BadRequest.Body) {
-                    self.body = body
-                }
-            }
-            case badRequest(Operations.DeleteV1DiscoveryFavorites.Output.BadRequest)
-            public var badRequest: Operations.DeleteV1DiscoveryFavorites.Output.BadRequest {
-                get throws {
-                    switch self {
-                    case let .badRequest(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "badRequest",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct Unauthorized: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_tokenMissing = "auth.token_missing"
-                                case auth_tokenMalformed = "auth.token_malformed"
-                                case auth_tokenInvalid = "auth.token_invalid"
-                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
-                                case auth_tokenExpired = "auth.token_expired"
-                                case auth_tokenRevoked = "auth.token_revoked"
-                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
-                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
-                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
-                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
-                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
-                            }
-                            public var code: Operations.DeleteV1DiscoveryFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.DeleteV1DiscoveryFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.DeleteV1DiscoveryFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.DeleteV1DiscoveryFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.DeleteV1DiscoveryFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.DeleteV1DiscoveryFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.DeleteV1DiscoveryFavorites.Output.Unauthorized.Body
-                public init(body: Operations.DeleteV1DiscoveryFavorites.Output.Unauthorized.Body) {
-                    self.body = body
-                }
-            }
-            case unauthorized(Operations.DeleteV1DiscoveryFavorites.Output.Unauthorized)
-            public var unauthorized: Operations.DeleteV1DiscoveryFavorites.Output.Unauthorized {
-                get throws {
-                    switch self {
-                    case let .unauthorized(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "unauthorized",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct ContentTooLarge: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case request_tooLarge = "request.too_large"
-                            }
-                            public var code: Operations.DeleteV1DiscoveryFavorites.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.DeleteV1DiscoveryFavorites.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.DeleteV1DiscoveryFavorites.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.DeleteV1DiscoveryFavorites.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.DeleteV1DiscoveryFavorites.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.DeleteV1DiscoveryFavorites.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.DeleteV1DiscoveryFavorites.Output.ContentTooLarge.Body
-                public init(body: Operations.DeleteV1DiscoveryFavorites.Output.ContentTooLarge.Body) {
-                    self.body = body
-                }
-            }
-            case contentTooLarge(Operations.DeleteV1DiscoveryFavorites.Output.ContentTooLarge)
-            public var contentTooLarge: Operations.DeleteV1DiscoveryFavorites.Output.ContentTooLarge {
-                get throws {
-                    switch self {
-                    case let .contentTooLarge(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "contentTooLarge",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct TooManyRequests: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_rateLimited = "discovery.rate_limited"
-                                case search_rateLimited = "search.rate_limited"
-                                case auth_throttled = "auth.throttled"
-                            }
-                            public var code: Operations.DeleteV1DiscoveryFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.DeleteV1DiscoveryFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.DeleteV1DiscoveryFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.DeleteV1DiscoveryFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.DeleteV1DiscoveryFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.DeleteV1DiscoveryFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.DeleteV1DiscoveryFavorites.Output.TooManyRequests.Body
-                public init(body: Operations.DeleteV1DiscoveryFavorites.Output.TooManyRequests.Body) {
-                    self.body = body
-                }
-            }
-            case tooManyRequests(Operations.DeleteV1DiscoveryFavorites.Output.TooManyRequests)
-            public var tooManyRequests: Operations.DeleteV1DiscoveryFavorites.Output.TooManyRequests {
-                get throws {
-                    switch self {
-                    case let .tooManyRequests(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "tooManyRequests",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct InternalServerError: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case _internal = "internal"
-                            }
-                            public var code: Operations.DeleteV1DiscoveryFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.DeleteV1DiscoveryFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.DeleteV1DiscoveryFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.DeleteV1DiscoveryFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.DeleteV1DiscoveryFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.DeleteV1DiscoveryFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.DeleteV1DiscoveryFavorites.Output.InternalServerError.Body
-                public init(body: Operations.DeleteV1DiscoveryFavorites.Output.InternalServerError.Body) {
-                    self.body = body
-                }
-            }
-            case internalServerError(Operations.DeleteV1DiscoveryFavorites.Output.InternalServerError)
-            public var internalServerError: Operations.DeleteV1DiscoveryFavorites.Output.InternalServerError {
-                get throws {
-                    switch self {
-                    case let .internalServerError(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "internalServerError",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct ServiceUnavailable: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_unavailable = "auth.unavailable"
-                                case service_unavailable = "service.unavailable"
-                            }
-                            public var code: Operations.DeleteV1DiscoveryFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.DeleteV1DiscoveryFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.DeleteV1DiscoveryFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.DeleteV1DiscoveryFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.DeleteV1DiscoveryFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.DeleteV1DiscoveryFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.DeleteV1DiscoveryFavorites.Output.ServiceUnavailable.Body
-                public init(body: Operations.DeleteV1DiscoveryFavorites.Output.ServiceUnavailable.Body) {
-                    self.body = body
-                }
-            }
-            case serviceUnavailable(Operations.DeleteV1DiscoveryFavorites.Output.ServiceUnavailable)
-            public var serviceUnavailable: Operations.DeleteV1DiscoveryFavorites.Output.ServiceUnavailable {
-                get throws {
-                    switch self {
-                    case let .serviceUnavailable(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "serviceUnavailable",
-                            response: self
-                        )
-                    }
-                }
-            }
-            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
-        }
-        @frozen public enum AcceptableContentType: AcceptableProtocol {
-            case applicationProblemJson
-            case other(Swift.String)
-            public init?(rawValue: Swift.String) {
-                switch rawValue.lowercased() {
-                case "application/problem+json":
-                    self = .applicationProblemJson
-                default:
-                    self = .other(rawValue)
-                }
-            }
-            public var rawValue: Swift.String {
-                switch self {
-                case let .other(string):
-                    return string
-                case .applicationProblemJson:
-                    return "application/problem+json"
-                }
-            }
-            public static var allCases: [Self] {
-                [
-                    .applicationProblemJson
-                ]
-            }
-        }
-    }
-    public enum GetV1DiscoveryLyrics {
-        public static let id: Swift.String = "get/v1/discovery/lyrics"
-        public struct Input: Sendable, Hashable {
-            public struct Query: Sendable, Hashable {
-                public var kind: Swift.String
-                public var subtitle: Swift.String?
-                public var title: Swift.String
-                public init(
-                    kind: Swift.String,
-                    subtitle: Swift.String? = nil,
-                    title: Swift.String
-                ) {
-                    self.kind = kind
-                    self.subtitle = subtitle
-                    self.title = title
-                }
-            }
-            public var query: Operations.GetV1DiscoveryLyrics.Input.Query
-            public struct Headers: Sendable, Hashable {
-                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1DiscoveryLyrics.AcceptableContentType>]
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1DiscoveryLyrics.AcceptableContentType>] = .defaultValues()) {
-                    self.accept = accept
-                }
-            }
-            public var headers: Operations.GetV1DiscoveryLyrics.Input.Headers
-            public init(
-                query: Operations.GetV1DiscoveryLyrics.Input.Query,
-                headers: Operations.GetV1DiscoveryLyrics.Input.Headers = .init()
-            ) {
-                self.query = query
-                self.headers = headers
-            }
-        }
-        @frozen public enum Output: Sendable, Hashable {
-            public struct Ok: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    case json(Components.Schemas.LyricsResponseDTO)
-                    public var json: Components.Schemas.LyricsResponseDTO {
-                        get throws {
-                            switch self {
-                            case let .json(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryLyrics.Output.Ok.Body
-                public init(body: Operations.GetV1DiscoveryLyrics.Output.Ok.Body) {
-                    self.body = body
-                }
-            }
-            case ok(Operations.GetV1DiscoveryLyrics.Output.Ok)
-            public var ok: Operations.GetV1DiscoveryLyrics.Output.Ok {
-                get throws {
-                    switch self {
-                    case let .ok(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "ok",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct BadRequest: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_invalidKind = "discovery.invalid_kind"
-                                case search_invalidKind = "search.invalid_kind"
-                                case discovery_invalidParam = "discovery.invalid_param"
-                                case search_invalidParam = "search.invalid_param"
-                            }
-                            public var code: Operations.GetV1DiscoveryLyrics.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryLyrics.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryLyrics.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryLyrics.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryLyrics.Output.BadRequest.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryLyrics.Output.BadRequest.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryLyrics.Output.BadRequest.Body
-                public init(body: Operations.GetV1DiscoveryLyrics.Output.BadRequest.Body) {
-                    self.body = body
-                }
-            }
-            case badRequest(Operations.GetV1DiscoveryLyrics.Output.BadRequest)
-            public var badRequest: Operations.GetV1DiscoveryLyrics.Output.BadRequest {
-                get throws {
-                    switch self {
-                    case let .badRequest(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "badRequest",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct Unauthorized: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_tokenMissing = "auth.token_missing"
-                                case auth_tokenMalformed = "auth.token_malformed"
-                                case auth_tokenInvalid = "auth.token_invalid"
-                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
-                                case auth_tokenExpired = "auth.token_expired"
-                                case auth_tokenRevoked = "auth.token_revoked"
-                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
-                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
-                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
-                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
-                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
-                            }
-                            public var code: Operations.GetV1DiscoveryLyrics.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryLyrics.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryLyrics.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryLyrics.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryLyrics.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryLyrics.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryLyrics.Output.Unauthorized.Body
-                public init(body: Operations.GetV1DiscoveryLyrics.Output.Unauthorized.Body) {
-                    self.body = body
-                }
-            }
-            case unauthorized(Operations.GetV1DiscoveryLyrics.Output.Unauthorized)
-            public var unauthorized: Operations.GetV1DiscoveryLyrics.Output.Unauthorized {
-                get throws {
-                    switch self {
-                    case let .unauthorized(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "unauthorized",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct TooManyRequests: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_rateLimited = "discovery.rate_limited"
-                                case search_rateLimited = "search.rate_limited"
-                                case auth_throttled = "auth.throttled"
-                            }
-                            public var code: Operations.GetV1DiscoveryLyrics.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryLyrics.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryLyrics.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryLyrics.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryLyrics.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryLyrics.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryLyrics.Output.TooManyRequests.Body
-                public init(body: Operations.GetV1DiscoveryLyrics.Output.TooManyRequests.Body) {
-                    self.body = body
-                }
-            }
-            case tooManyRequests(Operations.GetV1DiscoveryLyrics.Output.TooManyRequests)
-            public var tooManyRequests: Operations.GetV1DiscoveryLyrics.Output.TooManyRequests {
-                get throws {
-                    switch self {
-                    case let .tooManyRequests(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "tooManyRequests",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct InternalServerError: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case _internal = "internal"
-                            }
-                            public var code: Operations.GetV1DiscoveryLyrics.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryLyrics.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryLyrics.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryLyrics.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryLyrics.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryLyrics.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryLyrics.Output.InternalServerError.Body
-                public init(body: Operations.GetV1DiscoveryLyrics.Output.InternalServerError.Body) {
-                    self.body = body
-                }
-            }
-            case internalServerError(Operations.GetV1DiscoveryLyrics.Output.InternalServerError)
-            public var internalServerError: Operations.GetV1DiscoveryLyrics.Output.InternalServerError {
-                get throws {
-                    switch self {
-                    case let .internalServerError(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "internalServerError",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct ServiceUnavailable: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case enrichmentUnavailable = "enrichment_unavailable"
-                                case auth_unavailable = "auth.unavailable"
-                                case service_unavailable = "service.unavailable"
-                            }
-                            public var code: Operations.GetV1DiscoveryLyrics.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryLyrics.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryLyrics.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryLyrics.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryLyrics.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryLyrics.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryLyrics.Output.ServiceUnavailable.Body
-                public init(body: Operations.GetV1DiscoveryLyrics.Output.ServiceUnavailable.Body) {
-                    self.body = body
-                }
-            }
-            case serviceUnavailable(Operations.GetV1DiscoveryLyrics.Output.ServiceUnavailable)
-            public var serviceUnavailable: Operations.GetV1DiscoveryLyrics.Output.ServiceUnavailable {
-                get throws {
-                    switch self {
-                    case let .serviceUnavailable(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "serviceUnavailable",
-                            response: self
-                        )
-                    }
-                }
-            }
-            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
-        }
-        @frozen public enum AcceptableContentType: AcceptableProtocol {
-            case json
-            case applicationProblemJson
-            case other(Swift.String)
-            public init?(rawValue: Swift.String) {
-                switch rawValue.lowercased() {
-                case "application/json":
-                    self = .json
-                case "application/problem+json":
-                    self = .applicationProblemJson
-                default:
-                    self = .other(rawValue)
-                }
-            }
-            public var rawValue: Swift.String {
-                switch self {
-                case let .other(string):
-                    return string
-                case .json:
-                    return "application/json"
-                case .applicationProblemJson:
-                    return "application/problem+json"
-                }
-            }
-            public static var allCases: [Self] {
-                [
-                    .json,
-                    .applicationProblemJson
-                ]
-            }
-        }
-    }
-    public enum GetV1DiscoverySearch {
-        public static let id: Swift.String = "get/v1/discovery/search"
-        public struct Input: Sendable, Hashable {
-            public struct Query: Sendable, Hashable {
-                public var kinds: Swift.String?
-                public var limit: Swift.Int?
-                public var offset: Swift.Int?
-                public var q: Swift.String
-                public var saveHistory: Swift.String?
-                public var searchId: Swift.String?
-                public init(
-                    kinds: Swift.String? = nil,
-                    limit: Swift.Int? = nil,
-                    offset: Swift.Int? = nil,
-                    q: Swift.String,
-                    saveHistory: Swift.String? = nil,
-                    searchId: Swift.String? = nil
-                ) {
-                    self.kinds = kinds
-                    self.limit = limit
-                    self.offset = offset
-                    self.q = q
-                    self.saveHistory = saveHistory
-                    self.searchId = searchId
-                }
-            }
-            public var query: Operations.GetV1DiscoverySearch.Input.Query
-            public struct Headers: Sendable, Hashable {
-                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1DiscoverySearch.AcceptableContentType>]
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1DiscoverySearch.AcceptableContentType>] = .defaultValues()) {
-                    self.accept = accept
-                }
-            }
-            public var headers: Operations.GetV1DiscoverySearch.Input.Headers
-            public init(
-                query: Operations.GetV1DiscoverySearch.Input.Query,
-                headers: Operations.GetV1DiscoverySearch.Input.Headers = .init()
-            ) {
-                self.query = query
-                self.headers = headers
-            }
-        }
-        @frozen public enum Output: Sendable, Hashable {
-            public struct Ok: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    case json(Components.Schemas.DiscoverySearchResponse)
-                    public var json: Components.Schemas.DiscoverySearchResponse {
-                        get throws {
-                            switch self {
-                            case let .json(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoverySearch.Output.Ok.Body
-                public init(body: Operations.GetV1DiscoverySearch.Output.Ok.Body) {
-                    self.body = body
-                }
-            }
-            case ok(Operations.GetV1DiscoverySearch.Output.Ok)
-            public var ok: Operations.GetV1DiscoverySearch.Output.Ok {
-                get throws {
-                    switch self {
-                    case let .ok(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "ok",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct BadRequest: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_qRequired = "discovery.q_required"
-                                case search_qRequired = "search.q_required"
-                                case discovery_invalidParam = "discovery.invalid_param"
-                                case search_invalidParam = "search.invalid_param"
-                                case discovery_invalidKind = "discovery.invalid_kind"
-                                case search_invalidKind = "search.invalid_kind"
-                            }
-                            public var code: Operations.GetV1DiscoverySearch.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoverySearch.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoverySearch.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoverySearch.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoverySearch.Output.BadRequest.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoverySearch.Output.BadRequest.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoverySearch.Output.BadRequest.Body
-                public init(body: Operations.GetV1DiscoverySearch.Output.BadRequest.Body) {
-                    self.body = body
-                }
-            }
-            case badRequest(Operations.GetV1DiscoverySearch.Output.BadRequest)
-            public var badRequest: Operations.GetV1DiscoverySearch.Output.BadRequest {
-                get throws {
-                    switch self {
-                    case let .badRequest(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "badRequest",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct Unauthorized: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_tokenMissing = "auth.token_missing"
-                                case auth_tokenMalformed = "auth.token_malformed"
-                                case auth_tokenInvalid = "auth.token_invalid"
-                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
-                                case auth_tokenExpired = "auth.token_expired"
-                                case auth_tokenRevoked = "auth.token_revoked"
-                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
-                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
-                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
-                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
-                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
-                            }
-                            public var code: Operations.GetV1DiscoverySearch.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoverySearch.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoverySearch.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoverySearch.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoverySearch.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoverySearch.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoverySearch.Output.Unauthorized.Body
-                public init(body: Operations.GetV1DiscoverySearch.Output.Unauthorized.Body) {
-                    self.body = body
-                }
-            }
-            case unauthorized(Operations.GetV1DiscoverySearch.Output.Unauthorized)
-            public var unauthorized: Operations.GetV1DiscoverySearch.Output.Unauthorized {
-                get throws {
-                    switch self {
-                    case let .unauthorized(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "unauthorized",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct TooManyRequests: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_rateLimited = "discovery.rate_limited"
-                                case search_rateLimited = "search.rate_limited"
-                                case auth_throttled = "auth.throttled"
-                            }
-                            public var code: Operations.GetV1DiscoverySearch.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoverySearch.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoverySearch.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoverySearch.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoverySearch.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoverySearch.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoverySearch.Output.TooManyRequests.Body
-                public init(body: Operations.GetV1DiscoverySearch.Output.TooManyRequests.Body) {
-                    self.body = body
-                }
-            }
-            case tooManyRequests(Operations.GetV1DiscoverySearch.Output.TooManyRequests)
-            public var tooManyRequests: Operations.GetV1DiscoverySearch.Output.TooManyRequests {
-                get throws {
-                    switch self {
-                    case let .tooManyRequests(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "tooManyRequests",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct InternalServerError: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case _internal = "internal"
-                            }
-                            public var code: Operations.GetV1DiscoverySearch.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoverySearch.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoverySearch.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoverySearch.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoverySearch.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoverySearch.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoverySearch.Output.InternalServerError.Body
-                public init(body: Operations.GetV1DiscoverySearch.Output.InternalServerError.Body) {
-                    self.body = body
-                }
-            }
-            case internalServerError(Operations.GetV1DiscoverySearch.Output.InternalServerError)
-            public var internalServerError: Operations.GetV1DiscoverySearch.Output.InternalServerError {
-                get throws {
-                    switch self {
-                    case let .internalServerError(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "internalServerError",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct ServiceUnavailable: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_allProvidersFailed = "discovery.all_providers_failed"
-                                case search_allProvidersFailed = "search.all_providers_failed"
-                                case auth_unavailable = "auth.unavailable"
-                                case service_unavailable = "service.unavailable"
-                            }
-                            public var code: Operations.GetV1DiscoverySearch.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoverySearch.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoverySearch.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoverySearch.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoverySearch.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoverySearch.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoverySearch.Output.ServiceUnavailable.Body
-                public init(body: Operations.GetV1DiscoverySearch.Output.ServiceUnavailable.Body) {
-                    self.body = body
-                }
-            }
-            case serviceUnavailable(Operations.GetV1DiscoverySearch.Output.ServiceUnavailable)
-            public var serviceUnavailable: Operations.GetV1DiscoverySearch.Output.ServiceUnavailable {
-                get throws {
-                    switch self {
-                    case let .serviceUnavailable(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "serviceUnavailable",
-                            response: self
-                        )
-                    }
-                }
-            }
-            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
-        }
-        @frozen public enum AcceptableContentType: AcceptableProtocol {
-            case json
-            case applicationProblemJson
-            case other(Swift.String)
-            public init?(rawValue: Swift.String) {
-                switch rawValue.lowercased() {
-                case "application/json":
-                    self = .json
-                case "application/problem+json":
-                    self = .applicationProblemJson
-                default:
-                    self = .other(rawValue)
-                }
-            }
-            public var rawValue: Swift.String {
-                switch self {
-                case let .other(string):
-                    return string
-                case .json:
-                    return "application/json"
-                case .applicationProblemJson:
-                    return "application/problem+json"
-                }
-            }
-            public static var allCases: [Self] {
-                [
-                    .json,
-                    .applicationProblemJson
-                ]
-            }
-        }
-    }
-    public enum GetV1DiscoverySearchHistory {
-        public static let id: Swift.String = "get/v1/discovery/search-history"
-        public struct Input: Sendable, Hashable {
-            public struct Query: Sendable, Hashable {
-                public var limit: Swift.Int?
-                public init(limit: Swift.Int? = nil) {
-                    self.limit = limit
-                }
-            }
-            public var query: Operations.GetV1DiscoverySearchHistory.Input.Query
-            public struct Headers: Sendable, Hashable {
-                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1DiscoverySearchHistory.AcceptableContentType>]
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1DiscoverySearchHistory.AcceptableContentType>] = .defaultValues()) {
-                    self.accept = accept
-                }
-            }
-            public var headers: Operations.GetV1DiscoverySearchHistory.Input.Headers
-            public init(
-                query: Operations.GetV1DiscoverySearchHistory.Input.Query = .init(),
-                headers: Operations.GetV1DiscoverySearchHistory.Input.Headers = .init()
-            ) {
-                self.query = query
-                self.headers = headers
-            }
-        }
-        @frozen public enum Output: Sendable, Hashable {
-            public struct Ok: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    case json(Components.Schemas.SearchHistoryResponse)
-                    public var json: Components.Schemas.SearchHistoryResponse {
-                        get throws {
-                            switch self {
-                            case let .json(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoverySearchHistory.Output.Ok.Body
-                public init(body: Operations.GetV1DiscoverySearchHistory.Output.Ok.Body) {
-                    self.body = body
-                }
-            }
-            case ok(Operations.GetV1DiscoverySearchHistory.Output.Ok)
-            public var ok: Operations.GetV1DiscoverySearchHistory.Output.Ok {
-                get throws {
-                    switch self {
-                    case let .ok(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "ok",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct BadRequest: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_invalidParam = "discovery.invalid_param"
-                                case search_invalidParam = "search.invalid_param"
-                            }
-                            public var code: Operations.GetV1DiscoverySearchHistory.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoverySearchHistory.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoverySearchHistory.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoverySearchHistory.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoverySearchHistory.Output.BadRequest.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoverySearchHistory.Output.BadRequest.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoverySearchHistory.Output.BadRequest.Body
-                public init(body: Operations.GetV1DiscoverySearchHistory.Output.BadRequest.Body) {
-                    self.body = body
-                }
-            }
-            case badRequest(Operations.GetV1DiscoverySearchHistory.Output.BadRequest)
-            public var badRequest: Operations.GetV1DiscoverySearchHistory.Output.BadRequest {
-                get throws {
-                    switch self {
-                    case let .badRequest(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "badRequest",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct Unauthorized: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_tokenMissing = "auth.token_missing"
-                                case auth_tokenMalformed = "auth.token_malformed"
-                                case auth_tokenInvalid = "auth.token_invalid"
-                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
-                                case auth_tokenExpired = "auth.token_expired"
-                                case auth_tokenRevoked = "auth.token_revoked"
-                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
-                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
-                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
-                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
-                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
-                            }
-                            public var code: Operations.GetV1DiscoverySearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoverySearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoverySearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoverySearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoverySearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoverySearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoverySearchHistory.Output.Unauthorized.Body
-                public init(body: Operations.GetV1DiscoverySearchHistory.Output.Unauthorized.Body) {
-                    self.body = body
-                }
-            }
-            case unauthorized(Operations.GetV1DiscoverySearchHistory.Output.Unauthorized)
-            public var unauthorized: Operations.GetV1DiscoverySearchHistory.Output.Unauthorized {
-                get throws {
-                    switch self {
-                    case let .unauthorized(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "unauthorized",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct TooManyRequests: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_rateLimited = "discovery.rate_limited"
-                                case search_rateLimited = "search.rate_limited"
-                                case auth_throttled = "auth.throttled"
-                            }
-                            public var code: Operations.GetV1DiscoverySearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoverySearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoverySearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoverySearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoverySearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoverySearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoverySearchHistory.Output.TooManyRequests.Body
-                public init(body: Operations.GetV1DiscoverySearchHistory.Output.TooManyRequests.Body) {
-                    self.body = body
-                }
-            }
-            case tooManyRequests(Operations.GetV1DiscoverySearchHistory.Output.TooManyRequests)
-            public var tooManyRequests: Operations.GetV1DiscoverySearchHistory.Output.TooManyRequests {
-                get throws {
-                    switch self {
-                    case let .tooManyRequests(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "tooManyRequests",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct InternalServerError: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case _internal = "internal"
-                            }
-                            public var code: Operations.GetV1DiscoverySearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoverySearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoverySearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoverySearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoverySearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoverySearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoverySearchHistory.Output.InternalServerError.Body
-                public init(body: Operations.GetV1DiscoverySearchHistory.Output.InternalServerError.Body) {
-                    self.body = body
-                }
-            }
-            case internalServerError(Operations.GetV1DiscoverySearchHistory.Output.InternalServerError)
-            public var internalServerError: Operations.GetV1DiscoverySearchHistory.Output.InternalServerError {
-                get throws {
-                    switch self {
-                    case let .internalServerError(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "internalServerError",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct ServiceUnavailable: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_unavailable = "auth.unavailable"
-                                case service_unavailable = "service.unavailable"
-                            }
-                            public var code: Operations.GetV1DiscoverySearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoverySearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoverySearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoverySearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoverySearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoverySearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoverySearchHistory.Output.ServiceUnavailable.Body
-                public init(body: Operations.GetV1DiscoverySearchHistory.Output.ServiceUnavailable.Body) {
-                    self.body = body
-                }
-            }
-            case serviceUnavailable(Operations.GetV1DiscoverySearchHistory.Output.ServiceUnavailable)
-            public var serviceUnavailable: Operations.GetV1DiscoverySearchHistory.Output.ServiceUnavailable {
-                get throws {
-                    switch self {
-                    case let .serviceUnavailable(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "serviceUnavailable",
-                            response: self
-                        )
-                    }
-                }
-            }
-            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
-        }
-        @frozen public enum AcceptableContentType: AcceptableProtocol {
-            case json
-            case applicationProblemJson
-            case other(Swift.String)
-            public init?(rawValue: Swift.String) {
-                switch rawValue.lowercased() {
-                case "application/json":
-                    self = .json
-                case "application/problem+json":
-                    self = .applicationProblemJson
-                default:
-                    self = .other(rawValue)
-                }
-            }
-            public var rawValue: Swift.String {
-                switch self {
-                case let .other(string):
-                    return string
-                case .json:
-                    return "application/json"
-                case .applicationProblemJson:
-                    return "application/problem+json"
-                }
-            }
-            public static var allCases: [Self] {
-                [
-                    .json,
-                    .applicationProblemJson
-                ]
-            }
-        }
-    }
-    public enum PostV1DiscoverySearchHistory {
-        public static let id: Swift.String = "post/v1/discovery/search-history"
-        public struct Input: Sendable, Hashable {
-            public struct Headers: Sendable, Hashable {
-                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.PostV1DiscoverySearchHistory.AcceptableContentType>]
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.PostV1DiscoverySearchHistory.AcceptableContentType>] = .defaultValues()) {
-                    self.accept = accept
-                }
-            }
-            public var headers: Operations.PostV1DiscoverySearchHistory.Input.Headers
-            @frozen public enum Body: Sendable, Hashable {
-                case json(Components.Schemas.RecordSearchHistoryRequest)
-            }
-            public var body: Operations.PostV1DiscoverySearchHistory.Input.Body
-            public init(
-                headers: Operations.PostV1DiscoverySearchHistory.Input.Headers = .init(),
-                body: Operations.PostV1DiscoverySearchHistory.Input.Body
-            ) {
-                self.headers = headers
-                self.body = body
-            }
-        }
-        @frozen public enum Output: Sendable, Hashable {
-            public struct NoContent: Sendable, Hashable {
-                public init() {}
-            }
-            case noContent(Operations.PostV1DiscoverySearchHistory.Output.NoContent)
-            public static var noContent: Self {
-                .noContent(.init())
-            }
-            public var noContent: Operations.PostV1DiscoverySearchHistory.Output.NoContent {
-                get throws {
-                    switch self {
-                    case let .noContent(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "noContent",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct BadRequest: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_invalidBody = "discovery.invalid_body"
-                                case search_invalidBody = "search.invalid_body"
-                                case discovery_invalidParam = "discovery.invalid_param"
-                                case search_invalidParam = "search.invalid_param"
-                            }
-                            public var code: Operations.PostV1DiscoverySearchHistory.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.PostV1DiscoverySearchHistory.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.PostV1DiscoverySearchHistory.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.PostV1DiscoverySearchHistory.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.PostV1DiscoverySearchHistory.Output.BadRequest.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.PostV1DiscoverySearchHistory.Output.BadRequest.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.PostV1DiscoverySearchHistory.Output.BadRequest.Body
-                public init(body: Operations.PostV1DiscoverySearchHistory.Output.BadRequest.Body) {
-                    self.body = body
-                }
-            }
-            case badRequest(Operations.PostV1DiscoverySearchHistory.Output.BadRequest)
-            public var badRequest: Operations.PostV1DiscoverySearchHistory.Output.BadRequest {
-                get throws {
-                    switch self {
-                    case let .badRequest(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "badRequest",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct Unauthorized: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_tokenMissing = "auth.token_missing"
-                                case auth_tokenMalformed = "auth.token_malformed"
-                                case auth_tokenInvalid = "auth.token_invalid"
-                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
-                                case auth_tokenExpired = "auth.token_expired"
-                                case auth_tokenRevoked = "auth.token_revoked"
-                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
-                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
-                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
-                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
-                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
-                            }
-                            public var code: Operations.PostV1DiscoverySearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.PostV1DiscoverySearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.PostV1DiscoverySearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.PostV1DiscoverySearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.PostV1DiscoverySearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.PostV1DiscoverySearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.PostV1DiscoverySearchHistory.Output.Unauthorized.Body
-                public init(body: Operations.PostV1DiscoverySearchHistory.Output.Unauthorized.Body) {
-                    self.body = body
-                }
-            }
-            case unauthorized(Operations.PostV1DiscoverySearchHistory.Output.Unauthorized)
-            public var unauthorized: Operations.PostV1DiscoverySearchHistory.Output.Unauthorized {
-                get throws {
-                    switch self {
-                    case let .unauthorized(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "unauthorized",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct ContentTooLarge: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case request_tooLarge = "request.too_large"
-                            }
-                            public var code: Operations.PostV1DiscoverySearchHistory.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.PostV1DiscoverySearchHistory.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.PostV1DiscoverySearchHistory.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.PostV1DiscoverySearchHistory.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.PostV1DiscoverySearchHistory.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.PostV1DiscoverySearchHistory.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.PostV1DiscoverySearchHistory.Output.ContentTooLarge.Body
-                public init(body: Operations.PostV1DiscoverySearchHistory.Output.ContentTooLarge.Body) {
-                    self.body = body
-                }
-            }
-            case contentTooLarge(Operations.PostV1DiscoverySearchHistory.Output.ContentTooLarge)
-            public var contentTooLarge: Operations.PostV1DiscoverySearchHistory.Output.ContentTooLarge {
-                get throws {
-                    switch self {
-                    case let .contentTooLarge(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "contentTooLarge",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct TooManyRequests: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_rateLimited = "discovery.rate_limited"
-                                case search_rateLimited = "search.rate_limited"
-                                case auth_throttled = "auth.throttled"
-                            }
-                            public var code: Operations.PostV1DiscoverySearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.PostV1DiscoverySearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.PostV1DiscoverySearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.PostV1DiscoverySearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.PostV1DiscoverySearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.PostV1DiscoverySearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.PostV1DiscoverySearchHistory.Output.TooManyRequests.Body
-                public init(body: Operations.PostV1DiscoverySearchHistory.Output.TooManyRequests.Body) {
-                    self.body = body
-                }
-            }
-            case tooManyRequests(Operations.PostV1DiscoverySearchHistory.Output.TooManyRequests)
-            public var tooManyRequests: Operations.PostV1DiscoverySearchHistory.Output.TooManyRequests {
-                get throws {
-                    switch self {
-                    case let .tooManyRequests(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "tooManyRequests",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct InternalServerError: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case _internal = "internal"
-                            }
-                            public var code: Operations.PostV1DiscoverySearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.PostV1DiscoverySearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.PostV1DiscoverySearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.PostV1DiscoverySearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.PostV1DiscoverySearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.PostV1DiscoverySearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.PostV1DiscoverySearchHistory.Output.InternalServerError.Body
-                public init(body: Operations.PostV1DiscoverySearchHistory.Output.InternalServerError.Body) {
-                    self.body = body
-                }
-            }
-            case internalServerError(Operations.PostV1DiscoverySearchHistory.Output.InternalServerError)
-            public var internalServerError: Operations.PostV1DiscoverySearchHistory.Output.InternalServerError {
-                get throws {
-                    switch self {
-                    case let .internalServerError(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "internalServerError",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct ServiceUnavailable: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_unavailable = "auth.unavailable"
-                                case service_unavailable = "service.unavailable"
-                            }
-                            public var code: Operations.PostV1DiscoverySearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.PostV1DiscoverySearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.PostV1DiscoverySearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.PostV1DiscoverySearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.PostV1DiscoverySearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.PostV1DiscoverySearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.PostV1DiscoverySearchHistory.Output.ServiceUnavailable.Body
-                public init(body: Operations.PostV1DiscoverySearchHistory.Output.ServiceUnavailable.Body) {
-                    self.body = body
-                }
-            }
-            case serviceUnavailable(Operations.PostV1DiscoverySearchHistory.Output.ServiceUnavailable)
-            public var serviceUnavailable: Operations.PostV1DiscoverySearchHistory.Output.ServiceUnavailable {
-                get throws {
-                    switch self {
-                    case let .serviceUnavailable(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "serviceUnavailable",
-                            response: self
-                        )
-                    }
-                }
-            }
-            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
-        }
-        @frozen public enum AcceptableContentType: AcceptableProtocol {
-            case applicationProblemJson
-            case other(Swift.String)
-            public init?(rawValue: Swift.String) {
-                switch rawValue.lowercased() {
-                case "application/problem+json":
-                    self = .applicationProblemJson
-                default:
-                    self = .other(rawValue)
-                }
-            }
-            public var rawValue: Swift.String {
-                switch self {
-                case let .other(string):
-                    return string
-                case .applicationProblemJson:
-                    return "application/problem+json"
-                }
-            }
-            public static var allCases: [Self] {
-                [
-                    .applicationProblemJson
-                ]
-            }
-        }
-    }
-    public enum DeleteV1DiscoverySearchHistory {
-        public static let id: Swift.String = "delete/v1/discovery/search-history"
-        public struct Input: Sendable, Hashable {
-            public struct Headers: Sendable, Hashable {
-                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.DeleteV1DiscoverySearchHistory.AcceptableContentType>]
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.DeleteV1DiscoverySearchHistory.AcceptableContentType>] = .defaultValues()) {
-                    self.accept = accept
-                }
-            }
-            public var headers: Operations.DeleteV1DiscoverySearchHistory.Input.Headers
-            public init(headers: Operations.DeleteV1DiscoverySearchHistory.Input.Headers = .init()) {
-                self.headers = headers
-            }
-        }
-        @frozen public enum Output: Sendable, Hashable {
-            public struct NoContent: Sendable, Hashable {
-                public init() {}
-            }
-            case noContent(Operations.DeleteV1DiscoverySearchHistory.Output.NoContent)
-            public static var noContent: Self {
-                .noContent(.init())
-            }
-            public var noContent: Operations.DeleteV1DiscoverySearchHistory.Output.NoContent {
-                get throws {
-                    switch self {
-                    case let .noContent(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "noContent",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct Unauthorized: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_tokenMissing = "auth.token_missing"
-                                case auth_tokenMalformed = "auth.token_malformed"
-                                case auth_tokenInvalid = "auth.token_invalid"
-                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
-                                case auth_tokenExpired = "auth.token_expired"
-                                case auth_tokenRevoked = "auth.token_revoked"
-                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
-                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
-                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
-                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
-                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
-                            }
-                            public var code: Operations.DeleteV1DiscoverySearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.DeleteV1DiscoverySearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.DeleteV1DiscoverySearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.DeleteV1DiscoverySearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.DeleteV1DiscoverySearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.DeleteV1DiscoverySearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.DeleteV1DiscoverySearchHistory.Output.Unauthorized.Body
-                public init(body: Operations.DeleteV1DiscoverySearchHistory.Output.Unauthorized.Body) {
-                    self.body = body
-                }
-            }
-            case unauthorized(Operations.DeleteV1DiscoverySearchHistory.Output.Unauthorized)
-            public var unauthorized: Operations.DeleteV1DiscoverySearchHistory.Output.Unauthorized {
-                get throws {
-                    switch self {
-                    case let .unauthorized(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "unauthorized",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct TooManyRequests: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_rateLimited = "discovery.rate_limited"
-                                case search_rateLimited = "search.rate_limited"
-                                case auth_throttled = "auth.throttled"
-                            }
-                            public var code: Operations.DeleteV1DiscoverySearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.DeleteV1DiscoverySearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.DeleteV1DiscoverySearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.DeleteV1DiscoverySearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.DeleteV1DiscoverySearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.DeleteV1DiscoverySearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.DeleteV1DiscoverySearchHistory.Output.TooManyRequests.Body
-                public init(body: Operations.DeleteV1DiscoverySearchHistory.Output.TooManyRequests.Body) {
-                    self.body = body
-                }
-            }
-            case tooManyRequests(Operations.DeleteV1DiscoverySearchHistory.Output.TooManyRequests)
-            public var tooManyRequests: Operations.DeleteV1DiscoverySearchHistory.Output.TooManyRequests {
-                get throws {
-                    switch self {
-                    case let .tooManyRequests(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "tooManyRequests",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct InternalServerError: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case _internal = "internal"
-                            }
-                            public var code: Operations.DeleteV1DiscoverySearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.DeleteV1DiscoverySearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.DeleteV1DiscoverySearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.DeleteV1DiscoverySearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.DeleteV1DiscoverySearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.DeleteV1DiscoverySearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.DeleteV1DiscoverySearchHistory.Output.InternalServerError.Body
-                public init(body: Operations.DeleteV1DiscoverySearchHistory.Output.InternalServerError.Body) {
-                    self.body = body
-                }
-            }
-            case internalServerError(Operations.DeleteV1DiscoverySearchHistory.Output.InternalServerError)
-            public var internalServerError: Operations.DeleteV1DiscoverySearchHistory.Output.InternalServerError {
-                get throws {
-                    switch self {
-                    case let .internalServerError(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "internalServerError",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct ServiceUnavailable: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_unavailable = "auth.unavailable"
-                                case service_unavailable = "service.unavailable"
-                            }
-                            public var code: Operations.DeleteV1DiscoverySearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.DeleteV1DiscoverySearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.DeleteV1DiscoverySearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.DeleteV1DiscoverySearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.DeleteV1DiscoverySearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.DeleteV1DiscoverySearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.DeleteV1DiscoverySearchHistory.Output.ServiceUnavailable.Body
-                public init(body: Operations.DeleteV1DiscoverySearchHistory.Output.ServiceUnavailable.Body) {
-                    self.body = body
-                }
-            }
-            case serviceUnavailable(Operations.DeleteV1DiscoverySearchHistory.Output.ServiceUnavailable)
-            public var serviceUnavailable: Operations.DeleteV1DiscoverySearchHistory.Output.ServiceUnavailable {
-                get throws {
-                    switch self {
-                    case let .serviceUnavailable(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "serviceUnavailable",
-                            response: self
-                        )
-                    }
-                }
-            }
-            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
-        }
-        @frozen public enum AcceptableContentType: AcceptableProtocol {
-            case applicationProblemJson
-            case other(Swift.String)
-            public init?(rawValue: Swift.String) {
-                switch rawValue.lowercased() {
-                case "application/problem+json":
-                    self = .applicationProblemJson
-                default:
-                    self = .other(rawValue)
-                }
-            }
-            public var rawValue: Swift.String {
-                switch self {
-                case let .other(string):
-                    return string
-                case .applicationProblemJson:
-                    return "application/problem+json"
-                }
-            }
-            public static var allCases: [Self] {
-                [
-                    .applicationProblemJson
-                ]
-            }
-        }
-    }
-    public enum GetV1DiscoverySuggest {
-        public static let id: Swift.String = "get/v1/discovery/suggest"
-        public struct Input: Sendable, Hashable {
-            public struct Query: Sendable, Hashable {
-                public var limit: Swift.Int?
-                public var q: Swift.String
-                public init(
-                    limit: Swift.Int? = nil,
-                    q: Swift.String
-                ) {
-                    self.limit = limit
-                    self.q = q
-                }
-            }
-            public var query: Operations.GetV1DiscoverySuggest.Input.Query
-            public struct Headers: Sendable, Hashable {
-                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1DiscoverySuggest.AcceptableContentType>]
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1DiscoverySuggest.AcceptableContentType>] = .defaultValues()) {
-                    self.accept = accept
-                }
-            }
-            public var headers: Operations.GetV1DiscoverySuggest.Input.Headers
-            public init(
-                query: Operations.GetV1DiscoverySuggest.Input.Query,
-                headers: Operations.GetV1DiscoverySuggest.Input.Headers = .init()
-            ) {
-                self.query = query
-                self.headers = headers
-            }
-        }
-        @frozen public enum Output: Sendable, Hashable {
-            public struct Ok: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    case json(Components.Schemas.SuggestResponse)
-                    public var json: Components.Schemas.SuggestResponse {
-                        get throws {
-                            switch self {
-                            case let .json(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoverySuggest.Output.Ok.Body
-                public init(body: Operations.GetV1DiscoverySuggest.Output.Ok.Body) {
-                    self.body = body
-                }
-            }
-            case ok(Operations.GetV1DiscoverySuggest.Output.Ok)
-            public var ok: Operations.GetV1DiscoverySuggest.Output.Ok {
-                get throws {
-                    switch self {
-                    case let .ok(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "ok",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct BadRequest: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_qRequired = "discovery.q_required"
-                                case search_qRequired = "search.q_required"
-                                case discovery_invalidParam = "discovery.invalid_param"
-                                case search_invalidParam = "search.invalid_param"
-                            }
-                            public var code: Operations.GetV1DiscoverySuggest.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoverySuggest.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoverySuggest.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoverySuggest.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoverySuggest.Output.BadRequest.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoverySuggest.Output.BadRequest.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoverySuggest.Output.BadRequest.Body
-                public init(body: Operations.GetV1DiscoverySuggest.Output.BadRequest.Body) {
-                    self.body = body
-                }
-            }
-            case badRequest(Operations.GetV1DiscoverySuggest.Output.BadRequest)
-            public var badRequest: Operations.GetV1DiscoverySuggest.Output.BadRequest {
-                get throws {
-                    switch self {
-                    case let .badRequest(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "badRequest",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct Unauthorized: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_tokenMissing = "auth.token_missing"
-                                case auth_tokenMalformed = "auth.token_malformed"
-                                case auth_tokenInvalid = "auth.token_invalid"
-                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
-                                case auth_tokenExpired = "auth.token_expired"
-                                case auth_tokenRevoked = "auth.token_revoked"
-                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
-                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
-                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
-                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
-                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
-                            }
-                            public var code: Operations.GetV1DiscoverySuggest.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoverySuggest.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoverySuggest.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoverySuggest.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoverySuggest.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoverySuggest.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoverySuggest.Output.Unauthorized.Body
-                public init(body: Operations.GetV1DiscoverySuggest.Output.Unauthorized.Body) {
-                    self.body = body
-                }
-            }
-            case unauthorized(Operations.GetV1DiscoverySuggest.Output.Unauthorized)
-            public var unauthorized: Operations.GetV1DiscoverySuggest.Output.Unauthorized {
-                get throws {
-                    switch self {
-                    case let .unauthorized(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "unauthorized",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct TooManyRequests: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_rateLimited = "discovery.rate_limited"
-                                case search_rateLimited = "search.rate_limited"
-                                case auth_throttled = "auth.throttled"
-                            }
-                            public var code: Operations.GetV1DiscoverySuggest.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoverySuggest.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoverySuggest.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoverySuggest.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoverySuggest.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoverySuggest.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoverySuggest.Output.TooManyRequests.Body
-                public init(body: Operations.GetV1DiscoverySuggest.Output.TooManyRequests.Body) {
-                    self.body = body
-                }
-            }
-            case tooManyRequests(Operations.GetV1DiscoverySuggest.Output.TooManyRequests)
-            public var tooManyRequests: Operations.GetV1DiscoverySuggest.Output.TooManyRequests {
-                get throws {
-                    switch self {
-                    case let .tooManyRequests(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "tooManyRequests",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct InternalServerError: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case _internal = "internal"
-                            }
-                            public var code: Operations.GetV1DiscoverySuggest.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoverySuggest.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoverySuggest.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoverySuggest.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoverySuggest.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoverySuggest.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoverySuggest.Output.InternalServerError.Body
-                public init(body: Operations.GetV1DiscoverySuggest.Output.InternalServerError.Body) {
-                    self.body = body
-                }
-            }
-            case internalServerError(Operations.GetV1DiscoverySuggest.Output.InternalServerError)
-            public var internalServerError: Operations.GetV1DiscoverySuggest.Output.InternalServerError {
-                get throws {
-                    switch self {
-                    case let .internalServerError(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "internalServerError",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct ServiceUnavailable: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_unavailable = "auth.unavailable"
-                                case service_unavailable = "service.unavailable"
-                            }
-                            public var code: Operations.GetV1DiscoverySuggest.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoverySuggest.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoverySuggest.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoverySuggest.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoverySuggest.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoverySuggest.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoverySuggest.Output.ServiceUnavailable.Body
-                public init(body: Operations.GetV1DiscoverySuggest.Output.ServiceUnavailable.Body) {
-                    self.body = body
-                }
-            }
-            case serviceUnavailable(Operations.GetV1DiscoverySuggest.Output.ServiceUnavailable)
-            public var serviceUnavailable: Operations.GetV1DiscoverySuggest.Output.ServiceUnavailable {
-                get throws {
-                    switch self {
-                    case let .serviceUnavailable(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "serviceUnavailable",
-                            response: self
-                        )
-                    }
-                }
-            }
-            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
-        }
-        @frozen public enum AcceptableContentType: AcceptableProtocol {
-            case json
-            case applicationProblemJson
-            case other(Swift.String)
-            public init?(rawValue: Swift.String) {
-                switch rawValue.lowercased() {
-                case "application/json":
-                    self = .json
-                case "application/problem+json":
-                    self = .applicationProblemJson
-                default:
-                    self = .other(rawValue)
-                }
-            }
-            public var rawValue: Swift.String {
-                switch self {
-                case let .other(string):
-                    return string
-                case .json:
-                    return "application/json"
-                case .applicationProblemJson:
-                    return "application/problem+json"
-                }
-            }
-            public static var allCases: [Self] {
-                [
-                    .json,
-                    .applicationProblemJson
-                ]
-            }
-        }
-    }
-    public enum GetV1DiscoveryTracksProviderExternalIdRelated {
-        public static let id: Swift.String = "get/v1/discovery/tracks/{provider}/{externalId}/related"
-        public struct Input: Sendable, Hashable {
-            public struct Path: Sendable, Hashable {
-                public var provider: Swift.String
-                public var externalId: Swift.String
-                public init(
-                    provider: Swift.String,
-                    externalId: Swift.String
-                ) {
-                    self.provider = provider
-                    self.externalId = externalId
-                }
-            }
-            public var path: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Input.Path
-            public struct Query: Sendable, Hashable {
-                public var limit: Swift.Int?
-                public init(limit: Swift.Int? = nil) {
-                    self.limit = limit
-                }
-            }
-            public var query: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Input.Query
-            public struct Headers: Sendable, Hashable {
-                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1DiscoveryTracksProviderExternalIdRelated.AcceptableContentType>]
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1DiscoveryTracksProviderExternalIdRelated.AcceptableContentType>] = .defaultValues()) {
-                    self.accept = accept
-                }
-            }
-            public var headers: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Input.Headers
-            public init(
-                path: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Input.Path,
-                query: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Input.Query = .init(),
-                headers: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Input.Headers = .init()
-            ) {
-                self.path = path
-                self.query = query
-                self.headers = headers
-            }
-        }
-        @frozen public enum Output: Sendable, Hashable {
-            public struct Ok: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    case json(Components.Schemas.ContentFetchResponseDTO)
-                    public var json: Components.Schemas.ContentFetchResponseDTO {
-                        get throws {
-                            switch self {
-                            case let .json(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.Ok.Body
-                public init(body: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.Ok.Body) {
-                    self.body = body
-                }
-            }
-            case ok(Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.Ok)
-            public var ok: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.Ok {
-                get throws {
-                    switch self {
-                    case let .ok(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "ok",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct BadRequest: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_invalidProvider = "discovery.invalid_provider"
-                                case search_invalidProvider = "search.invalid_provider"
-                                case discovery_invalidParam = "discovery.invalid_param"
-                                case search_invalidParam = "search.invalid_param"
-                            }
-                            public var code: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.BadRequest.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.BadRequest.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.BadRequest.Body
-                public init(body: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.BadRequest.Body) {
-                    self.body = body
-                }
-            }
-            case badRequest(Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.BadRequest)
-            public var badRequest: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.BadRequest {
-                get throws {
-                    switch self {
-                    case let .badRequest(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "badRequest",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct Unauthorized: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_tokenMissing = "auth.token_missing"
-                                case auth_tokenMalformed = "auth.token_malformed"
-                                case auth_tokenInvalid = "auth.token_invalid"
-                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
-                                case auth_tokenExpired = "auth.token_expired"
-                                case auth_tokenRevoked = "auth.token_revoked"
-                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
-                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
-                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
-                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
-                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
-                            }
-                            public var code: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.Unauthorized.Body
-                public init(body: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.Unauthorized.Body) {
-                    self.body = body
-                }
-            }
-            case unauthorized(Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.Unauthorized)
-            public var unauthorized: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.Unauthorized {
-                get throws {
-                    switch self {
-                    case let .unauthorized(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "unauthorized",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct NotFound: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_contentUnserved = "discovery.content_unserved"
-                                case search_contentUnserved = "search.content_unserved"
-                            }
-                            public var code: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.NotFound.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.NotFound.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.NotFound.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.NotFound.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.NotFound.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.NotFound.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.NotFound.Body
-                public init(body: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.NotFound.Body) {
-                    self.body = body
-                }
-            }
-            case notFound(Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.NotFound)
-            public var notFound: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.NotFound {
-                get throws {
-                    switch self {
-                    case let .notFound(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "notFound",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct TooManyRequests: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_rateLimited = "discovery.rate_limited"
-                                case search_rateLimited = "search.rate_limited"
-                                case auth_throttled = "auth.throttled"
-                            }
-                            public var code: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.TooManyRequests.Body
-                public init(body: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.TooManyRequests.Body) {
-                    self.body = body
-                }
-            }
-            case tooManyRequests(Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.TooManyRequests)
-            public var tooManyRequests: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.TooManyRequests {
-                get throws {
-                    switch self {
-                    case let .tooManyRequests(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "tooManyRequests",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct InternalServerError: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case _internal = "internal"
-                            }
-                            public var code: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.InternalServerError.Body
-                public init(body: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.InternalServerError.Body) {
-                    self.body = body
-                }
-            }
-            case internalServerError(Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.InternalServerError)
-            public var internalServerError: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.InternalServerError {
-                get throws {
-                    switch self {
-                    case let .internalServerError(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "internalServerError",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct BadGateway: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_providerError = "discovery.provider_error"
-                                case search_providerError = "search.provider_error"
-                            }
-                            public var code: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.BadGateway.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.BadGateway.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.BadGateway.Body
-                public init(body: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.BadGateway.Body) {
-                    self.body = body
-                }
-            }
-            case badGateway(Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.BadGateway)
-            public var badGateway: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.BadGateway {
-                get throws {
-                    switch self {
-                    case let .badGateway(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "badGateway",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct ServiceUnavailable: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_providerRateLimited = "discovery.provider_rate_limited"
-                                case search_providerRateLimited = "search.provider_rate_limited"
-                                case discovery_providerCircuitOpen = "discovery.provider_circuit_open"
-                                case search_providerCircuitOpen = "search.provider_circuit_open"
-                                case auth_unavailable = "auth.unavailable"
-                                case service_unavailable = "service.unavailable"
-                            }
-                            public var code: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.ServiceUnavailable.Body
-                public init(body: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.ServiceUnavailable.Body) {
-                    self.body = body
-                }
-            }
-            case serviceUnavailable(Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.ServiceUnavailable)
-            public var serviceUnavailable: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.ServiceUnavailable {
-                get throws {
-                    switch self {
-                    case let .serviceUnavailable(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "serviceUnavailable",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct GatewayTimeout: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_providerTimeout = "discovery.provider_timeout"
-                                case search_providerTimeout = "search.provider_timeout"
-                            }
-                            public var code: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.GatewayTimeout.Body
-                public init(body: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.GatewayTimeout.Body) {
-                    self.body = body
-                }
-            }
-            case gatewayTimeout(Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.GatewayTimeout)
-            public var gatewayTimeout: Operations.GetV1DiscoveryTracksProviderExternalIdRelated.Output.GatewayTimeout {
-                get throws {
-                    switch self {
-                    case let .gatewayTimeout(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "gatewayTimeout",
-                            response: self
-                        )
-                    }
-                }
-            }
-            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
-        }
-        @frozen public enum AcceptableContentType: AcceptableProtocol {
-            case json
-            case applicationProblemJson
-            case other(Swift.String)
-            public init?(rawValue: Swift.String) {
-                switch rawValue.lowercased() {
-                case "application/json":
-                    self = .json
-                case "application/problem+json":
-                    self = .applicationProblemJson
-                default:
-                    self = .other(rawValue)
-                }
-            }
-            public var rawValue: Swift.String {
-                switch self {
-                case let .other(string):
-                    return string
-                case .json:
-                    return "application/json"
-                case .applicationProblemJson:
-                    return "application/problem+json"
-                }
-            }
-            public static var allCases: [Self] {
-                [
-                    .json,
-                    .applicationProblemJson
-                ]
-            }
-        }
-    }
-    public enum GetV1DiscoveryUnreleasedSearch {
-        public static let id: Swift.String = "get/v1/discovery/unreleased/search"
-        public struct Input: Sendable, Hashable {
-            public struct Query: Sendable, Hashable {
-                public var q: Swift.String?
-                public init(q: Swift.String? = nil) {
-                    self.q = q
-                }
-            }
-            public var query: Operations.GetV1DiscoveryUnreleasedSearch.Input.Query
-            public struct Headers: Sendable, Hashable {
-                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1DiscoveryUnreleasedSearch.AcceptableContentType>]
-                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1DiscoveryUnreleasedSearch.AcceptableContentType>] = .defaultValues()) {
-                    self.accept = accept
-                }
-            }
-            public var headers: Operations.GetV1DiscoveryUnreleasedSearch.Input.Headers
-            public init(
-                query: Operations.GetV1DiscoveryUnreleasedSearch.Input.Query = .init(),
-                headers: Operations.GetV1DiscoveryUnreleasedSearch.Input.Headers = .init()
-            ) {
-                self.query = query
-                self.headers = headers
-            }
-        }
-        @frozen public enum Output: Sendable, Hashable {
-            public struct Ok: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    case json(Components.Schemas.UnreleasedSearchResponseDTO)
-                    public var json: Components.Schemas.UnreleasedSearchResponseDTO {
-                        get throws {
-                            switch self {
-                            case let .json(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryUnreleasedSearch.Output.Ok.Body
-                public init(body: Operations.GetV1DiscoveryUnreleasedSearch.Output.Ok.Body) {
-                    self.body = body
-                }
-            }
-            case ok(Operations.GetV1DiscoveryUnreleasedSearch.Output.Ok)
-            public var ok: Operations.GetV1DiscoveryUnreleasedSearch.Output.Ok {
-                get throws {
-                    switch self {
-                    case let .ok(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "ok",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct BadRequest: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_invalidParam = "discovery.invalid_param"
-                                case search_invalidParam = "search.invalid_param"
-                            }
-                            public var code: Operations.GetV1DiscoveryUnreleasedSearch.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryUnreleasedSearch.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryUnreleasedSearch.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryUnreleasedSearch.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryUnreleasedSearch.Output.BadRequest.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryUnreleasedSearch.Output.BadRequest.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryUnreleasedSearch.Output.BadRequest.Body
-                public init(body: Operations.GetV1DiscoveryUnreleasedSearch.Output.BadRequest.Body) {
-                    self.body = body
-                }
-            }
-            case badRequest(Operations.GetV1DiscoveryUnreleasedSearch.Output.BadRequest)
-            public var badRequest: Operations.GetV1DiscoveryUnreleasedSearch.Output.BadRequest {
-                get throws {
-                    switch self {
-                    case let .badRequest(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "badRequest",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct Unauthorized: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_tokenMissing = "auth.token_missing"
-                                case auth_tokenMalformed = "auth.token_malformed"
-                                case auth_tokenInvalid = "auth.token_invalid"
-                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
-                                case auth_tokenExpired = "auth.token_expired"
-                                case auth_tokenRevoked = "auth.token_revoked"
-                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
-                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
-                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
-                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
-                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
-                            }
-                            public var code: Operations.GetV1DiscoveryUnreleasedSearch.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryUnreleasedSearch.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryUnreleasedSearch.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryUnreleasedSearch.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryUnreleasedSearch.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryUnreleasedSearch.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryUnreleasedSearch.Output.Unauthorized.Body
-                public init(body: Operations.GetV1DiscoveryUnreleasedSearch.Output.Unauthorized.Body) {
-                    self.body = body
-                }
-            }
-            case unauthorized(Operations.GetV1DiscoveryUnreleasedSearch.Output.Unauthorized)
-            public var unauthorized: Operations.GetV1DiscoveryUnreleasedSearch.Output.Unauthorized {
-                get throws {
-                    switch self {
-                    case let .unauthorized(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "unauthorized",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct TooManyRequests: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case discovery_rateLimited = "discovery.rate_limited"
-                                case search_rateLimited = "search.rate_limited"
-                                case auth_throttled = "auth.throttled"
-                            }
-                            public var code: Operations.GetV1DiscoveryUnreleasedSearch.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryUnreleasedSearch.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryUnreleasedSearch.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryUnreleasedSearch.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryUnreleasedSearch.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryUnreleasedSearch.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryUnreleasedSearch.Output.TooManyRequests.Body
-                public init(body: Operations.GetV1DiscoveryUnreleasedSearch.Output.TooManyRequests.Body) {
-                    self.body = body
-                }
-            }
-            case tooManyRequests(Operations.GetV1DiscoveryUnreleasedSearch.Output.TooManyRequests)
-            public var tooManyRequests: Operations.GetV1DiscoveryUnreleasedSearch.Output.TooManyRequests {
-                get throws {
-                    switch self {
-                    case let .tooManyRequests(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "tooManyRequests",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct InternalServerError: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case _internal = "internal"
-                            }
-                            public var code: Operations.GetV1DiscoveryUnreleasedSearch.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryUnreleasedSearch.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryUnreleasedSearch.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryUnreleasedSearch.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryUnreleasedSearch.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryUnreleasedSearch.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryUnreleasedSearch.Output.InternalServerError.Body
-                public init(body: Operations.GetV1DiscoveryUnreleasedSearch.Output.InternalServerError.Body) {
-                    self.body = body
-                }
-            }
-            case internalServerError(Operations.GetV1DiscoveryUnreleasedSearch.Output.InternalServerError)
-            public var internalServerError: Operations.GetV1DiscoveryUnreleasedSearch.Output.InternalServerError {
-                get throws {
-                    switch self {
-                    case let .internalServerError(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "internalServerError",
-                            response: self
-                        )
-                    }
-                }
-            }
-            public struct ServiceUnavailable: Sendable, Hashable {
-                @frozen public enum Body: Sendable, Hashable {
-                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
-                        public var value1: Components.Schemas.Problem
-                        public struct Value2Payload: Codable, Hashable, Sendable {
-                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case auth_unavailable = "auth.unavailable"
-                                case service_unavailable = "service.unavailable"
-                            }
-                            public var code: Operations.GetV1DiscoveryUnreleasedSearch.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
-                            public init(code: Operations.GetV1DiscoveryUnreleasedSearch.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
-                                self.code = code
-                            }
-                            public enum CodingKeys: String, CodingKey {
-                                case code
-                            }
-                        }
-                        public var value2: Operations.GetV1DiscoveryUnreleasedSearch.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        public init(
-                            value1: Components.Schemas.Problem,
-                            value2: Operations.GetV1DiscoveryUnreleasedSearch.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
-                        ) {
-                            self.value1 = value1
-                            self.value2 = value2
-                        }
-                        public init(from decoder: any Swift.Decoder) throws {
-                            self.value1 = try .init(from: decoder)
-                            self.value2 = try .init(from: decoder)
-                        }
-                        public func encode(to encoder: any Swift.Encoder) throws {
-                            try self.value1.encode(to: encoder)
-                            try self.value2.encode(to: encoder)
-                        }
-                    }
-                    case applicationProblemJson(Operations.GetV1DiscoveryUnreleasedSearch.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
-                    public var applicationProblemJson: Operations.GetV1DiscoveryUnreleasedSearch.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
-                        get throws {
-                            switch self {
-                            case let .applicationProblemJson(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                public var body: Operations.GetV1DiscoveryUnreleasedSearch.Output.ServiceUnavailable.Body
-                public init(body: Operations.GetV1DiscoveryUnreleasedSearch.Output.ServiceUnavailable.Body) {
-                    self.body = body
-                }
-            }
-            case serviceUnavailable(Operations.GetV1DiscoveryUnreleasedSearch.Output.ServiceUnavailable)
-            public var serviceUnavailable: Operations.GetV1DiscoveryUnreleasedSearch.Output.ServiceUnavailable {
-                get throws {
-                    switch self {
-                    case let .serviceUnavailable(response):
-                        return response
-                    default:
-                        try throwUnexpectedResponseStatus(
-                            expectedStatus: "serviceUnavailable",
-                            response: self
-                        )
-                    }
-                }
-            }
-            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
-        }
-        @frozen public enum AcceptableContentType: AcceptableProtocol {
-            case json
-            case applicationProblemJson
-            case other(Swift.String)
-            public init?(rawValue: Swift.String) {
-                switch rawValue.lowercased() {
-                case "application/json":
-                    self = .json
-                case "application/problem+json":
-                    self = .applicationProblemJson
-                default:
-                    self = .other(rawValue)
-                }
-            }
-            public var rawValue: Swift.String {
-                switch self {
-                case let .other(string):
-                    return string
-                case .json:
-                    return "application/json"
-                case .applicationProblemJson:
-                    return "application/problem+json"
-                }
-            }
-            public static var allCases: [Self] {
-                [
-                    .json,
-                    .applicationProblemJson
-                ]
-            }
-        }
-    }
     public enum GetV1Downloads {
         public static let id: Swift.String = "get/v1/downloads"
         public struct Input: Sendable, Hashable {
@@ -11645,6 +3557,427 @@ public enum Operations {
             }
             case serviceUnavailable(Operations.GetV1LibraryArtists.Output.ServiceUnavailable)
             public var serviceUnavailable: Operations.GetV1LibraryArtists.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    public enum GetV1PlaybackLyrics {
+        public static let id: Swift.String = "get/v1/playback/lyrics"
+        public struct Input: Sendable, Hashable {
+            public struct Query: Sendable, Hashable {
+                public var kind: Swift.String
+                public var subtitle: Swift.String?
+                public var title: Swift.String
+                public init(
+                    kind: Swift.String,
+                    subtitle: Swift.String? = nil,
+                    title: Swift.String
+                ) {
+                    self.kind = kind
+                    self.subtitle = subtitle
+                    self.title = title
+                }
+            }
+            public var query: Operations.GetV1PlaybackLyrics.Input.Query
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1PlaybackLyrics.AcceptableContentType>]
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1PlaybackLyrics.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetV1PlaybackLyrics.Input.Headers
+            public init(
+                query: Operations.GetV1PlaybackLyrics.Input.Query,
+                headers: Operations.GetV1PlaybackLyrics.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    case json(Components.Schemas.LyricsResponseDTO)
+                    public var json: Components.Schemas.LyricsResponseDTO {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1PlaybackLyrics.Output.Ok.Body
+                public init(body: Operations.GetV1PlaybackLyrics.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            case ok(Operations.GetV1PlaybackLyrics.Output.Ok)
+            public var ok: Operations.GetV1PlaybackLyrics.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case playback_invalidLyricsQuery = "playback.invalid_lyrics_query"
+                            }
+                            public var code: Operations.GetV1PlaybackLyrics.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1PlaybackLyrics.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1PlaybackLyrics.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1PlaybackLyrics.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1PlaybackLyrics.Output.BadRequest.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1PlaybackLyrics.Output.BadRequest.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1PlaybackLyrics.Output.BadRequest.Body
+                public init(body: Operations.GetV1PlaybackLyrics.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            case badRequest(Operations.GetV1PlaybackLyrics.Output.BadRequest)
+            public var badRequest: Operations.GetV1PlaybackLyrics.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case auth_tokenMissing = "auth.token_missing"
+                                case auth_tokenMalformed = "auth.token_malformed"
+                                case auth_tokenInvalid = "auth.token_invalid"
+                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
+                                case auth_tokenExpired = "auth.token_expired"
+                                case auth_tokenRevoked = "auth.token_revoked"
+                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
+                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
+                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
+                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
+                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
+                            }
+                            public var code: Operations.GetV1PlaybackLyrics.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1PlaybackLyrics.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1PlaybackLyrics.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1PlaybackLyrics.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1PlaybackLyrics.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1PlaybackLyrics.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1PlaybackLyrics.Output.Unauthorized.Body
+                public init(body: Operations.GetV1PlaybackLyrics.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            case unauthorized(Operations.GetV1PlaybackLyrics.Output.Unauthorized)
+            public var unauthorized: Operations.GetV1PlaybackLyrics.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case playback_lyricsRateLimited = "playback.lyrics_rate_limited"
+                                case auth_throttled = "auth.throttled"
+                            }
+                            public var code: Operations.GetV1PlaybackLyrics.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1PlaybackLyrics.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1PlaybackLyrics.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1PlaybackLyrics.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1PlaybackLyrics.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1PlaybackLyrics.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1PlaybackLyrics.Output.TooManyRequests.Body
+                public init(body: Operations.GetV1PlaybackLyrics.Output.TooManyRequests.Body) {
+                    self.body = body
+                }
+            }
+            case tooManyRequests(Operations.GetV1PlaybackLyrics.Output.TooManyRequests)
+            public var tooManyRequests: Operations.GetV1PlaybackLyrics.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct InternalServerError: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case _internal = "internal"
+                            }
+                            public var code: Operations.GetV1PlaybackLyrics.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1PlaybackLyrics.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1PlaybackLyrics.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1PlaybackLyrics.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1PlaybackLyrics.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1PlaybackLyrics.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1PlaybackLyrics.Output.InternalServerError.Body
+                public init(body: Operations.GetV1PlaybackLyrics.Output.InternalServerError.Body) {
+                    self.body = body
+                }
+            }
+            case internalServerError(Operations.GetV1PlaybackLyrics.Output.InternalServerError)
+            public var internalServerError: Operations.GetV1PlaybackLyrics.Output.InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case auth_unavailable = "auth.unavailable"
+                                case service_unavailable = "service.unavailable"
+                            }
+                            public var code: Operations.GetV1PlaybackLyrics.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1PlaybackLyrics.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1PlaybackLyrics.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1PlaybackLyrics.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1PlaybackLyrics.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1PlaybackLyrics.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1PlaybackLyrics.Output.ServiceUnavailable.Body
+                public init(body: Operations.GetV1PlaybackLyrics.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            case serviceUnavailable(Operations.GetV1PlaybackLyrics.Output.ServiceUnavailable)
+            public var serviceUnavailable: Operations.GetV1PlaybackLyrics.Output.ServiceUnavailable {
                 get throws {
                     switch self {
                     case let .serviceUnavailable(response):
@@ -18452,6 +10785,5609 @@ public enum Operations {
             }
             public static var allCases: [Self] {
                 [
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    public enum GetV1Search {
+        public static let id: Swift.String = "get/v1/search"
+        public struct Input: Sendable, Hashable {
+            public struct Query: Sendable, Hashable {
+                public var q: Swift.String
+                public init(q: Swift.String) {
+                    self.q = q
+                }
+            }
+            public var query: Operations.GetV1Search.Input.Query
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1Search.AcceptableContentType>]
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1Search.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetV1Search.Input.Headers
+            public init(
+                query: Operations.GetV1Search.Input.Query,
+                headers: Operations.GetV1Search.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    case json(Components.Schemas.FindResponse)
+                    public var json: Components.Schemas.FindResponse {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1Search.Output.Ok.Body
+                public init(body: Operations.GetV1Search.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            case ok(Operations.GetV1Search.Output.Ok)
+            public var ok: Operations.GetV1Search.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_qRequired = "discovery.q_required"
+                                case search_qRequired = "search.q_required"
+                                case discovery_invalidParam = "discovery.invalid_param"
+                                case search_invalidParam = "search.invalid_param"
+                            }
+                            public var code: Operations.GetV1Search.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1Search.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1Search.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1Search.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1Search.Output.BadRequest.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1Search.Output.BadRequest.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1Search.Output.BadRequest.Body
+                public init(body: Operations.GetV1Search.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            case badRequest(Operations.GetV1Search.Output.BadRequest)
+            public var badRequest: Operations.GetV1Search.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case auth_tokenMissing = "auth.token_missing"
+                                case auth_tokenMalformed = "auth.token_malformed"
+                                case auth_tokenInvalid = "auth.token_invalid"
+                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
+                                case auth_tokenExpired = "auth.token_expired"
+                                case auth_tokenRevoked = "auth.token_revoked"
+                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
+                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
+                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
+                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
+                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
+                            }
+                            public var code: Operations.GetV1Search.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1Search.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1Search.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1Search.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1Search.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1Search.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1Search.Output.Unauthorized.Body
+                public init(body: Operations.GetV1Search.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            case unauthorized(Operations.GetV1Search.Output.Unauthorized)
+            public var unauthorized: Operations.GetV1Search.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_rateLimited = "discovery.rate_limited"
+                                case search_rateLimited = "search.rate_limited"
+                                case auth_throttled = "auth.throttled"
+                            }
+                            public var code: Operations.GetV1Search.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1Search.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1Search.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1Search.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1Search.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1Search.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1Search.Output.TooManyRequests.Body
+                public init(body: Operations.GetV1Search.Output.TooManyRequests.Body) {
+                    self.body = body
+                }
+            }
+            case tooManyRequests(Operations.GetV1Search.Output.TooManyRequests)
+            public var tooManyRequests: Operations.GetV1Search.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct InternalServerError: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case _internal = "internal"
+                            }
+                            public var code: Operations.GetV1Search.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1Search.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1Search.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1Search.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1Search.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1Search.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1Search.Output.InternalServerError.Body
+                public init(body: Operations.GetV1Search.Output.InternalServerError.Body) {
+                    self.body = body
+                }
+            }
+            case internalServerError(Operations.GetV1Search.Output.InternalServerError)
+            public var internalServerError: Operations.GetV1Search.Output.InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadGateway: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_providerError = "discovery.provider_error"
+                                case search_providerError = "search.provider_error"
+                            }
+                            public var code: Operations.GetV1Search.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1Search.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1Search.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1Search.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1Search.Output.BadGateway.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1Search.Output.BadGateway.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1Search.Output.BadGateway.Body
+                public init(body: Operations.GetV1Search.Output.BadGateway.Body) {
+                    self.body = body
+                }
+            }
+            case badGateway(Operations.GetV1Search.Output.BadGateway)
+            public var badGateway: Operations.GetV1Search.Output.BadGateway {
+                get throws {
+                    switch self {
+                    case let .badGateway(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badGateway",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_providerRateLimited = "discovery.provider_rate_limited"
+                                case search_providerRateLimited = "search.provider_rate_limited"
+                                case auth_unavailable = "auth.unavailable"
+                                case service_unavailable = "service.unavailable"
+                            }
+                            public var code: Operations.GetV1Search.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1Search.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1Search.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1Search.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1Search.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1Search.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1Search.Output.ServiceUnavailable.Body
+                public init(body: Operations.GetV1Search.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            case serviceUnavailable(Operations.GetV1Search.Output.ServiceUnavailable)
+            public var serviceUnavailable: Operations.GetV1Search.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct GatewayTimeout: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_providerTimeout = "discovery.provider_timeout"
+                                case search_providerTimeout = "search.provider_timeout"
+                            }
+                            public var code: Operations.GetV1Search.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1Search.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1Search.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1Search.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1Search.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1Search.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1Search.Output.GatewayTimeout.Body
+                public init(body: Operations.GetV1Search.Output.GatewayTimeout.Body) {
+                    self.body = body
+                }
+            }
+            case gatewayTimeout(Operations.GetV1Search.Output.GatewayTimeout)
+            public var gatewayTimeout: Operations.GetV1Search.Output.GatewayTimeout {
+                get throws {
+                    switch self {
+                    case let .gatewayTimeout(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "gatewayTimeout",
+                            response: self
+                        )
+                    }
+                }
+            }
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    public enum GetV1SearchAlbumsAlbum {
+        public static let id: Swift.String = "get/v1/search/albums/{album}"
+        public struct Input: Sendable, Hashable {
+            public struct Path: Sendable, Hashable {
+                public var album: Swift.String
+                public init(album: Swift.String) {
+                    self.album = album
+                }
+            }
+            public var path: Operations.GetV1SearchAlbumsAlbum.Input.Path
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1SearchAlbumsAlbum.AcceptableContentType>]
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1SearchAlbumsAlbum.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetV1SearchAlbumsAlbum.Input.Headers
+            public init(
+                path: Operations.GetV1SearchAlbumsAlbum.Input.Path,
+                headers: Operations.GetV1SearchAlbumsAlbum.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    case json(Components.Schemas.AlbumPageResponse)
+                    public var json: Components.Schemas.AlbumPageResponse {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchAlbumsAlbum.Output.Ok.Body
+                public init(body: Operations.GetV1SearchAlbumsAlbum.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            case ok(Operations.GetV1SearchAlbumsAlbum.Output.Ok)
+            public var ok: Operations.GetV1SearchAlbumsAlbum.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_invalidParam = "discovery.invalid_param"
+                                case search_invalidParam = "search.invalid_param"
+                            }
+                            public var code: Operations.GetV1SearchAlbumsAlbum.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchAlbumsAlbum.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchAlbumsAlbum.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchAlbumsAlbum.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchAlbumsAlbum.Output.BadRequest.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchAlbumsAlbum.Output.BadRequest.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchAlbumsAlbum.Output.BadRequest.Body
+                public init(body: Operations.GetV1SearchAlbumsAlbum.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            case badRequest(Operations.GetV1SearchAlbumsAlbum.Output.BadRequest)
+            public var badRequest: Operations.GetV1SearchAlbumsAlbum.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case auth_tokenMissing = "auth.token_missing"
+                                case auth_tokenMalformed = "auth.token_malformed"
+                                case auth_tokenInvalid = "auth.token_invalid"
+                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
+                                case auth_tokenExpired = "auth.token_expired"
+                                case auth_tokenRevoked = "auth.token_revoked"
+                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
+                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
+                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
+                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
+                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
+                            }
+                            public var code: Operations.GetV1SearchAlbumsAlbum.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchAlbumsAlbum.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchAlbumsAlbum.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchAlbumsAlbum.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchAlbumsAlbum.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchAlbumsAlbum.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchAlbumsAlbum.Output.Unauthorized.Body
+                public init(body: Operations.GetV1SearchAlbumsAlbum.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            case unauthorized(Operations.GetV1SearchAlbumsAlbum.Output.Unauthorized)
+            public var unauthorized: Operations.GetV1SearchAlbumsAlbum.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_contentUnserved = "discovery.content_unserved"
+                                case search_contentUnserved = "search.content_unserved"
+                            }
+                            public var code: Operations.GetV1SearchAlbumsAlbum.Output.NotFound.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchAlbumsAlbum.Output.NotFound.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchAlbumsAlbum.Output.NotFound.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchAlbumsAlbum.Output.NotFound.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchAlbumsAlbum.Output.NotFound.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchAlbumsAlbum.Output.NotFound.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchAlbumsAlbum.Output.NotFound.Body
+                public init(body: Operations.GetV1SearchAlbumsAlbum.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            case notFound(Operations.GetV1SearchAlbumsAlbum.Output.NotFound)
+            public var notFound: Operations.GetV1SearchAlbumsAlbum.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_rateLimited = "discovery.rate_limited"
+                                case search_rateLimited = "search.rate_limited"
+                                case auth_throttled = "auth.throttled"
+                            }
+                            public var code: Operations.GetV1SearchAlbumsAlbum.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchAlbumsAlbum.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchAlbumsAlbum.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchAlbumsAlbum.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchAlbumsAlbum.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchAlbumsAlbum.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchAlbumsAlbum.Output.TooManyRequests.Body
+                public init(body: Operations.GetV1SearchAlbumsAlbum.Output.TooManyRequests.Body) {
+                    self.body = body
+                }
+            }
+            case tooManyRequests(Operations.GetV1SearchAlbumsAlbum.Output.TooManyRequests)
+            public var tooManyRequests: Operations.GetV1SearchAlbumsAlbum.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct InternalServerError: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case _internal = "internal"
+                            }
+                            public var code: Operations.GetV1SearchAlbumsAlbum.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchAlbumsAlbum.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchAlbumsAlbum.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchAlbumsAlbum.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchAlbumsAlbum.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchAlbumsAlbum.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchAlbumsAlbum.Output.InternalServerError.Body
+                public init(body: Operations.GetV1SearchAlbumsAlbum.Output.InternalServerError.Body) {
+                    self.body = body
+                }
+            }
+            case internalServerError(Operations.GetV1SearchAlbumsAlbum.Output.InternalServerError)
+            public var internalServerError: Operations.GetV1SearchAlbumsAlbum.Output.InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadGateway: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_providerError = "discovery.provider_error"
+                                case search_providerError = "search.provider_error"
+                            }
+                            public var code: Operations.GetV1SearchAlbumsAlbum.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchAlbumsAlbum.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchAlbumsAlbum.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchAlbumsAlbum.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchAlbumsAlbum.Output.BadGateway.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchAlbumsAlbum.Output.BadGateway.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchAlbumsAlbum.Output.BadGateway.Body
+                public init(body: Operations.GetV1SearchAlbumsAlbum.Output.BadGateway.Body) {
+                    self.body = body
+                }
+            }
+            case badGateway(Operations.GetV1SearchAlbumsAlbum.Output.BadGateway)
+            public var badGateway: Operations.GetV1SearchAlbumsAlbum.Output.BadGateway {
+                get throws {
+                    switch self {
+                    case let .badGateway(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badGateway",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_providerRateLimited = "discovery.provider_rate_limited"
+                                case search_providerRateLimited = "search.provider_rate_limited"
+                                case auth_unavailable = "auth.unavailable"
+                                case service_unavailable = "service.unavailable"
+                            }
+                            public var code: Operations.GetV1SearchAlbumsAlbum.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchAlbumsAlbum.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchAlbumsAlbum.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchAlbumsAlbum.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchAlbumsAlbum.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchAlbumsAlbum.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchAlbumsAlbum.Output.ServiceUnavailable.Body
+                public init(body: Operations.GetV1SearchAlbumsAlbum.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            case serviceUnavailable(Operations.GetV1SearchAlbumsAlbum.Output.ServiceUnavailable)
+            public var serviceUnavailable: Operations.GetV1SearchAlbumsAlbum.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct GatewayTimeout: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_providerTimeout = "discovery.provider_timeout"
+                                case search_providerTimeout = "search.provider_timeout"
+                            }
+                            public var code: Operations.GetV1SearchAlbumsAlbum.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchAlbumsAlbum.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchAlbumsAlbum.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchAlbumsAlbum.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchAlbumsAlbum.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchAlbumsAlbum.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchAlbumsAlbum.Output.GatewayTimeout.Body
+                public init(body: Operations.GetV1SearchAlbumsAlbum.Output.GatewayTimeout.Body) {
+                    self.body = body
+                }
+            }
+            case gatewayTimeout(Operations.GetV1SearchAlbumsAlbum.Output.GatewayTimeout)
+            public var gatewayTimeout: Operations.GetV1SearchAlbumsAlbum.Output.GatewayTimeout {
+                get throws {
+                    switch self {
+                    case let .gatewayTimeout(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "gatewayTimeout",
+                            response: self
+                        )
+                    }
+                }
+            }
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    public enum GetV1SearchArtistsChannel {
+        public static let id: Swift.String = "get/v1/search/artists/{channel}"
+        public struct Input: Sendable, Hashable {
+            public struct Path: Sendable, Hashable {
+                public var channel: Swift.String
+                public init(channel: Swift.String) {
+                    self.channel = channel
+                }
+            }
+            public var path: Operations.GetV1SearchArtistsChannel.Input.Path
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1SearchArtistsChannel.AcceptableContentType>]
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1SearchArtistsChannel.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetV1SearchArtistsChannel.Input.Headers
+            public init(
+                path: Operations.GetV1SearchArtistsChannel.Input.Path,
+                headers: Operations.GetV1SearchArtistsChannel.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    case json(Components.Schemas.ArtistPageResponse)
+                    public var json: Components.Schemas.ArtistPageResponse {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchArtistsChannel.Output.Ok.Body
+                public init(body: Operations.GetV1SearchArtistsChannel.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            case ok(Operations.GetV1SearchArtistsChannel.Output.Ok)
+            public var ok: Operations.GetV1SearchArtistsChannel.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_invalidParam = "discovery.invalid_param"
+                                case search_invalidParam = "search.invalid_param"
+                            }
+                            public var code: Operations.GetV1SearchArtistsChannel.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchArtistsChannel.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchArtistsChannel.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchArtistsChannel.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchArtistsChannel.Output.BadRequest.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchArtistsChannel.Output.BadRequest.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchArtistsChannel.Output.BadRequest.Body
+                public init(body: Operations.GetV1SearchArtistsChannel.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            case badRequest(Operations.GetV1SearchArtistsChannel.Output.BadRequest)
+            public var badRequest: Operations.GetV1SearchArtistsChannel.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case auth_tokenMissing = "auth.token_missing"
+                                case auth_tokenMalformed = "auth.token_malformed"
+                                case auth_tokenInvalid = "auth.token_invalid"
+                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
+                                case auth_tokenExpired = "auth.token_expired"
+                                case auth_tokenRevoked = "auth.token_revoked"
+                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
+                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
+                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
+                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
+                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
+                            }
+                            public var code: Operations.GetV1SearchArtistsChannel.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchArtistsChannel.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchArtistsChannel.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchArtistsChannel.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchArtistsChannel.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchArtistsChannel.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchArtistsChannel.Output.Unauthorized.Body
+                public init(body: Operations.GetV1SearchArtistsChannel.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            case unauthorized(Operations.GetV1SearchArtistsChannel.Output.Unauthorized)
+            public var unauthorized: Operations.GetV1SearchArtistsChannel.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_contentUnserved = "discovery.content_unserved"
+                                case search_contentUnserved = "search.content_unserved"
+                            }
+                            public var code: Operations.GetV1SearchArtistsChannel.Output.NotFound.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchArtistsChannel.Output.NotFound.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchArtistsChannel.Output.NotFound.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchArtistsChannel.Output.NotFound.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchArtistsChannel.Output.NotFound.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchArtistsChannel.Output.NotFound.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchArtistsChannel.Output.NotFound.Body
+                public init(body: Operations.GetV1SearchArtistsChannel.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            case notFound(Operations.GetV1SearchArtistsChannel.Output.NotFound)
+            public var notFound: Operations.GetV1SearchArtistsChannel.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_rateLimited = "discovery.rate_limited"
+                                case search_rateLimited = "search.rate_limited"
+                                case auth_throttled = "auth.throttled"
+                            }
+                            public var code: Operations.GetV1SearchArtistsChannel.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchArtistsChannel.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchArtistsChannel.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchArtistsChannel.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchArtistsChannel.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchArtistsChannel.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchArtistsChannel.Output.TooManyRequests.Body
+                public init(body: Operations.GetV1SearchArtistsChannel.Output.TooManyRequests.Body) {
+                    self.body = body
+                }
+            }
+            case tooManyRequests(Operations.GetV1SearchArtistsChannel.Output.TooManyRequests)
+            public var tooManyRequests: Operations.GetV1SearchArtistsChannel.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct InternalServerError: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case _internal = "internal"
+                            }
+                            public var code: Operations.GetV1SearchArtistsChannel.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchArtistsChannel.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchArtistsChannel.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchArtistsChannel.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchArtistsChannel.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchArtistsChannel.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchArtistsChannel.Output.InternalServerError.Body
+                public init(body: Operations.GetV1SearchArtistsChannel.Output.InternalServerError.Body) {
+                    self.body = body
+                }
+            }
+            case internalServerError(Operations.GetV1SearchArtistsChannel.Output.InternalServerError)
+            public var internalServerError: Operations.GetV1SearchArtistsChannel.Output.InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadGateway: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_providerError = "discovery.provider_error"
+                                case search_providerError = "search.provider_error"
+                            }
+                            public var code: Operations.GetV1SearchArtistsChannel.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchArtistsChannel.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchArtistsChannel.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchArtistsChannel.Output.BadGateway.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchArtistsChannel.Output.BadGateway.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchArtistsChannel.Output.BadGateway.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchArtistsChannel.Output.BadGateway.Body
+                public init(body: Operations.GetV1SearchArtistsChannel.Output.BadGateway.Body) {
+                    self.body = body
+                }
+            }
+            case badGateway(Operations.GetV1SearchArtistsChannel.Output.BadGateway)
+            public var badGateway: Operations.GetV1SearchArtistsChannel.Output.BadGateway {
+                get throws {
+                    switch self {
+                    case let .badGateway(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badGateway",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_providerRateLimited = "discovery.provider_rate_limited"
+                                case search_providerRateLimited = "search.provider_rate_limited"
+                                case auth_unavailable = "auth.unavailable"
+                                case service_unavailable = "service.unavailable"
+                            }
+                            public var code: Operations.GetV1SearchArtistsChannel.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchArtistsChannel.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchArtistsChannel.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchArtistsChannel.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchArtistsChannel.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchArtistsChannel.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchArtistsChannel.Output.ServiceUnavailable.Body
+                public init(body: Operations.GetV1SearchArtistsChannel.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            case serviceUnavailable(Operations.GetV1SearchArtistsChannel.Output.ServiceUnavailable)
+            public var serviceUnavailable: Operations.GetV1SearchArtistsChannel.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct GatewayTimeout: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_providerTimeout = "discovery.provider_timeout"
+                                case search_providerTimeout = "search.provider_timeout"
+                            }
+                            public var code: Operations.GetV1SearchArtistsChannel.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchArtistsChannel.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchArtistsChannel.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchArtistsChannel.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchArtistsChannel.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchArtistsChannel.Output.GatewayTimeout.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchArtistsChannel.Output.GatewayTimeout.Body
+                public init(body: Operations.GetV1SearchArtistsChannel.Output.GatewayTimeout.Body) {
+                    self.body = body
+                }
+            }
+            case gatewayTimeout(Operations.GetV1SearchArtistsChannel.Output.GatewayTimeout)
+            public var gatewayTimeout: Operations.GetV1SearchArtistsChannel.Output.GatewayTimeout {
+                get throws {
+                    switch self {
+                    case let .gatewayTimeout(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "gatewayTimeout",
+                            response: self
+                        )
+                    }
+                }
+            }
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    public enum GetV1SearchArtistsChannelUnreleased {
+        public static let id: Swift.String = "get/v1/search/artists/{channel}/unreleased"
+        public struct Input: Sendable, Hashable {
+            public struct Path: Sendable, Hashable {
+                public var channel: Swift.String
+                public init(channel: Swift.String) {
+                    self.channel = channel
+                }
+            }
+            public var path: Operations.GetV1SearchArtistsChannelUnreleased.Input.Path
+            public struct Query: Sendable, Hashable {
+                public var limit: Swift.Int?
+                public var q: Swift.String?
+                public init(
+                    limit: Swift.Int? = nil,
+                    q: Swift.String? = nil
+                ) {
+                    self.limit = limit
+                    self.q = q
+                }
+            }
+            public var query: Operations.GetV1SearchArtistsChannelUnreleased.Input.Query
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1SearchArtistsChannelUnreleased.AcceptableContentType>]
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1SearchArtistsChannelUnreleased.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetV1SearchArtistsChannelUnreleased.Input.Headers
+            public init(
+                path: Operations.GetV1SearchArtistsChannelUnreleased.Input.Path,
+                query: Operations.GetV1SearchArtistsChannelUnreleased.Input.Query = .init(),
+                headers: Operations.GetV1SearchArtistsChannelUnreleased.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    case json(Components.Schemas.UnreleasedPageResponse)
+                    public var json: Components.Schemas.UnreleasedPageResponse {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchArtistsChannelUnreleased.Output.Ok.Body
+                public init(body: Operations.GetV1SearchArtistsChannelUnreleased.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            case ok(Operations.GetV1SearchArtistsChannelUnreleased.Output.Ok)
+            public var ok: Operations.GetV1SearchArtistsChannelUnreleased.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_invalidParam = "discovery.invalid_param"
+                                case search_invalidParam = "search.invalid_param"
+                            }
+                            public var code: Operations.GetV1SearchArtistsChannelUnreleased.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchArtistsChannelUnreleased.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchArtistsChannelUnreleased.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchArtistsChannelUnreleased.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchArtistsChannelUnreleased.Output.BadRequest.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchArtistsChannelUnreleased.Output.BadRequest.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchArtistsChannelUnreleased.Output.BadRequest.Body
+                public init(body: Operations.GetV1SearchArtistsChannelUnreleased.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            case badRequest(Operations.GetV1SearchArtistsChannelUnreleased.Output.BadRequest)
+            public var badRequest: Operations.GetV1SearchArtistsChannelUnreleased.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case auth_tokenMissing = "auth.token_missing"
+                                case auth_tokenMalformed = "auth.token_malformed"
+                                case auth_tokenInvalid = "auth.token_invalid"
+                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
+                                case auth_tokenExpired = "auth.token_expired"
+                                case auth_tokenRevoked = "auth.token_revoked"
+                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
+                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
+                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
+                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
+                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
+                            }
+                            public var code: Operations.GetV1SearchArtistsChannelUnreleased.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchArtistsChannelUnreleased.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchArtistsChannelUnreleased.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchArtistsChannelUnreleased.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchArtistsChannelUnreleased.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchArtistsChannelUnreleased.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchArtistsChannelUnreleased.Output.Unauthorized.Body
+                public init(body: Operations.GetV1SearchArtistsChannelUnreleased.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            case unauthorized(Operations.GetV1SearchArtistsChannelUnreleased.Output.Unauthorized)
+            public var unauthorized: Operations.GetV1SearchArtistsChannelUnreleased.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_rateLimited = "discovery.rate_limited"
+                                case search_rateLimited = "search.rate_limited"
+                                case auth_throttled = "auth.throttled"
+                            }
+                            public var code: Operations.GetV1SearchArtistsChannelUnreleased.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchArtistsChannelUnreleased.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchArtistsChannelUnreleased.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchArtistsChannelUnreleased.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchArtistsChannelUnreleased.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchArtistsChannelUnreleased.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchArtistsChannelUnreleased.Output.TooManyRequests.Body
+                public init(body: Operations.GetV1SearchArtistsChannelUnreleased.Output.TooManyRequests.Body) {
+                    self.body = body
+                }
+            }
+            case tooManyRequests(Operations.GetV1SearchArtistsChannelUnreleased.Output.TooManyRequests)
+            public var tooManyRequests: Operations.GetV1SearchArtistsChannelUnreleased.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct InternalServerError: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case _internal = "internal"
+                            }
+                            public var code: Operations.GetV1SearchArtistsChannelUnreleased.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchArtistsChannelUnreleased.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchArtistsChannelUnreleased.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchArtistsChannelUnreleased.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchArtistsChannelUnreleased.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchArtistsChannelUnreleased.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchArtistsChannelUnreleased.Output.InternalServerError.Body
+                public init(body: Operations.GetV1SearchArtistsChannelUnreleased.Output.InternalServerError.Body) {
+                    self.body = body
+                }
+            }
+            case internalServerError(Operations.GetV1SearchArtistsChannelUnreleased.Output.InternalServerError)
+            public var internalServerError: Operations.GetV1SearchArtistsChannelUnreleased.Output.InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case service_unavailable = "service.unavailable"
+                                case auth_unavailable = "auth.unavailable"
+                            }
+                            public var code: Operations.GetV1SearchArtistsChannelUnreleased.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchArtistsChannelUnreleased.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchArtistsChannelUnreleased.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchArtistsChannelUnreleased.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchArtistsChannelUnreleased.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchArtistsChannelUnreleased.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchArtistsChannelUnreleased.Output.ServiceUnavailable.Body
+                public init(body: Operations.GetV1SearchArtistsChannelUnreleased.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            case serviceUnavailable(Operations.GetV1SearchArtistsChannelUnreleased.Output.ServiceUnavailable)
+            public var serviceUnavailable: Operations.GetV1SearchArtistsChannelUnreleased.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    public enum PostV1SearchEvents {
+        public static let id: Swift.String = "post/v1/search/events"
+        public struct Input: Sendable, Hashable {
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.PostV1SearchEvents.AcceptableContentType>]
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.PostV1SearchEvents.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.PostV1SearchEvents.Input.Headers
+            @frozen public enum Body: Sendable, Hashable {
+                case json(Components.Schemas.DiscoveryEventRequest)
+            }
+            public var body: Operations.PostV1SearchEvents.Input.Body
+            public init(
+                headers: Operations.PostV1SearchEvents.Input.Headers = .init(),
+                body: Operations.PostV1SearchEvents.Input.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct NoContent: Sendable, Hashable {
+                public init() {}
+            }
+            case noContent(Operations.PostV1SearchEvents.Output.NoContent)
+            public static var noContent: Self {
+                .noContent(.init())
+            }
+            public var noContent: Operations.PostV1SearchEvents.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_invalidBody = "discovery.invalid_body"
+                                case search_invalidBody = "search.invalid_body"
+                                case discovery_invalidEventType = "discovery.invalid_event_type"
+                                case search_invalidEventType = "search.invalid_event_type"
+                                case discovery_invalidEvent = "discovery.invalid_event"
+                                case search_invalidEvent = "search.invalid_event"
+                            }
+                            public var code: Operations.PostV1SearchEvents.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.PostV1SearchEvents.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.PostV1SearchEvents.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.PostV1SearchEvents.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.PostV1SearchEvents.Output.BadRequest.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.PostV1SearchEvents.Output.BadRequest.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.PostV1SearchEvents.Output.BadRequest.Body
+                public init(body: Operations.PostV1SearchEvents.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            case badRequest(Operations.PostV1SearchEvents.Output.BadRequest)
+            public var badRequest: Operations.PostV1SearchEvents.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case auth_tokenMissing = "auth.token_missing"
+                                case auth_tokenMalformed = "auth.token_malformed"
+                                case auth_tokenInvalid = "auth.token_invalid"
+                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
+                                case auth_tokenExpired = "auth.token_expired"
+                                case auth_tokenRevoked = "auth.token_revoked"
+                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
+                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
+                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
+                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
+                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
+                            }
+                            public var code: Operations.PostV1SearchEvents.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.PostV1SearchEvents.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.PostV1SearchEvents.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.PostV1SearchEvents.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.PostV1SearchEvents.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.PostV1SearchEvents.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.PostV1SearchEvents.Output.Unauthorized.Body
+                public init(body: Operations.PostV1SearchEvents.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            case unauthorized(Operations.PostV1SearchEvents.Output.Unauthorized)
+            public var unauthorized: Operations.PostV1SearchEvents.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ContentTooLarge: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case request_tooLarge = "request.too_large"
+                            }
+                            public var code: Operations.PostV1SearchEvents.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.PostV1SearchEvents.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.PostV1SearchEvents.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.PostV1SearchEvents.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.PostV1SearchEvents.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.PostV1SearchEvents.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.PostV1SearchEvents.Output.ContentTooLarge.Body
+                public init(body: Operations.PostV1SearchEvents.Output.ContentTooLarge.Body) {
+                    self.body = body
+                }
+            }
+            case contentTooLarge(Operations.PostV1SearchEvents.Output.ContentTooLarge)
+            public var contentTooLarge: Operations.PostV1SearchEvents.Output.ContentTooLarge {
+                get throws {
+                    switch self {
+                    case let .contentTooLarge(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "contentTooLarge",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_rateLimited = "discovery.rate_limited"
+                                case search_rateLimited = "search.rate_limited"
+                                case auth_throttled = "auth.throttled"
+                            }
+                            public var code: Operations.PostV1SearchEvents.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.PostV1SearchEvents.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.PostV1SearchEvents.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.PostV1SearchEvents.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.PostV1SearchEvents.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.PostV1SearchEvents.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.PostV1SearchEvents.Output.TooManyRequests.Body
+                public init(body: Operations.PostV1SearchEvents.Output.TooManyRequests.Body) {
+                    self.body = body
+                }
+            }
+            case tooManyRequests(Operations.PostV1SearchEvents.Output.TooManyRequests)
+            public var tooManyRequests: Operations.PostV1SearchEvents.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct InternalServerError: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case _internal = "internal"
+                            }
+                            public var code: Operations.PostV1SearchEvents.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.PostV1SearchEvents.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.PostV1SearchEvents.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.PostV1SearchEvents.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.PostV1SearchEvents.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.PostV1SearchEvents.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.PostV1SearchEvents.Output.InternalServerError.Body
+                public init(body: Operations.PostV1SearchEvents.Output.InternalServerError.Body) {
+                    self.body = body
+                }
+            }
+            case internalServerError(Operations.PostV1SearchEvents.Output.InternalServerError)
+            public var internalServerError: Operations.PostV1SearchEvents.Output.InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case auth_unavailable = "auth.unavailable"
+                                case service_unavailable = "service.unavailable"
+                            }
+                            public var code: Operations.PostV1SearchEvents.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.PostV1SearchEvents.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.PostV1SearchEvents.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.PostV1SearchEvents.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.PostV1SearchEvents.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.PostV1SearchEvents.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.PostV1SearchEvents.Output.ServiceUnavailable.Body
+                public init(body: Operations.PostV1SearchEvents.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            case serviceUnavailable(Operations.PostV1SearchEvents.Output.ServiceUnavailable)
+            public var serviceUnavailable: Operations.PostV1SearchEvents.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case applicationProblemJson
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    public enum GetV1SearchFavorites {
+        public static let id: Swift.String = "get/v1/search/favorites"
+        public struct Input: Sendable, Hashable {
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1SearchFavorites.AcceptableContentType>]
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1SearchFavorites.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetV1SearchFavorites.Input.Headers
+            public init(headers: Operations.GetV1SearchFavorites.Input.Headers = .init()) {
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    case json(Components.Schemas.FavoritesResponse)
+                    public var json: Components.Schemas.FavoritesResponse {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchFavorites.Output.Ok.Body
+                public init(body: Operations.GetV1SearchFavorites.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            case ok(Operations.GetV1SearchFavorites.Output.Ok)
+            public var ok: Operations.GetV1SearchFavorites.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case auth_tokenMissing = "auth.token_missing"
+                                case auth_tokenMalformed = "auth.token_malformed"
+                                case auth_tokenInvalid = "auth.token_invalid"
+                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
+                                case auth_tokenExpired = "auth.token_expired"
+                                case auth_tokenRevoked = "auth.token_revoked"
+                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
+                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
+                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
+                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
+                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
+                            }
+                            public var code: Operations.GetV1SearchFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchFavorites.Output.Unauthorized.Body
+                public init(body: Operations.GetV1SearchFavorites.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            case unauthorized(Operations.GetV1SearchFavorites.Output.Unauthorized)
+            public var unauthorized: Operations.GetV1SearchFavorites.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_rateLimited = "discovery.rate_limited"
+                                case search_rateLimited = "search.rate_limited"
+                                case auth_throttled = "auth.throttled"
+                            }
+                            public var code: Operations.GetV1SearchFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchFavorites.Output.TooManyRequests.Body
+                public init(body: Operations.GetV1SearchFavorites.Output.TooManyRequests.Body) {
+                    self.body = body
+                }
+            }
+            case tooManyRequests(Operations.GetV1SearchFavorites.Output.TooManyRequests)
+            public var tooManyRequests: Operations.GetV1SearchFavorites.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct InternalServerError: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case _internal = "internal"
+                            }
+                            public var code: Operations.GetV1SearchFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchFavorites.Output.InternalServerError.Body
+                public init(body: Operations.GetV1SearchFavorites.Output.InternalServerError.Body) {
+                    self.body = body
+                }
+            }
+            case internalServerError(Operations.GetV1SearchFavorites.Output.InternalServerError)
+            public var internalServerError: Operations.GetV1SearchFavorites.Output.InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case auth_unavailable = "auth.unavailable"
+                                case service_unavailable = "service.unavailable"
+                            }
+                            public var code: Operations.GetV1SearchFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchFavorites.Output.ServiceUnavailable.Body
+                public init(body: Operations.GetV1SearchFavorites.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            case serviceUnavailable(Operations.GetV1SearchFavorites.Output.ServiceUnavailable)
+            public var serviceUnavailable: Operations.GetV1SearchFavorites.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    public enum PutV1SearchFavorites {
+        public static let id: Swift.String = "put/v1/search/favorites"
+        public struct Input: Sendable, Hashable {
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.PutV1SearchFavorites.AcceptableContentType>]
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.PutV1SearchFavorites.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.PutV1SearchFavorites.Input.Headers
+            @frozen public enum Body: Sendable, Hashable {
+                case json(Components.Schemas.FavoriteRequest)
+            }
+            public var body: Operations.PutV1SearchFavorites.Input.Body
+            public init(
+                headers: Operations.PutV1SearchFavorites.Input.Headers = .init(),
+                body: Operations.PutV1SearchFavorites.Input.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    case json(Components.Schemas.FavoriteDTO)
+                    public var json: Components.Schemas.FavoriteDTO {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.PutV1SearchFavorites.Output.Ok.Body
+                public init(body: Operations.PutV1SearchFavorites.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            case ok(Operations.PutV1SearchFavorites.Output.Ok)
+            public var ok: Operations.PutV1SearchFavorites.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_invalidBody = "discovery.invalid_body"
+                                case search_invalidBody = "search.invalid_body"
+                                case discovery_invalidKind = "discovery.invalid_kind"
+                                case search_invalidKind = "search.invalid_kind"
+                                case discovery_invalidFavorite = "discovery.invalid_favorite"
+                                case search_invalidFavorite = "search.invalid_favorite"
+                            }
+                            public var code: Operations.PutV1SearchFavorites.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.PutV1SearchFavorites.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.PutV1SearchFavorites.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.PutV1SearchFavorites.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.PutV1SearchFavorites.Output.BadRequest.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.PutV1SearchFavorites.Output.BadRequest.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.PutV1SearchFavorites.Output.BadRequest.Body
+                public init(body: Operations.PutV1SearchFavorites.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            case badRequest(Operations.PutV1SearchFavorites.Output.BadRequest)
+            public var badRequest: Operations.PutV1SearchFavorites.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case auth_tokenMissing = "auth.token_missing"
+                                case auth_tokenMalformed = "auth.token_malformed"
+                                case auth_tokenInvalid = "auth.token_invalid"
+                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
+                                case auth_tokenExpired = "auth.token_expired"
+                                case auth_tokenRevoked = "auth.token_revoked"
+                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
+                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
+                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
+                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
+                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
+                            }
+                            public var code: Operations.PutV1SearchFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.PutV1SearchFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.PutV1SearchFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.PutV1SearchFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.PutV1SearchFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.PutV1SearchFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.PutV1SearchFavorites.Output.Unauthorized.Body
+                public init(body: Operations.PutV1SearchFavorites.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            case unauthorized(Operations.PutV1SearchFavorites.Output.Unauthorized)
+            public var unauthorized: Operations.PutV1SearchFavorites.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Conflict: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_favoritesFull = "discovery.favorites_full"
+                                case search_favoritesFull = "search.favorites_full"
+                            }
+                            public var code: Operations.PutV1SearchFavorites.Output.Conflict.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.PutV1SearchFavorites.Output.Conflict.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.PutV1SearchFavorites.Output.Conflict.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.PutV1SearchFavorites.Output.Conflict.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.PutV1SearchFavorites.Output.Conflict.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.PutV1SearchFavorites.Output.Conflict.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.PutV1SearchFavorites.Output.Conflict.Body
+                public init(body: Operations.PutV1SearchFavorites.Output.Conflict.Body) {
+                    self.body = body
+                }
+            }
+            case conflict(Operations.PutV1SearchFavorites.Output.Conflict)
+            public var conflict: Operations.PutV1SearchFavorites.Output.Conflict {
+                get throws {
+                    switch self {
+                    case let .conflict(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "conflict",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ContentTooLarge: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case request_tooLarge = "request.too_large"
+                            }
+                            public var code: Operations.PutV1SearchFavorites.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.PutV1SearchFavorites.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.PutV1SearchFavorites.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.PutV1SearchFavorites.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.PutV1SearchFavorites.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.PutV1SearchFavorites.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.PutV1SearchFavorites.Output.ContentTooLarge.Body
+                public init(body: Operations.PutV1SearchFavorites.Output.ContentTooLarge.Body) {
+                    self.body = body
+                }
+            }
+            case contentTooLarge(Operations.PutV1SearchFavorites.Output.ContentTooLarge)
+            public var contentTooLarge: Operations.PutV1SearchFavorites.Output.ContentTooLarge {
+                get throws {
+                    switch self {
+                    case let .contentTooLarge(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "contentTooLarge",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_rateLimited = "discovery.rate_limited"
+                                case search_rateLimited = "search.rate_limited"
+                                case auth_throttled = "auth.throttled"
+                            }
+                            public var code: Operations.PutV1SearchFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.PutV1SearchFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.PutV1SearchFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.PutV1SearchFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.PutV1SearchFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.PutV1SearchFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.PutV1SearchFavorites.Output.TooManyRequests.Body
+                public init(body: Operations.PutV1SearchFavorites.Output.TooManyRequests.Body) {
+                    self.body = body
+                }
+            }
+            case tooManyRequests(Operations.PutV1SearchFavorites.Output.TooManyRequests)
+            public var tooManyRequests: Operations.PutV1SearchFavorites.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct InternalServerError: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case _internal = "internal"
+                            }
+                            public var code: Operations.PutV1SearchFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.PutV1SearchFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.PutV1SearchFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.PutV1SearchFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.PutV1SearchFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.PutV1SearchFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.PutV1SearchFavorites.Output.InternalServerError.Body
+                public init(body: Operations.PutV1SearchFavorites.Output.InternalServerError.Body) {
+                    self.body = body
+                }
+            }
+            case internalServerError(Operations.PutV1SearchFavorites.Output.InternalServerError)
+            public var internalServerError: Operations.PutV1SearchFavorites.Output.InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case auth_unavailable = "auth.unavailable"
+                                case service_unavailable = "service.unavailable"
+                            }
+                            public var code: Operations.PutV1SearchFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.PutV1SearchFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.PutV1SearchFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.PutV1SearchFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.PutV1SearchFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.PutV1SearchFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.PutV1SearchFavorites.Output.ServiceUnavailable.Body
+                public init(body: Operations.PutV1SearchFavorites.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            case serviceUnavailable(Operations.PutV1SearchFavorites.Output.ServiceUnavailable)
+            public var serviceUnavailable: Operations.PutV1SearchFavorites.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    public enum DeleteV1SearchFavorites {
+        public static let id: Swift.String = "delete/v1/search/favorites"
+        public struct Input: Sendable, Hashable {
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.DeleteV1SearchFavorites.AcceptableContentType>]
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.DeleteV1SearchFavorites.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.DeleteV1SearchFavorites.Input.Headers
+            @frozen public enum Body: Sendable, Hashable {
+                case json(Components.Schemas.FavoriteRequest)
+            }
+            public var body: Operations.DeleteV1SearchFavorites.Input.Body
+            public init(
+                headers: Operations.DeleteV1SearchFavorites.Input.Headers = .init(),
+                body: Operations.DeleteV1SearchFavorites.Input.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct NoContent: Sendable, Hashable {
+                public init() {}
+            }
+            case noContent(Operations.DeleteV1SearchFavorites.Output.NoContent)
+            public static var noContent: Self {
+                .noContent(.init())
+            }
+            public var noContent: Operations.DeleteV1SearchFavorites.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_invalidBody = "discovery.invalid_body"
+                                case search_invalidBody = "search.invalid_body"
+                                case discovery_invalidKind = "discovery.invalid_kind"
+                                case search_invalidKind = "search.invalid_kind"
+                                case discovery_invalidFavorite = "discovery.invalid_favorite"
+                                case search_invalidFavorite = "search.invalid_favorite"
+                            }
+                            public var code: Operations.DeleteV1SearchFavorites.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.DeleteV1SearchFavorites.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.DeleteV1SearchFavorites.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.DeleteV1SearchFavorites.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.DeleteV1SearchFavorites.Output.BadRequest.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.DeleteV1SearchFavorites.Output.BadRequest.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.DeleteV1SearchFavorites.Output.BadRequest.Body
+                public init(body: Operations.DeleteV1SearchFavorites.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            case badRequest(Operations.DeleteV1SearchFavorites.Output.BadRequest)
+            public var badRequest: Operations.DeleteV1SearchFavorites.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case auth_tokenMissing = "auth.token_missing"
+                                case auth_tokenMalformed = "auth.token_malformed"
+                                case auth_tokenInvalid = "auth.token_invalid"
+                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
+                                case auth_tokenExpired = "auth.token_expired"
+                                case auth_tokenRevoked = "auth.token_revoked"
+                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
+                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
+                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
+                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
+                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
+                            }
+                            public var code: Operations.DeleteV1SearchFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.DeleteV1SearchFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.DeleteV1SearchFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.DeleteV1SearchFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.DeleteV1SearchFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.DeleteV1SearchFavorites.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.DeleteV1SearchFavorites.Output.Unauthorized.Body
+                public init(body: Operations.DeleteV1SearchFavorites.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            case unauthorized(Operations.DeleteV1SearchFavorites.Output.Unauthorized)
+            public var unauthorized: Operations.DeleteV1SearchFavorites.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ContentTooLarge: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case request_tooLarge = "request.too_large"
+                            }
+                            public var code: Operations.DeleteV1SearchFavorites.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.DeleteV1SearchFavorites.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.DeleteV1SearchFavorites.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.DeleteV1SearchFavorites.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.DeleteV1SearchFavorites.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.DeleteV1SearchFavorites.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.DeleteV1SearchFavorites.Output.ContentTooLarge.Body
+                public init(body: Operations.DeleteV1SearchFavorites.Output.ContentTooLarge.Body) {
+                    self.body = body
+                }
+            }
+            case contentTooLarge(Operations.DeleteV1SearchFavorites.Output.ContentTooLarge)
+            public var contentTooLarge: Operations.DeleteV1SearchFavorites.Output.ContentTooLarge {
+                get throws {
+                    switch self {
+                    case let .contentTooLarge(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "contentTooLarge",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_rateLimited = "discovery.rate_limited"
+                                case search_rateLimited = "search.rate_limited"
+                                case auth_throttled = "auth.throttled"
+                            }
+                            public var code: Operations.DeleteV1SearchFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.DeleteV1SearchFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.DeleteV1SearchFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.DeleteV1SearchFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.DeleteV1SearchFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.DeleteV1SearchFavorites.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.DeleteV1SearchFavorites.Output.TooManyRequests.Body
+                public init(body: Operations.DeleteV1SearchFavorites.Output.TooManyRequests.Body) {
+                    self.body = body
+                }
+            }
+            case tooManyRequests(Operations.DeleteV1SearchFavorites.Output.TooManyRequests)
+            public var tooManyRequests: Operations.DeleteV1SearchFavorites.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct InternalServerError: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case _internal = "internal"
+                            }
+                            public var code: Operations.DeleteV1SearchFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.DeleteV1SearchFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.DeleteV1SearchFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.DeleteV1SearchFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.DeleteV1SearchFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.DeleteV1SearchFavorites.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.DeleteV1SearchFavorites.Output.InternalServerError.Body
+                public init(body: Operations.DeleteV1SearchFavorites.Output.InternalServerError.Body) {
+                    self.body = body
+                }
+            }
+            case internalServerError(Operations.DeleteV1SearchFavorites.Output.InternalServerError)
+            public var internalServerError: Operations.DeleteV1SearchFavorites.Output.InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case auth_unavailable = "auth.unavailable"
+                                case service_unavailable = "service.unavailable"
+                            }
+                            public var code: Operations.DeleteV1SearchFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.DeleteV1SearchFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.DeleteV1SearchFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.DeleteV1SearchFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.DeleteV1SearchFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.DeleteV1SearchFavorites.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.DeleteV1SearchFavorites.Output.ServiceUnavailable.Body
+                public init(body: Operations.DeleteV1SearchFavorites.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            case serviceUnavailable(Operations.DeleteV1SearchFavorites.Output.ServiceUnavailable)
+            public var serviceUnavailable: Operations.DeleteV1SearchFavorites.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case applicationProblemJson
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    public enum GetV1SearchHistory {
+        public static let id: Swift.String = "get/v1/search/history"
+        public struct Input: Sendable, Hashable {
+            public struct Query: Sendable, Hashable {
+                public var limit: Swift.Int?
+                public init(limit: Swift.Int? = nil) {
+                    self.limit = limit
+                }
+            }
+            public var query: Operations.GetV1SearchHistory.Input.Query
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1SearchHistory.AcceptableContentType>]
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1SearchHistory.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetV1SearchHistory.Input.Headers
+            public init(
+                query: Operations.GetV1SearchHistory.Input.Query = .init(),
+                headers: Operations.GetV1SearchHistory.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    case json(Components.Schemas.SearchHistoryResponse)
+                    public var json: Components.Schemas.SearchHistoryResponse {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchHistory.Output.Ok.Body
+                public init(body: Operations.GetV1SearchHistory.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            case ok(Operations.GetV1SearchHistory.Output.Ok)
+            public var ok: Operations.GetV1SearchHistory.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_invalidParam = "discovery.invalid_param"
+                                case search_invalidParam = "search.invalid_param"
+                            }
+                            public var code: Operations.GetV1SearchHistory.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchHistory.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchHistory.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchHistory.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchHistory.Output.BadRequest.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchHistory.Output.BadRequest.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchHistory.Output.BadRequest.Body
+                public init(body: Operations.GetV1SearchHistory.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            case badRequest(Operations.GetV1SearchHistory.Output.BadRequest)
+            public var badRequest: Operations.GetV1SearchHistory.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case auth_tokenMissing = "auth.token_missing"
+                                case auth_tokenMalformed = "auth.token_malformed"
+                                case auth_tokenInvalid = "auth.token_invalid"
+                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
+                                case auth_tokenExpired = "auth.token_expired"
+                                case auth_tokenRevoked = "auth.token_revoked"
+                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
+                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
+                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
+                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
+                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
+                            }
+                            public var code: Operations.GetV1SearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchHistory.Output.Unauthorized.Body
+                public init(body: Operations.GetV1SearchHistory.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            case unauthorized(Operations.GetV1SearchHistory.Output.Unauthorized)
+            public var unauthorized: Operations.GetV1SearchHistory.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_rateLimited = "discovery.rate_limited"
+                                case search_rateLimited = "search.rate_limited"
+                                case auth_throttled = "auth.throttled"
+                            }
+                            public var code: Operations.GetV1SearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchHistory.Output.TooManyRequests.Body
+                public init(body: Operations.GetV1SearchHistory.Output.TooManyRequests.Body) {
+                    self.body = body
+                }
+            }
+            case tooManyRequests(Operations.GetV1SearchHistory.Output.TooManyRequests)
+            public var tooManyRequests: Operations.GetV1SearchHistory.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct InternalServerError: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case _internal = "internal"
+                            }
+                            public var code: Operations.GetV1SearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchHistory.Output.InternalServerError.Body
+                public init(body: Operations.GetV1SearchHistory.Output.InternalServerError.Body) {
+                    self.body = body
+                }
+            }
+            case internalServerError(Operations.GetV1SearchHistory.Output.InternalServerError)
+            public var internalServerError: Operations.GetV1SearchHistory.Output.InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case auth_unavailable = "auth.unavailable"
+                                case service_unavailable = "service.unavailable"
+                            }
+                            public var code: Operations.GetV1SearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchHistory.Output.ServiceUnavailable.Body
+                public init(body: Operations.GetV1SearchHistory.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            case serviceUnavailable(Operations.GetV1SearchHistory.Output.ServiceUnavailable)
+            public var serviceUnavailable: Operations.GetV1SearchHistory.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json,
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    public enum PostV1SearchHistory {
+        public static let id: Swift.String = "post/v1/search/history"
+        public struct Input: Sendable, Hashable {
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.PostV1SearchHistory.AcceptableContentType>]
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.PostV1SearchHistory.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.PostV1SearchHistory.Input.Headers
+            @frozen public enum Body: Sendable, Hashable {
+                case json(Components.Schemas.RecordSearchHistoryRequest)
+            }
+            public var body: Operations.PostV1SearchHistory.Input.Body
+            public init(
+                headers: Operations.PostV1SearchHistory.Input.Headers = .init(),
+                body: Operations.PostV1SearchHistory.Input.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct NoContent: Sendable, Hashable {
+                public init() {}
+            }
+            case noContent(Operations.PostV1SearchHistory.Output.NoContent)
+            public static var noContent: Self {
+                .noContent(.init())
+            }
+            public var noContent: Operations.PostV1SearchHistory.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_invalidBody = "discovery.invalid_body"
+                                case search_invalidBody = "search.invalid_body"
+                                case discovery_invalidParam = "discovery.invalid_param"
+                                case search_invalidParam = "search.invalid_param"
+                            }
+                            public var code: Operations.PostV1SearchHistory.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.PostV1SearchHistory.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.PostV1SearchHistory.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.PostV1SearchHistory.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.PostV1SearchHistory.Output.BadRequest.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.PostV1SearchHistory.Output.BadRequest.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.PostV1SearchHistory.Output.BadRequest.Body
+                public init(body: Operations.PostV1SearchHistory.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            case badRequest(Operations.PostV1SearchHistory.Output.BadRequest)
+            public var badRequest: Operations.PostV1SearchHistory.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case auth_tokenMissing = "auth.token_missing"
+                                case auth_tokenMalformed = "auth.token_malformed"
+                                case auth_tokenInvalid = "auth.token_invalid"
+                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
+                                case auth_tokenExpired = "auth.token_expired"
+                                case auth_tokenRevoked = "auth.token_revoked"
+                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
+                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
+                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
+                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
+                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
+                            }
+                            public var code: Operations.PostV1SearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.PostV1SearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.PostV1SearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.PostV1SearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.PostV1SearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.PostV1SearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.PostV1SearchHistory.Output.Unauthorized.Body
+                public init(body: Operations.PostV1SearchHistory.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            case unauthorized(Operations.PostV1SearchHistory.Output.Unauthorized)
+            public var unauthorized: Operations.PostV1SearchHistory.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ContentTooLarge: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case request_tooLarge = "request.too_large"
+                            }
+                            public var code: Operations.PostV1SearchHistory.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.PostV1SearchHistory.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.PostV1SearchHistory.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.PostV1SearchHistory.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.PostV1SearchHistory.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.PostV1SearchHistory.Output.ContentTooLarge.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.PostV1SearchHistory.Output.ContentTooLarge.Body
+                public init(body: Operations.PostV1SearchHistory.Output.ContentTooLarge.Body) {
+                    self.body = body
+                }
+            }
+            case contentTooLarge(Operations.PostV1SearchHistory.Output.ContentTooLarge)
+            public var contentTooLarge: Operations.PostV1SearchHistory.Output.ContentTooLarge {
+                get throws {
+                    switch self {
+                    case let .contentTooLarge(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "contentTooLarge",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_rateLimited = "discovery.rate_limited"
+                                case search_rateLimited = "search.rate_limited"
+                                case auth_throttled = "auth.throttled"
+                            }
+                            public var code: Operations.PostV1SearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.PostV1SearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.PostV1SearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.PostV1SearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.PostV1SearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.PostV1SearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.PostV1SearchHistory.Output.TooManyRequests.Body
+                public init(body: Operations.PostV1SearchHistory.Output.TooManyRequests.Body) {
+                    self.body = body
+                }
+            }
+            case tooManyRequests(Operations.PostV1SearchHistory.Output.TooManyRequests)
+            public var tooManyRequests: Operations.PostV1SearchHistory.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct InternalServerError: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case _internal = "internal"
+                            }
+                            public var code: Operations.PostV1SearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.PostV1SearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.PostV1SearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.PostV1SearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.PostV1SearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.PostV1SearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.PostV1SearchHistory.Output.InternalServerError.Body
+                public init(body: Operations.PostV1SearchHistory.Output.InternalServerError.Body) {
+                    self.body = body
+                }
+            }
+            case internalServerError(Operations.PostV1SearchHistory.Output.InternalServerError)
+            public var internalServerError: Operations.PostV1SearchHistory.Output.InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case auth_unavailable = "auth.unavailable"
+                                case service_unavailable = "service.unavailable"
+                            }
+                            public var code: Operations.PostV1SearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.PostV1SearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.PostV1SearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.PostV1SearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.PostV1SearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.PostV1SearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.PostV1SearchHistory.Output.ServiceUnavailable.Body
+                public init(body: Operations.PostV1SearchHistory.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            case serviceUnavailable(Operations.PostV1SearchHistory.Output.ServiceUnavailable)
+            public var serviceUnavailable: Operations.PostV1SearchHistory.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case applicationProblemJson
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    public enum DeleteV1SearchHistory {
+        public static let id: Swift.String = "delete/v1/search/history"
+        public struct Input: Sendable, Hashable {
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.DeleteV1SearchHistory.AcceptableContentType>]
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.DeleteV1SearchHistory.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.DeleteV1SearchHistory.Input.Headers
+            public init(headers: Operations.DeleteV1SearchHistory.Input.Headers = .init()) {
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct NoContent: Sendable, Hashable {
+                public init() {}
+            }
+            case noContent(Operations.DeleteV1SearchHistory.Output.NoContent)
+            public static var noContent: Self {
+                .noContent(.init())
+            }
+            public var noContent: Operations.DeleteV1SearchHistory.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case auth_tokenMissing = "auth.token_missing"
+                                case auth_tokenMalformed = "auth.token_malformed"
+                                case auth_tokenInvalid = "auth.token_invalid"
+                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
+                                case auth_tokenExpired = "auth.token_expired"
+                                case auth_tokenRevoked = "auth.token_revoked"
+                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
+                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
+                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
+                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
+                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
+                            }
+                            public var code: Operations.DeleteV1SearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.DeleteV1SearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.DeleteV1SearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.DeleteV1SearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.DeleteV1SearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.DeleteV1SearchHistory.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.DeleteV1SearchHistory.Output.Unauthorized.Body
+                public init(body: Operations.DeleteV1SearchHistory.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            case unauthorized(Operations.DeleteV1SearchHistory.Output.Unauthorized)
+            public var unauthorized: Operations.DeleteV1SearchHistory.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_rateLimited = "discovery.rate_limited"
+                                case search_rateLimited = "search.rate_limited"
+                                case auth_throttled = "auth.throttled"
+                            }
+                            public var code: Operations.DeleteV1SearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.DeleteV1SearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.DeleteV1SearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.DeleteV1SearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.DeleteV1SearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.DeleteV1SearchHistory.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.DeleteV1SearchHistory.Output.TooManyRequests.Body
+                public init(body: Operations.DeleteV1SearchHistory.Output.TooManyRequests.Body) {
+                    self.body = body
+                }
+            }
+            case tooManyRequests(Operations.DeleteV1SearchHistory.Output.TooManyRequests)
+            public var tooManyRequests: Operations.DeleteV1SearchHistory.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct InternalServerError: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case _internal = "internal"
+                            }
+                            public var code: Operations.DeleteV1SearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.DeleteV1SearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.DeleteV1SearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.DeleteV1SearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.DeleteV1SearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.DeleteV1SearchHistory.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.DeleteV1SearchHistory.Output.InternalServerError.Body
+                public init(body: Operations.DeleteV1SearchHistory.Output.InternalServerError.Body) {
+                    self.body = body
+                }
+            }
+            case internalServerError(Operations.DeleteV1SearchHistory.Output.InternalServerError)
+            public var internalServerError: Operations.DeleteV1SearchHistory.Output.InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case auth_unavailable = "auth.unavailable"
+                                case service_unavailable = "service.unavailable"
+                            }
+                            public var code: Operations.DeleteV1SearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.DeleteV1SearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.DeleteV1SearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.DeleteV1SearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.DeleteV1SearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.DeleteV1SearchHistory.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.DeleteV1SearchHistory.Output.ServiceUnavailable.Body
+                public init(body: Operations.DeleteV1SearchHistory.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            case serviceUnavailable(Operations.DeleteV1SearchHistory.Output.ServiceUnavailable)
+            public var serviceUnavailable: Operations.DeleteV1SearchHistory.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case applicationProblemJson
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .applicationProblemJson
+                ]
+            }
+        }
+    }
+    public enum GetV1SearchUnreleased {
+        public static let id: Swift.String = "get/v1/search/unreleased"
+        public struct Input: Sendable, Hashable {
+            public struct Query: Sendable, Hashable {
+                public var q: Swift.String?
+                public init(q: Swift.String? = nil) {
+                    self.q = q
+                }
+            }
+            public var query: Operations.GetV1SearchUnreleased.Input.Query
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1SearchUnreleased.AcceptableContentType>]
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetV1SearchUnreleased.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetV1SearchUnreleased.Input.Headers
+            public init(
+                query: Operations.GetV1SearchUnreleased.Input.Query = .init(),
+                headers: Operations.GetV1SearchUnreleased.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    case json(Components.Schemas.UnreleasedHitsResponse)
+                    public var json: Components.Schemas.UnreleasedHitsResponse {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchUnreleased.Output.Ok.Body
+                public init(body: Operations.GetV1SearchUnreleased.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            case ok(Operations.GetV1SearchUnreleased.Output.Ok)
+            public var ok: Operations.GetV1SearchUnreleased.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_invalidParam = "discovery.invalid_param"
+                                case search_invalidParam = "search.invalid_param"
+                            }
+                            public var code: Operations.GetV1SearchUnreleased.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchUnreleased.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchUnreleased.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchUnreleased.Output.BadRequest.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchUnreleased.Output.BadRequest.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchUnreleased.Output.BadRequest.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchUnreleased.Output.BadRequest.Body
+                public init(body: Operations.GetV1SearchUnreleased.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            case badRequest(Operations.GetV1SearchUnreleased.Output.BadRequest)
+            public var badRequest: Operations.GetV1SearchUnreleased.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case auth_tokenMissing = "auth.token_missing"
+                                case auth_tokenMalformed = "auth.token_malformed"
+                                case auth_tokenInvalid = "auth.token_invalid"
+                                case auth_tokenSignatureInvalid = "auth.token_signature_invalid"
+                                case auth_tokenExpired = "auth.token_expired"
+                                case auth_tokenRevoked = "auth.token_revoked"
+                                case auth_tokenClaimMissingExp = "auth.token_claim_missing_exp"
+                                case auth_tokenClaimInvalidIss = "auth.token_claim_invalid_iss"
+                                case auth_tokenClaimInvalidAud = "auth.token_claim_invalid_aud"
+                                case auth_tokenClaimInvalidSub = "auth.token_claim_invalid_sub"
+                                case auth_tokenClaimInvalidIat = "auth.token_claim_invalid_iat"
+                            }
+                            public var code: Operations.GetV1SearchUnreleased.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchUnreleased.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchUnreleased.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchUnreleased.Output.Unauthorized.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchUnreleased.Output.Unauthorized.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchUnreleased.Output.Unauthorized.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchUnreleased.Output.Unauthorized.Body
+                public init(body: Operations.GetV1SearchUnreleased.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            case unauthorized(Operations.GetV1SearchUnreleased.Output.Unauthorized)
+            public var unauthorized: Operations.GetV1SearchUnreleased.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case discovery_rateLimited = "discovery.rate_limited"
+                                case search_rateLimited = "search.rate_limited"
+                                case auth_throttled = "auth.throttled"
+                            }
+                            public var code: Operations.GetV1SearchUnreleased.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchUnreleased.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchUnreleased.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchUnreleased.Output.TooManyRequests.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchUnreleased.Output.TooManyRequests.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchUnreleased.Output.TooManyRequests.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchUnreleased.Output.TooManyRequests.Body
+                public init(body: Operations.GetV1SearchUnreleased.Output.TooManyRequests.Body) {
+                    self.body = body
+                }
+            }
+            case tooManyRequests(Operations.GetV1SearchUnreleased.Output.TooManyRequests)
+            public var tooManyRequests: Operations.GetV1SearchUnreleased.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct InternalServerError: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case _internal = "internal"
+                            }
+                            public var code: Operations.GetV1SearchUnreleased.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchUnreleased.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchUnreleased.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchUnreleased.Output.InternalServerError.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchUnreleased.Output.InternalServerError.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchUnreleased.Output.InternalServerError.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchUnreleased.Output.InternalServerError.Body
+                public init(body: Operations.GetV1SearchUnreleased.Output.InternalServerError.Body) {
+                    self.body = body
+                }
+            }
+            case internalServerError(Operations.GetV1SearchUnreleased.Output.InternalServerError)
+            public var internalServerError: Operations.GetV1SearchUnreleased.Output.InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                @frozen public enum Body: Sendable, Hashable {
+                    public struct ApplicationProblemJsonPayload: Codable, Hashable, Sendable {
+                        public var value1: Components.Schemas.Problem
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case service_unavailable = "service.unavailable"
+                                case auth_unavailable = "auth.unavailable"
+                            }
+                            public var code: Operations.GetV1SearchUnreleased.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload?
+                            public init(code: Operations.GetV1SearchUnreleased.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload.CodePayload? = nil) {
+                                self.code = code
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case code
+                            }
+                        }
+                        public var value2: Operations.GetV1SearchUnreleased.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        public init(
+                            value1: Components.Schemas.Problem,
+                            value2: Operations.GetV1SearchUnreleased.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    case applicationProblemJson(Operations.GetV1SearchUnreleased.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload)
+                    public var applicationProblemJson: Operations.GetV1SearchUnreleased.Output.ServiceUnavailable.Body.ApplicationProblemJsonPayload {
+                        get throws {
+                            switch self {
+                            case let .applicationProblemJson(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                public var body: Operations.GetV1SearchUnreleased.Output.ServiceUnavailable.Body
+                public init(body: Operations.GetV1SearchUnreleased.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            case serviceUnavailable(Operations.GetV1SearchUnreleased.Output.ServiceUnavailable)
+            public var serviceUnavailable: Operations.GetV1SearchUnreleased.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case applicationProblemJson
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                case "application/problem+json":
+                    self = .applicationProblemJson
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                case .applicationProblemJson:
+                    return "application/problem+json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json,
                     .applicationProblemJson
                 ]
             }

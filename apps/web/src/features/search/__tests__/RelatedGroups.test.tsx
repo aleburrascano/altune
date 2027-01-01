@@ -158,16 +158,15 @@ describe('a result row shows what the server sent about the result', () => {
       year: 2019,
       details: { ...NO_DETAILS, secondaryTypes: 'live, remix' },
     });
-    const song = hitOf({
-      title: 'Duet',
-      featuredArtists: [{ name: 'Bo', role: 'featured' }],
-    });
+    const song = hitOf({ title: 'Duet' });
     renderPage({
       results: [album, song],
       sections: [{ kind: 'track', hasMore: false, items: [song, album] }],
     });
 
     expect(await screen.findByText('Album · Ada Artist · 2019 · live, remix')).toBeVisible();
-    expect(screen.getByText('Song · Ada Artist feat. Bo')).toBeVisible();
+    const bylines = screen.queryAllByText('Song · Ada Artist');
+    expect(bylines).toHaveLength(1);
+    expect(bylines[0]).toBeVisible();
   });
 });

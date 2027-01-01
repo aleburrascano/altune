@@ -69,7 +69,7 @@ final class DetailJourneys {
         guard !leftLegs.contains(subject), !plain.contains(subject) else { return }
         let opened = tapped.take(subject)
         let searchID = opened?.searchID
-        guard Self.settles(kind) else {
+        guard Self.leaves(kind) else {
             plain.hold(true, key: subject)
             if let opened {
                 recorder.record(
@@ -98,14 +98,23 @@ final class DetailJourneys {
         let left = recorder.companion(of: started) {
             ClientEvent.beginDetailShown(env: $0, kind: kind, searchID: searchID)
         }
-        settledLegs.hold(DetailLeg(journey: started, searchID: searchID), key: subject)
+        if Self.settles(kind) {
+            settledLegs.hold(DetailLeg(journey: started, searchID: searchID), key: subject)
+        }
         leftLegs.hold(DetailLeg(journey: left, searchID: searchID), key: subject)
+    }
+
+    private static func leaves(_ kind: EventDetailShownKind) -> Bool {
+        switch kind {
+        case .track, .album, .artist: true
+        case .unreleased: false
+        }
     }
 
     private static func settles(_ kind: EventDetailShownKind) -> Bool {
         switch kind {
-        case .track, .album, .artist: true
-        case .unreleased: false
+        case .album, .artist: true
+        case .track, .unreleased: false
         }
     }
 

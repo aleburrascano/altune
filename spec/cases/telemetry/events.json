@@ -1,10 +1,10 @@
 {
-  "paths": { "discovery": "/v1/discovery/events", "operational": "/v1/telemetry/events", "open": "/v1/public/telemetry/events" },
+  "paths": { "discovery": "/v1/search/events", "operational": "/v1/telemetry/events", "open": "/v1/public/telemetry/events" },
   "openHeaders": ["X-Altune-Platform", "X-Altune-App-Version"],
   "pathOf": [
     { "name": "an open event goes to the public path", "type": "signin_submitted", "open": true, "expect": "/v1/public/telemetry/events" },
     { "name": "an operational event goes to the telemetry path", "type": "screen_view", "open": false, "expect": "/v1/telemetry/events" },
-    { "name": "a discovery event goes to the discovery path", "type": "results_shown", "open": false, "expect": "/v1/discovery/events" }
+    { "name": "a discovery event goes to the search events path", "type": "results_shown", "open": false, "expect": "/v1/search/events" }
   ],
   "wire": [
     {
@@ -89,9 +89,6 @@
       }
     },
     { "name": "the live event search_submitted keeps its declared fields and gets the session id", "event": {"type":"search_submitted","search_id":"s-101","payload":{}}, "sessionId": "sess-1", "eventId": "e-101", "occurredAt": "2026-12-10T09:00:00.000Z", "owner": null, "expect": {"type":"search_submitted","search_id":"s-101","payload":{"session_id":"sess-1"},"event_id":"e-101","client_occurred_at":"2026-12-10T09:00:00.000Z"} },
-    { "name": "the live event suggest_requested keeps its declared fields and gets the session id", "event": {"type":"suggest_requested","search_id":"s-102","payload":{}}, "sessionId": "sess-1", "eventId": "e-102", "occurredAt": "2026-12-10T09:00:01.000Z", "owner": null, "expect": {"type":"suggest_requested","search_id":"s-102","payload":{"session_id":"sess-1"},"event_id":"e-102","client_occurred_at":"2026-12-10T09:00:01.000Z"} },
-    { "name": "the live event suggestions_shown keeps its declared fields and gets the session id", "event": {"type":"suggestions_shown","search_id":"s-103","payload":{"elapsed_ms":250,"debounce_wait_ms":250,"server_first_byte_ms":250}}, "sessionId": "sess-1", "eventId": "e-103", "occurredAt": "2026-12-10T09:00:02.000Z", "owner": null, "expect": {"type":"suggestions_shown","search_id":"s-103","payload":{"elapsed_ms":250,"debounce_wait_ms":250,"server_first_byte_ms":250,"session_id":"sess-1"},"event_id":"e-103","client_occurred_at":"2026-12-10T09:00:02.000Z"} },
-    { "name": "the live event suggestion_picked keeps its declared fields and gets the session id", "event": {"type":"suggestion_picked","search_id":"s-104","payload":{"elapsed_ms":250,"picked":true,"picked_position":100}}, "sessionId": "sess-1", "eventId": "e-104", "occurredAt": "2026-12-10T09:00:03.000Z", "owner": null, "expect": {"type":"suggestion_picked","search_id":"s-104","payload":{"elapsed_ms":250,"picked":true,"picked_position":100,"session_id":"sess-1"},"event_id":"e-104","client_occurred_at":"2026-12-10T09:00:03.000Z"} },
     { "name": "the live event result_picked keeps its declared fields and gets the session id", "event": {"type":"result_picked","search_id":"s-105","payload":{"position":250,"kind":"track","section":"top"}}, "sessionId": "sess-1", "eventId": "e-105", "occurredAt": "2026-12-10T09:00:04.000Z", "owner": null, "expect": {"type":"result_picked","search_id":"s-105","payload":{"position":250,"kind":"track","section":"top","session_id":"sess-1"},"event_id":"e-105","client_occurred_at":"2026-12-10T09:00:04.000Z"} },
     { "name": "the live event search_ended keeps its declared fields and gets the session id", "event": {"type":"search_ended","search_id":"s-106","payload":{"refined_ms":250,"no_pick":true}}, "sessionId": "sess-1", "eventId": "e-106", "occurredAt": "2026-12-10T09:00:05.000Z", "owner": null, "expect": {"type":"search_ended","search_id":"s-106","payload":{"refined_ms":250,"no_pick":true,"session_id":"sess-1"},"event_id":"e-106","client_occurred_at":"2026-12-10T09:00:05.000Z"} },
     { "name": "the live event scrolled_to_end_of_page keeps its declared fields and gets the session id", "event": {"type":"scrolled_to_end_of_page","search_id":"s-108","payload":{}}, "sessionId": "sess-1", "eventId": "e-108", "occurredAt": "2026-12-10T09:00:07.000Z", "owner": null, "expect": {"type":"scrolled_to_end_of_page","search_id":"s-108","payload":{"session_id":"sess-1"},"event_id":"e-108","client_occurred_at":"2026-12-10T09:00:07.000Z"} },

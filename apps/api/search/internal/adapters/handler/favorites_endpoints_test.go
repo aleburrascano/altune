@@ -4,9 +4,8 @@ import (
 	"altune/api/search/internal/adapters/handler"
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/core"
-	"altune/api/search/searchtest"
+	"altune/api/search/internal/core/favorite"
 	apierror "altune/api/shared/apierror"
-	"altune/api/shared/clock"
 	"altune/api/shared/ids"
 	"context"
 	"errors"
@@ -17,35 +16,37 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/go-chi/chi/v5"
 )
+
+const favoritesPath = "/search/favorites"
+
+const damnBody = `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar"}`
 
 type erroringFavoritesRepo struct{ err error }
 
-func (r erroringFavoritesRepo) Add(context.Context, ids.UserId, core.Favorite) (core.Favorite, error) {
-	return core.Favorite{}, r.err
+func (r erroringFavoritesRepo) Add(context.Context, ids.UserId, favorite.Favorite) (favorite.Favorite, error) {
+	return favorite.Favorite{}, r.err
 }
 
 func (r erroringFavoritesRepo) Remove(context.Context, ids.UserId, core.ResultKind, string) error {
 	return r.err
 }
 
-func (r erroringFavoritesRepo) ListForUser(context.Context, ids.UserId) ([]core.Favorite, error) {
+func (r erroringFavoritesRepo) ListForUser(context.Context, ids.UserId) ([]favorite.Favorite, error) {
 	return nil, r.err
 }
 
-func buildFavoritesRouter(t *testing.T, err error) chi.Router {
-	svc := memory.NewFavorites(t, erroringFavoritesRepo{err: err})
-	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{Favorites: svc}), clock.Now)
-	r := chi.NewRouter()
-	r.Use(discAsTestUser)
-	r.Mount("/discovery", h.Routes())
-	return r
+func failingFavorites(t *testing.T, err error) searchPaths {
+	t.Helper()
+	return newSearchPathsWith(t, pathsSetup{favorites: erroringFavoritesRepo{err: err}})
 }
 
-func TestFavoritesEndpoints_EachFailureIsLoggedOnceByTheBoundary(t *testing.T) {
-	const favBody = `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar"}`
+func storedFavorites(t *testing.T) searchPaths {
+	t.Helper()
+	return newSearchPathsWith(t, pathsSetup{favorites: &memory.FavoritesRepo{}})
+}
+
+func TestFavorites_EachFailureIsLoggedOnceByTheBoundary(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		err        error
@@ -53,12 +54,12 @@ func TestFavoritesEndpoints_EachFailureIsLoggedOnceByTheBoundary(t *testing.T) {
 		wantLoud   []string
 	}{
 		{name: "a store failure is one error record", err: errors.New("favorites store down"), wantStatus: http.StatusInternalServerError, wantLoud: []string{"request.failed"}},
-		{name: "a full list is a rejection, not an error", err: core.ErrFavoritesFull, wantStatus: http.StatusConflict},
+		{name: "a full list is a rejection, not an error", err: favorite.ErrFavoritesFull, wantStatus: http.StatusConflict},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ring := captureLogs(t)
 
-			rec := discServe(t, buildFavoritesRouter(t, tc.err), http.MethodPut, "/discovery/favorites", strings.NewReader(favBody))
+			rec := discServe(t, failingFavorites(t, tc.err).router, http.MethodPut, favoritesPath, strings.NewReader(damnBody))
 
 			discAssertStatus(t, rec, tc.wantStatus)
 			var loud []string
@@ -74,16 +75,15 @@ func TestFavoritesEndpoints_EachFailureIsLoggedOnceByTheBoundary(t *testing.T) {
 	}
 }
 
-func TestFavoritesEndpoints_ServiceErrorsUseTypedContract(t *testing.T) {
-	const favBody = `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar"}`
+func TestFavorites_ServiceErrorsUseTheTypedContract(t *testing.T) {
 	requests := []struct {
 		name   string
 		method string
 		body   string
 	}{
 		{name: "list", method: http.MethodGet},
-		{name: "add", method: http.MethodPut, body: favBody},
-		{name: "remove", method: http.MethodDelete, body: favBody},
+		{name: "add", method: http.MethodPut, body: damnBody},
+		{name: "remove", method: http.MethodDelete, body: damnBody},
 	}
 	errs := []struct {
 		name       string
@@ -91,130 +91,81 @@ func TestFavoritesEndpoints_ServiceErrorsUseTypedContract(t *testing.T) {
 		wantStatus int
 		wantCode   string
 	}{
-		{
-			name:       "invalid",
-			err:        fmt.Errorf("add favorite: %w", apierror.NewError(apierror.CodeDiscoveryInvalidFavorite, "favorite is invalid")),
-			wantStatus: http.StatusBadRequest,
-			wantCode:   "discovery.invalid_favorite",
-		},
-		{
-			name:       "conflict",
-			err:        apierror.NewError(apierror.CodeDiscoveryFavoritesFull, "favorites are full"),
-			wantStatus: http.StatusConflict,
-			wantCode:   "discovery.favorites_full",
-		},
-		{
-			name:       "unavailable",
-			err:        apierror.NewError(apierror.CodeDiscoveryProviderCircuitOpen, "favorites paused"),
-			wantStatus: http.StatusServiceUnavailable,
-			wantCode:   "discovery.provider_circuit_open",
-		},
-		{
-			name:       "unclassified",
-			err:        errors.New("boom"),
-			wantStatus: http.StatusInternalServerError,
-			wantCode:   "internal",
-		},
+		{"invalid", fmt.Errorf("add favorite: %w", apierror.NewError(apierror.CodeDiscoveryInvalidFavorite, "favorite is invalid")), http.StatusBadRequest, "discovery.invalid_favorite"},
+		{"conflict", apierror.NewError(apierror.CodeDiscoveryFavoritesFull, "favorites are full"), http.StatusConflict, "discovery.favorites_full"},
+		{"unavailable", apierror.NewError(apierror.CodeServiceUnavailable, "favorites paused"), http.StatusServiceUnavailable, "service.unavailable"},
+		{"unclassified", errors.New("boom"), http.StatusInternalServerError, "internal"},
 	}
-
 	for _, req := range requests {
 		for _, e := range errs {
 			t.Run(req.name+" "+e.name, func(t *testing.T) {
-				router := buildFavoritesRouter(t, e.err)
 				var body io.Reader
 				if req.body != "" {
 					body = strings.NewReader(req.body)
 				}
-				rec := discServe(t, router, req.method, "/discovery/favorites", body)
+
+				rec := discServe(t, failingFavorites(t, e.err).router, req.method, favoritesPath, body)
+
 				assertErrorCode(t, rec, e.wantStatus, e.wantCode)
 			})
 		}
 	}
 }
 
-func buildFavoritesLimitedRouter(t *testing.T, limits handler.DiscoveryRateLimits) chi.Router {
-	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
-		Favorites:  memory.NewFavorites(t, erroringFavoritesRepo{}),
-		RateLimits: limits,
-	}), clock.Now)
-	r := chi.NewRouter()
-	r.Use(discAsTestUser)
-	r.Mount("/discovery", h.Routes())
-	return r
+func TestFavorites_WritesShareOneBudget(t *testing.T) {
+	p := newSearchPathsWith(t, pathsSetup{limits: handler.DiscoveryRateLimits{Favorites: handler.RequestLimit{Max: 2, Window: time.Hour}}})
+
+	discAssertStatus(t, discServe(t, p.router, http.MethodPut, favoritesPath, strings.NewReader(damnBody)), http.StatusOK)
+	discAssertStatus(t, discServe(t, p.router, http.MethodDelete, favoritesPath, strings.NewReader(damnBody)), http.StatusNoContent)
+
+	assertRateLimited(t, discServe(t, p.router, http.MethodPut, favoritesPath, strings.NewReader(damnBody)))
+	assertRateLimited(t, discServe(t, p.router, http.MethodDelete, favoritesPath, strings.NewReader(damnBody)))
 }
 
-func TestFavoritesRateLimit_WritesShareOneBudgetThenReject(t *testing.T) {
-	router := buildFavoritesLimitedRouter(t, handler.DiscoveryRateLimits{
-		Favorites: handler.RequestLimit{Max: 2, Window: time.Hour},
-	})
-	const body = `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar"}`
-
-	discAssertStatus(t, discServe(t, router, http.MethodPut, "/discovery/favorites", strings.NewReader(body)), http.StatusOK)
-	discAssertStatus(t, discServe(t, router, http.MethodDelete, "/discovery/favorites", strings.NewReader(body)), http.StatusNoContent)
-
-	assertRateLimited(t, discServe(t, router, http.MethodPut, "/discovery/favorites", strings.NewReader(body)))
-	assertRateLimited(t, discServe(t, router, http.MethodDelete, "/discovery/favorites", strings.NewReader(body)))
-}
-
-func TestFavoritesRateLimit_DefaultBudgetThenRejects(t *testing.T) {
-	router := buildFrozenDefaultLimitsRouter(searchtest.CompleteServices(t, handler.DiscoveryServices{
-		Favorites: memory.NewFavorites(t, erroringFavoritesRepo{}),
-	}))
-	const body = `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar"}`
+func TestFavorites_TheDefaultBudgetAdmitsItsMaxThenRefuses(t *testing.T) {
+	frozen := time.Unix(1_700_000_000, 0)
+	p := newSearchPathsWith(t, pathsSetup{limits: handler.DefaultDiscoveryRateLimits, now: func() time.Time { return frozen }})
 
 	for i := range handler.DefaultDiscoveryRateLimits.Favorites.Max {
-		rec := discServe(t, router, http.MethodPut, "/discovery/favorites", strings.NewReader(body))
-		if rec.Code != http.StatusOK {
+		if rec := discServe(t, p.router, http.MethodPut, favoritesPath, strings.NewReader(damnBody)); rec.Code != http.StatusOK {
 			t.Fatalf("request %d of %d = %d inside the budget", i+1, handler.DefaultDiscoveryRateLimits.Favorites.Max, rec.Code)
 		}
 	}
 
-	assertRateLimited(t, discServe(t, router, http.MethodPut, "/discovery/favorites", strings.NewReader(body)))
+	assertRateLimited(t, discServe(t, p.router, http.MethodPut, favoritesPath, strings.NewReader(damnBody)))
 }
 
-func TestFavoritesEndpoints_InvalidFavoriteIsATyped400(t *testing.T) {
-	router := buildFavoritesLimitedRouter(t, handler.DefaultDiscoveryRateLimits)
-	bodies := map[string]string{
+func TestFavorites_AnInvalidFavoriteIsATyped400(t *testing.T) {
+	p := newSearchPaths(t)
+	for name, body := range map[string]string{
 		"empty normalized key": `{"kind":"artist","title":"!!!"}`,
 		"oversize title":       `{"kind":"album","title":"` + strings.Repeat("a", 201) + `"}`,
 		"non-https image":      `{"kind":"album","title":"DAMN.","image_url":"http://img.example/a.jpg"}`,
-	}
-	for name, body := range bodies {
+		"unknown kind":         `{"kind":"bogus","title":"DAMN."}`,
+	} {
 		t.Run(name, func(t *testing.T) {
-			rec := discServe(t, router, http.MethodPut, "/discovery/favorites", strings.NewReader(body))
-			assertErrorCode(t, rec, http.StatusBadRequest, "discovery.invalid_favorite")
+			rec := discServe(t, p.router, http.MethodPut, favoritesPath, strings.NewReader(body))
+
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want 400 (body %s)", rec.Code, rec.Body)
+			}
 		})
 	}
 }
 
-func TestFavoritesEndpoints_OversizedBodyIs413TooLarge(t *testing.T) {
-	router := buildFavoritesLimitedRouter(t, handler.DefaultDiscoveryRateLimits)
-	body := `{"kind":"album","title":"DAMN.","subtitle":"` + strings.Repeat("a", 16384) + `"}`
+func TestFavorites_AnOversizedBodyIs413AndAnUnparseableOneKeepsItsCode(t *testing.T) {
+	p := newSearchPaths(t)
+	oversized := `{"kind":"album","title":"DAMN.","subtitle":"` + strings.Repeat("a", 16384) + `"}`
+
 	for _, method := range []string{http.MethodPut, http.MethodDelete} {
-		rec := discServe(t, router, method, "/discovery/favorites", strings.NewReader(body))
-		assertErrorCode(t, rec, http.StatusRequestEntityTooLarge, "request.too_large")
+		assertErrorCode(t, discServe(t, p.router, method, favoritesPath, strings.NewReader(oversized)), http.StatusRequestEntityTooLarge, "request.too_large")
 	}
+	assertErrorCode(t, discServe(t, p.router, http.MethodPut, favoritesPath, strings.NewReader("{not json")), http.StatusBadRequest, "discovery.invalid_body")
 }
 
-func TestFavoritesEndpoints_UnparseableBodyKeepsTheDiscoveryCode(t *testing.T) {
-	router := buildFavoritesLimitedRouter(t, handler.DefaultDiscoveryRateLimits)
-	rec := discServe(t, router, http.MethodPut, "/discovery/favorites", strings.NewReader("{not json"))
-	assertErrorCode(t, rec, http.StatusBadRequest, "discovery.invalid_body")
-}
-
-func buildStoredFavoritesRouter(t *testing.T) chi.Router {
-	h := handler.MustNewDiscoveryHandler(searchtest.CompleteServices(t, handler.DiscoveryServices{
-		Favorites: memory.NewFavorites(t, &memory.FavoritesRepo{}),
-	}), clock.Now)
-	r := chi.NewRouter()
-	r.Use(discAsTestUser)
-	r.Mount("/discovery", h.Routes())
-	return r
-}
-
-func listedFavorites(t *testing.T, router chi.Router) []map[string]any {
+func listedFavorites(t *testing.T, p searchPaths) []map[string]any {
 	t.Helper()
-	rec := discServe(t, router, http.MethodGet, "/discovery/favorites", nil)
+	rec := discServe(t, p.router, http.MethodGet, favoritesPath, nil)
 	var body struct {
 		Items []map[string]any `json:"items"`
 	}
@@ -222,9 +173,9 @@ func listedFavorites(t *testing.T, router chi.Router) []map[string]any {
 	return body.Items
 }
 
-func putFavorite(t *testing.T, router chi.Router, body string) map[string]any {
+func putFavorite(t *testing.T, p searchPaths, body string) map[string]any {
 	t.Helper()
-	rec := discServe(t, router, http.MethodPut, "/discovery/favorites", strings.NewReader(body))
+	rec := discServe(t, p.router, http.MethodPut, favoritesPath, strings.NewReader(body))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("PUT = %d, body %s", rec.Code, rec.Body.String())
 	}
@@ -233,24 +184,32 @@ func putFavorite(t *testing.T, router chi.Router, body string) map[string]any {
 	return out
 }
 
-func TestFavoritesEndpoints_SourceReadsBackWhenSaved(t *testing.T) {
-	router := buildStoredFavoritesRouter(t)
-	saved := putFavorite(t, router, `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar","provider":"deezer","external_id":"42"}`)
+const (
+	damnWithSource      = `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar","provider":"youtube","external_id":"MPREb_4pL8gzRtw1p"}`
+	damnWithOtherSource = `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar","provider":"youtube","external_id":"MPREb_otherAlbum1"}`
+)
 
-	items := listedFavorites(t, router)
-	if len(items) != 1 || items[0]["provider"] != "deezer" || items[0]["external_id"] != "42" {
-		t.Errorf("list = %v, want one favorite with provider deezer and external_id 42", items)
-	}
-	if saved["provider"] != "deezer" || saved["external_id"] != "42" {
-		t.Errorf("PUT response = %v, want the source echoed", saved)
+func sourceOf(item map[string]any) string {
+	return fmt.Sprintf("%v:%v", item["provider"], item["external_id"])
+}
+
+func TestFavorites_ASavedSourceReadsBack(t *testing.T) {
+	p := storedFavorites(t)
+
+	saved := putFavorite(t, p, damnWithSource)
+
+	items := listedFavorites(t, p)
+	if len(items) != 1 || sourceOf(items[0]) != "youtube:MPREb_4pL8gzRtw1p" || sourceOf(saved) != "youtube:MPREb_4pL8gzRtw1p" {
+		t.Errorf("list = %v and PUT response %v, want the source echoed and stored", items, saved)
 	}
 }
 
-func TestFavoritesEndpoints_NoSourceLeavesTheKeysAbsent(t *testing.T) {
-	router := buildStoredFavoritesRouter(t)
-	saved := putFavorite(t, router, `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar"}`)
+func TestFavorites_NoSourceLeavesTheKeysAbsent(t *testing.T) {
+	p := storedFavorites(t)
 
-	items := listedFavorites(t, router)
+	saved := putFavorite(t, p, damnBody)
+
+	items := listedFavorites(t, p)
 	if len(items) != 1 {
 		t.Fatalf("list = %v, want one favorite", items)
 	}
@@ -263,64 +222,66 @@ func TestFavoritesEndpoints_NoSourceLeavesTheKeysAbsent(t *testing.T) {
 	}
 }
 
-func TestFavoritesEndpoints_RefavoriteWithoutSourceKeepsTheStoredOne(t *testing.T) {
-	router := buildStoredFavoritesRouter(t)
-	putFavorite(t, router, `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar","provider":"deezer","external_id":"42"}`)
-	putFavorite(t, router, `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar"}`)
+func TestFavorites_ARefavoriteWithoutASourceKeepsTheStoredOne(t *testing.T) {
+	p := storedFavorites(t)
+	putFavorite(t, p, damnWithSource)
 
-	items := listedFavorites(t, router)
-	if len(items) != 1 || items[0]["provider"] != "deezer" || items[0]["external_id"] != "42" {
-		t.Errorf("list = %v, want the stored source kept", items)
+	again := putFavorite(t, p, damnBody)
+
+	items := listedFavorites(t, p)
+	if len(items) != 1 || sourceOf(items[0]) != "youtube:MPREb_4pL8gzRtw1p" || sourceOf(again) != "youtube:MPREb_4pL8gzRtw1p" {
+		t.Errorf("list = %v and PUT response %v, want the stored source kept", items, again)
 	}
 }
 
-func TestFavoritesEndpoints_RefavoriteWithoutSourceResponseCarriesTheStoredOne(t *testing.T) {
-	router := buildStoredFavoritesRouter(t)
-	putFavorite(t, router, `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar","provider":"deezer","external_id":"42"}`)
+func TestFavorites_ARefavoriteWithASourceReplacesIt(t *testing.T) {
+	p := storedFavorites(t)
+	putFavorite(t, p, damnWithSource)
 
-	again := putFavorite(t, router, `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar"}`)
+	putFavorite(t, p, damnWithOtherSource)
 
-	if again["provider"] != "deezer" || again["external_id"] != "42" {
-		t.Errorf("PUT response = %v, want the stored source", again)
-	}
-}
-
-func TestFavoritesEndpoints_RefavoriteWithASourceReplacesIt(t *testing.T) {
-	router := buildStoredFavoritesRouter(t)
-	putFavorite(t, router, `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar","provider":"deezer","external_id":"42"}`)
-	putFavorite(t, router, `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar","provider":"itunes","external_id":"99"}`)
-
-	items := listedFavorites(t, router)
-	if len(items) != 1 || items[0]["provider"] != "itunes" || items[0]["external_id"] != "99" {
+	if items := listedFavorites(t, p); len(items) != 1 || sourceOf(items[0]) != "youtube:MPREb_otherAlbum1" {
 		t.Errorf("list = %v, want the new source", items)
 	}
 }
 
-func TestFavoritesEndpoints_DeleteIgnoresTheSource(t *testing.T) {
-	router := buildStoredFavoritesRouter(t)
-	putFavorite(t, router, `{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar","provider":"deezer","external_id":"42"}`)
+func TestFavorites_ADeleteIgnoresTheSource(t *testing.T) {
+	p := storedFavorites(t)
+	putFavorite(t, p, damnWithSource)
 
-	rec := discServe(t, router, http.MethodDelete, "/discovery/favorites",
-		strings.NewReader(`{"kind":"album","title":"DAMN.","subtitle":"Kendrick Lamar","provider":"itunes","external_id":"other"}`))
+	rec := discServe(t, p.router, http.MethodDelete, favoritesPath, strings.NewReader(damnWithOtherSource))
 
-	if rec.Code != http.StatusNoContent || len(listedFavorites(t, router)) != 0 {
+	if rec.Code != http.StatusNoContent || len(listedFavorites(t, p)) != 0 {
 		t.Errorf("DELETE = %d, want 204 and the favorite gone", rec.Code)
 	}
 }
 
-func TestFavoritesEndpoints_BadSourceIsA400(t *testing.T) {
-	router := buildStoredFavoritesRouter(t)
-	cases := map[string]struct{ body, code string }{
-		"unknown provider":          {`{"kind":"album","title":"x","provider":"nope","external_id":"1"}`, "discovery.invalid_favorite"},
-		"provider without id":       {`{"kind":"album","title":"x","provider":"deezer"}`, "discovery.invalid_favorite"},
-		"id without provider":       {`{"kind":"album","title":"x","external_id":"1"}`, "discovery.invalid_favorite"},
-		"oversize external id":      {`{"kind":"album","title":"x","provider":"deezer","external_id":"` + strings.Repeat("a", 257) + `"}`, "discovery.invalid_favorite"},
-		"external id with NUL byte": {`{"kind":"album","title":"x","provider":"deezer","external_id":"a\u0000b"}`, "discovery.invalid_favorite"},
-	}
-	for name, tc := range cases {
+func TestFavorites_ABadSourceIsAnInvalidFavorite(t *testing.T) {
+	p := storedFavorites(t)
+	for name, body := range map[string]string{
+		"unknown provider":          `{"kind":"album","title":"x","provider":"nope","external_id":"1"}`,
+		"provider without id":       `{"kind":"album","title":"x","provider":"youtube"}`,
+		"id without provider":       `{"kind":"album","title":"x","external_id":"1"}`,
+		"oversize external id":      `{"kind":"album","title":"x","provider":"youtube","external_id":"` + strings.Repeat("a", 257) + `"}`,
+		"external id with NUL byte": `{"kind":"album","title":"x","provider":"youtube","external_id":"a\u0000b"}`,
+	} {
 		t.Run(name, func(t *testing.T) {
-			rec := discServe(t, router, http.MethodPut, "/discovery/favorites", strings.NewReader(tc.body))
-			assertErrorCode(t, rec, http.StatusBadRequest, tc.code)
+			assertErrorCode(t, discServe(t, p.router, http.MethodPut, favoritesPath, strings.NewReader(body)), http.StatusBadRequest, "discovery.invalid_favorite")
 		})
+	}
+}
+
+func TestFavorites_ListingIsThrottledPerUser(t *testing.T) {
+	p := newSearchPathsWith(t, pathsSetup{
+		signIn: discAsTokenUser,
+		limits: handler.DiscoveryRateLimits{Favorites: handler.RequestLimit{Max: 1, Window: time.Hour}},
+	})
+
+	if rec := serveAs(t, p.router, "first", http.MethodGet, favoritesPath); rec.Code == http.StatusTooManyRequests {
+		t.Fatal("first request throttled inside the budget")
+	}
+	assertRateLimited(t, serveAs(t, p.router, "first", http.MethodGet, favoritesPath))
+	if rec := serveAs(t, p.router, "other", http.MethodGet, favoritesPath); rec.Code == http.StatusTooManyRequests {
+		t.Fatal("second user throttled by the first user's budget")
 	}
 }

@@ -80,7 +80,7 @@ export function createHttpLyricsPort(client: ApiClient): LyricsPort {
     get: async (request, signal) =>
       parseLyrics(
         await client.get(
-          route('/v1/discovery/lyrics'),
+          route('/v1/playback/lyrics'),
           {
             kind: 'track',
             title: request.title,

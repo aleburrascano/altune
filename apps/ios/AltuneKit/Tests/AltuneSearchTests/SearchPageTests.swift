@@ -22,15 +22,6 @@ struct SearchPageTests {
         #expect(topped.plainResults.isEmpty)
     }
 
-    @Test("only a partial page says some results may be missing")
-    func partialNotice() {
-        #expect(
-            Fixture.page([]) { $0.isPartial = true }.partialNotice
-                == "Some results may be missing. A music source did not answer in time. "
-                + "Search again in a moment.")
-        #expect(Fixture.page([]).partialNotice == nil)
-    }
-
     @Test("the top result is the hit with the top result's signature")
     func isTop() {
         let top = Hit(kind: .track, title: "Top") { $0.resultSignature = "sig-top" }
@@ -62,39 +53,5 @@ struct SearchPageTests {
         }
 
         #expect(page.shownHits == [top, top, album])
-    }
-}
-
-extension SearchPageTests {
-    @Test(
-        "pages read again replace the old ones and keep those loaded meanwhile, unless fewer came back"
-    )
-    func refreshed() {
-        let old = [
-            Fixture.page([Fixture.track("t1")]),
-            Fixture.page([Fixture.track("t2")]) { $0.offset = 1 },
-        ]
-        let meanwhile = old + [Fixture.page([Fixture.track("t3")]) { $0.offset = 2 }]
-        let fresh = [
-            Fixture.page([Fixture.track("n1")]),
-            Fixture.page([Fixture.track("n2")]) { $0.offset = 1 },
-        ]
-
-        #expect(meanwhile.refreshed(with: fresh, asked: 2) == fresh + [meanwhile[2]])
-        #expect(meanwhile.refreshed(with: [fresh[0]], asked: 2) == [fresh[0]])
-    }
-
-    @Test("a next page goes after the pages already loaded")
-    func pageAdded() {
-        let first = Fixture.page([Fixture.track("t1")]) {
-            $0.hasMore = true
-            $0.searchID = "s-1"
-        }
-        let second = Fixture.page([Fixture.track("t2")]) {
-            $0.offset = 1
-            $0.searchID = "s-1"
-        }
-
-        #expect([first].adding(second) == [first, second])
     }
 }

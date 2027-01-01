@@ -65,7 +65,6 @@ var (
 	CodeEventStreamUnsupported           = Code{name: "eventstream.streaming_unsupported", kind: KindInternal, title: "Streaming unsupported"}
 	CodeEventStreamTooManyStreams        = Code{name: "eventstream.too_many_streams", kind: KindRateLimited, title: "Too many event streams"}
 	CodeObservePrincipalRequired         = Code{name: "observe.principal_required", kind: KindForbidden, title: "Overseer principal required"}
-	CodeObserveInvalidGroupBy            = Code{name: "observe.invalid_group_by", kind: KindInvalid, title: "Invalid discography grouping"}
 	CodeObserveInvalidWindowDays         = Code{name: "observe.invalid_window_days", kind: KindInvalid, title: "Invalid window_days"}
 	CodeObserveQualityTimeout            = Code{name: "observe.discography_quality_timeout", kind: KindTimeout, title: "Discography quality query timed out"}
 	CodeObserveEventFeedDown             = Code{name: "observe.event_feed_unavailable", kind: KindUnavailable, title: "Event feed unavailable"}
@@ -100,14 +99,10 @@ var (
 	CodeDiscoveryInvalidEventType        = Code{name: "discovery.invalid_event_type", successor: "search.invalid_event_type", kind: KindInvalid, title: "Invalid event type"}
 	CodeDiscoveryInvalidKind             = Code{name: "discovery.invalid_kind", successor: "search.invalid_kind", kind: KindInvalid, title: "Invalid kind"}
 	CodeDiscoveryInvalidParam            = Code{name: "discovery.invalid_param", successor: "search.invalid_param", kind: KindInvalid, title: "Invalid parameter"}
-	CodeDiscoveryInvalidProvider         = Code{name: "discovery.invalid_provider", successor: "search.invalid_provider", kind: KindInvalid, title: "Unknown provider"}
 	CodeDiscoveryQueryRequired           = Code{name: "discovery.q_required", successor: "search.q_required", kind: KindInvalid, title: "Query required"}
-	CodeDiscoveryAllProvidersFailed      = Code{name: "discovery.all_providers_failed", successor: "search.all_providers_failed", kind: KindUnavailable, title: "Every search provider failed"}
 	CodeDiscoveryContentUnserved         = Code{name: "discovery.content_unserved", successor: "search.content_unserved", kind: KindNotFound, title: "Content not served"}
 	CodeDiscoveryProviderTimeout         = Code{name: "discovery.provider_timeout", successor: "search.provider_timeout", kind: KindTimeout, title: "Provider timed out"}
 	CodeDiscoveryProviderRateLimited     = Code{name: "discovery.provider_rate_limited", successor: "search.provider_rate_limited", kind: KindUnavailable, title: "Provider rate limited"}
-	CodeDiscoveryProviderCircuitOpen     = Code{name: "discovery.provider_circuit_open", successor: "search.provider_circuit_open", kind: KindUnavailable, title: "Provider paused after repeated failures"}
-	CodeEnrichmentUnavailable            = Code{name: "enrichment_unavailable", kind: KindUnavailable, title: "Enrichment is not configured"}
 	CodeDiscoveryProviderError           = Code{name: "discovery.provider_error", successor: "search.provider_error", kind: KindUpstreamFailed, title: "Provider failed"}
 	CodePlaybackRateLimited              = Code{name: "playback.rate_limited", kind: KindRateLimited, title: "Too many queue state requests"}
 	CodePlaybackUnavailable              = Code{name: "playback.unavailable", kind: KindUnavailable, title: "Queue state temporarily unavailable"}
@@ -124,6 +119,8 @@ var (
 	CodePlaybackUnrecognizedSourceID     = Code{name: "playback.unrecognized_source_id", kind: KindInvalid, title: "Unrecognized source id"}
 	CodePlaybackMalformedTrackID         = Code{name: "playback.malformed_track_id", kind: KindInvalid, title: "Malformed track id"}
 	CodePlaybackNaturalOrderMismatch     = Code{name: "playback.natural_order_mismatch", kind: KindInvalid, title: "Natural order does not match the queue"}
+	CodePlaybackInvalidLyricsQuery       = Code{name: "playback.invalid_lyrics_query", kind: KindInvalid, title: "Invalid lyrics query"}
+	CodePlaybackLyricsRateLimited        = Code{name: "playback.lyrics_rate_limited", kind: KindRateLimited, title: "Too many lyrics requests"}
 	CodeAcquisitionRetryNotFailed        = Code{name: "acquisition.retry_not_failed", successor: "download.retry_not_failed", kind: KindConflict, title: "Track is not in failed state"}
 	CodeAcquisitionCooldownActive        = Code{name: "acquisition.cooldown_active", successor: "download.cooldown_active", kind: KindRateLimited, title: "Cooldown active"}
 	CodeAcquisitionReacquireNotReady     = Code{name: "acquisition.reacquire_not_ready", successor: "download.reacquire_not_ready", kind: KindConflict, title: "Track has no audio to replace"}
@@ -158,7 +155,6 @@ func Catalog() []Code {
 		CodeEventStreamUnsupported,
 		CodeEventStreamTooManyStreams,
 		CodeObservePrincipalRequired,
-		CodeObserveInvalidGroupBy,
 		CodeObserveInvalidWindowDays,
 		CodeObserveQualityTimeout,
 		CodeObserveEventFeedDown,
@@ -193,14 +189,10 @@ func Catalog() []Code {
 		CodeDiscoveryInvalidEventType,
 		CodeDiscoveryInvalidKind,
 		CodeDiscoveryInvalidParam,
-		CodeDiscoveryInvalidProvider,
 		CodeDiscoveryQueryRequired,
-		CodeDiscoveryAllProvidersFailed,
 		CodeDiscoveryContentUnserved,
 		CodeDiscoveryProviderTimeout,
 		CodeDiscoveryProviderRateLimited,
-		CodeDiscoveryProviderCircuitOpen,
-		CodeEnrichmentUnavailable,
 		CodeDiscoveryProviderError,
 		CodePlaybackRateLimited,
 		CodePlaybackUnavailable,
@@ -217,6 +209,8 @@ func Catalog() []Code {
 		CodePlaybackUnrecognizedSourceID,
 		CodePlaybackMalformedTrackID,
 		CodePlaybackNaturalOrderMismatch,
+		CodePlaybackInvalidLyricsQuery,
+		CodePlaybackLyricsRateLimited,
 		CodeAcquisitionRetryNotFailed,
 		CodeAcquisitionCooldownActive,
 		CodeAcquisitionReacquireNotReady,

@@ -42,7 +42,7 @@ func TestStartupSwitches_AcquisitionPausedWithoutAnyScheduler(t *testing.T) {
 
 func TestStartupSwitches_DisabledJobsDisableEachNamedJob(t *testing.T) {
 	cfg := jwksConfig(t)
-	cfg.DisabledJobs = []string{string(jobs.AcquisitionPrune), string(jobs.StreamRecovery), string(jobs.UnreleasedRefresh)}
+	cfg.DisabledJobs = []string{string(jobs.AcquisitionPrune), string(jobs.StreamRecovery), string(jobs.DiscographyEventPrune)}
 
 	assembly := assembleLogging(t, cfg).assembly
 

@@ -13,7 +13,7 @@ struct UnreleasedRailTests {
         arguments: [
             (Load<UnreleasedList>.loading, UnreleasedRail.checking),
             (.failed(.timedOut), .unavailable),
-            (.loaded(.unserved), .unavailable),
+            (.loaded(.unserved), .hidden),
             (.loaded(UnreleasedList(items: [], outcome: .pending)), .stillChecking),
             (.loaded(UnreleasedList(items: [])), .hidden),
             (.loaded(UnreleasedList(items: [leak], outcome: .pending)), .shown),

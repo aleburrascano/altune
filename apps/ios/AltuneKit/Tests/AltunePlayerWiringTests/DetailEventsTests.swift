@@ -96,7 +96,7 @@ struct DetailEventsTests {
 
     @Test("a list view settles a detail only once it has an answer")
     func settlementOfView() {
-        let kind = EventDetailSettledContentKind.relatedTracks
+        let kind = EventDetailSettledContentKind.albumTracks
 
         #expect(DetailSettlement(kind: kind, list: .loading) == nil)
         #expect(DetailSettlement(kind: kind, list: .pending) == nil)
@@ -129,12 +129,25 @@ struct DetailEventsTests {
 
     @Test("a detail left before it settled sends only the left")
     func leftBeforeSettled() {
-        let track = hit(.track, "5")
-        events.detailShown(hit: track, kind: .track)
-        events.detailLeft(hit: track)
+        let album = hit(.album, "5")
+        events.detailShown(hit: album, kind: .album)
+        events.detailLeft(hit: album)
         events.detailSettled(
-            hit: track, DetailSettlement(kind: .relatedTracks, status: .empty, count: 0))
+            hit: album, DetailSettlement(kind: .albumTracks, status: .empty, count: 0))
 
         #expect(types == [.detailShown, .detailLeft])
+    }
+
+    @Test("a song page leaves no settle leg open: it never settles, and leaving it sends the left")
+    func songPageNeverSettles() {
+        let track = hit(.track, "5")
+        events.detailShown(hit: track, kind: .track)
+        events.detailSettled(
+            hit: track, DetailSettlement(kind: .albumTracks, status: .shown, count: 1))
+        events.detailLeft(hit: track)
+
+        #expect(types == [.detailShown, .detailLeft])
+        #expect(sent.events.first?.payload?["kind"] == .string("track"))
+        #expect(Set(sent.events.map(\.correlationID)).count == 1)
     }
 }

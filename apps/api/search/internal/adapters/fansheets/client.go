@@ -2,7 +2,6 @@ package fansheets
 
 import (
 	"altune/api/platform/outbound"
-	"altune/api/search/internal/core"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
@@ -12,9 +11,10 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 	"time"
+
+	unreleasedcore "altune/api/search/internal/core/unreleased"
 )
 
 const (
@@ -27,7 +27,7 @@ const (
 	apiKeyHeader   = "X-Goog-Api-Key"
 )
 
-var _ ports.TrackerSongs = (*Client)(nil)
+var _ ports.FanSheets = (*Client)(nil)
 
 type Client struct {
 	http    *http.Client
@@ -45,40 +45,53 @@ func (NoIndexCache) Set(context.Context, map[string]string, time.Duration) error
 
 func NewClient(liveClient *http.Client, apiKey, hubSheetID string, index ports.TrackerIndexCache) (*Client, error) {
 	if liveClient == nil || index == nil {
-		return nil, core.ErrTrackerSheetCollaboratorRequired
+		return nil, ErrTrackerSheetCollaboratorRequired
 	}
 	own := *liveClient
 	own.Timeout = requestTimeout
 	return &Client{http: &own, baseURL: sheetsBaseURL, apiKey: apiKey, hubID: hubSheetID, index: index}, nil
 }
 
-func (c *Client) ArtistSongs(ctx context.Context, artistName string) ([]core.UnreleasedSong, error) {
+func (c *Client) ArtistSongs(ctx context.Context, artistName string) ([]unreleasedcore.UnreleasedSong, error) {
 	index, err := c.hubIndex(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("tracker hub: %w", err)
 	}
 	sheetID, ok := index[music.ArtistIdentityKey(artistName)]
 	if !ok {
-		return []core.UnreleasedSong{}, nil
+		return []unreleasedcore.UnreleasedSong{}, nil
 	}
 	rows, err := c.artistRows(ctx, sheetID)
-	if err != nil && !errors.Is(err, core.ErrTrackerPartial) {
+	if err != nil && !errors.Is(err, unreleasedcore.ErrTrackerPartial) {
 		return nil, fmt.Errorf("tracker sheet: %w", err)
 	}
 	return songsFromRows(artistName, rows), err
 }
 
-func (c *Client) Artists(ctx context.Context) ([]string, error) {
-	index, err := c.hubIndex(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("tracker hub: %w", err)
+func (c *Client) SheetSongs(ctx context.Context, artistName string) ([]unreleasedcore.Song, bool, error) {
+	found, err := c.ArtistSongs(ctx, artistName)
+	partial := errors.Is(err, unreleasedcore.ErrTrackerPartial)
+	if err != nil && !partial {
+		return nil, false, err
 	}
-	names := make([]string, 0, len(index))
-	for name := range index {
-		names = append(names, name)
+	songs := make([]unreleasedcore.Song, len(found))
+	for i, s := range found {
+		songs[i] = sheetSong(s)
 	}
-	slices.Sort(names)
-	return names, nil
+	return songs, !partial, nil
+}
+
+func sheetSong(s unreleasedcore.UnreleasedSong) unreleasedcore.Song {
+	song := unreleasedcore.Song{
+		Title: s.Title, Quality: s.Quality, OffStreaming: s.OffStreaming, OpenURL: s.OpenURL, OpenHost: s.OpenHost,
+		AudioLinks: s.AudioLinks, HasMedia: len(s.AudioLinks) > 0, Sheet: true,
+	}
+	for _, v := range s.Versions {
+		song.Versions = append(song.Versions, unreleasedcore.Version{
+			Title: v.Title, Label: v.Label, Quality: v.Quality, OpenURL: v.OpenURL, OpenHost: v.OpenHost, AudioLinks: v.AudioLinks,
+		})
+	}
+	return song
 }
 
 func (c *Client) hubIndex(ctx context.Context) (map[string]string, error) {
@@ -117,7 +130,7 @@ func (c *Client) artistRows(ctx context.Context, sheetID string) ([]trackerRow, 
 	}
 	released, err := c.tabRows(ctx, sheetID, tabs.released, parseReleased)
 	if err != nil {
-		return unreleased, fmt.Errorf("%w: released tab of sheet %s: %w", core.ErrTrackerPartial, sheetID, err)
+		return unreleased, fmt.Errorf("%w: released tab of sheet %s: %w", unreleasedcore.ErrTrackerPartial, sheetID, err)
 	}
 	return append(unreleased, released...), nil
 }
@@ -167,3 +180,5 @@ func (c *Client) fetch(ctx context.Context, sheetID string, query url.Values) ([
 	_, body, err := outbound.GetBytesCapped(ctx, c.http, target, maxSheetBytes, outbound.WithHeader(apiKeyHeader, c.apiKey))
 	return body, err
 }
+
+var ErrTrackerSheetCollaboratorRequired = errors.New("tracker sheet client needs its http client and index cache")

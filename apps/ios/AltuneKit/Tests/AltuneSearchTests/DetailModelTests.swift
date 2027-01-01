@@ -17,7 +17,7 @@ struct DetailModelTests: SearchModelSuite {
 
         #expect(model.resolution.phase == .ready(wanted))
         let searches = await rig.search.log.calls.filter(\.isSearch)
-        let asked = SearchRequest(query: "Song t2 Daft Punk", limit: 20) { $0.kinds = [.track] }
+        let asked = SearchRequest(query: "Song t2 Daft Punk", kinds: [.track])
         #expect(searches == [.search(asked)])
     }
 
@@ -68,14 +68,11 @@ struct DetailModelTests: SearchModelSuite {
         try #require(
             model.resolution.phase == .failed("Couldn't load. The server had a problem. Try again.")
         )
-        try #require(model.related.view == .loading)
 
         await answer(with: [wanted])
-        await rig.detail.set(related: .success(HitList(items: [Fixture.track("t2")])))
         await model.retryLoad()
 
         #expect(model.resolution.phase == .ready(wanted))
-        #expect(model.related.view == .items([Fixture.track("t2")]))
         model.stopPolling()
     }
 
@@ -91,50 +88,47 @@ struct DetailModelTests: SearchModelSuite {
                 == .failed("Couldn't load. The server took too long to answer. Try again."))
     }
 
-    @Test("related tracks load for the page's source once the hit is found")
-    func relatedTracks() async throws {
+    @Test("a song page asks for nothing but its hit: no related songs, year or guests")
+    func songPageFindsOnly() async throws {
         let wanted = Fixture.track("t1")
-        let related = [Fixture.track("t7"), Fixture.track("t8")]
         await answer(with: [wanted])
-        await rig.detail.set(related: .success(HitList(items: related)))
         let model = rig.feature.makeTrackDetail(try Rig.target(wanted))
 
         await model.load()
-
-        #expect(model.related.view == .items(related))
-        #expect(await rig.detail.log.calls.contains(.related(Fixture.source("t1"))))
-    }
-
-    @Test("related tracks that fail leave the page and say why")
-    func relatedFail() async throws {
-        let wanted = Fixture.track("t1")
-        await answer(with: [wanted])
-        await rig.detail.set(related: .failure(.refused(.server)))
-        let model = rig.feature.makeTrackDetail(try Rig.target(wanted))
-
-        await model.load()
+        model.stopPolling()
 
         #expect(model.resolution.phase == .ready(wanted))
-        #expect(model.related.view == .error("Couldn't load. The server had a problem. Try again."))
+        #expect(await rig.search.log.count(matching: { $0.isSearch }) == 1)
+        #expect(await rig.detail.log.calls.allSatisfy(\.isLibrary))
     }
 
-    @Test(
-        "a source that has nothing yet, or failed, is said apart from an empty list",
-        arguments: [
-            (ProviderOutcome.answered, ListView.empty),
-            (.pending, .pending),
-            (.failed, .failed),
-        ]
-    )
-    func relatedOutcomes(outcome: ProviderOutcome, view: ListView) async throws {
-        let wanted = Fixture.track("t1")
-        await answer(with: [wanted])
-        await rig.detail.set(related: .success(HitList(items: [], outcome: outcome)))
-        let model = rig.feature.makeTrackDetail(try Rig.target(wanted))
+    @Test("an album page reads the album route alone: no search, one page, then its library")
+    func albumPageAsksNoExtras() async throws {
+        let wanted = Fixture.album("a1")
+        await rig.detail.set(albumPage: .success(AlbumPage(album: wanted, tracks: [])))
+        let model = rig.feature.makeAlbumDetail(try Rig.target(wanted))
 
         await model.load()
+        model.stopPolling()
 
-        #expect(model.related.view == view)
+        #expect(model.resolution.phase == .ready(wanted))
+        #expect(await rig.search.log.calls.isEmpty)
+        #expect(
+            await rig.detail.log.calls == [
+                .albumPage(Fixture.source("a1")), .library(.album(identityKey: "identity-a1")),
+            ])
+    }
+
+    @Test("an album the server does not have is a missing page that asks for no library")
+    func albumPageMissing() async throws {
+        await rig.detail.set(albumPage: .success(nil))
+        let model = rig.feature.makeAlbumDetail(try Rig.target(Fixture.album("a1")))
+
+        await model.load()
+        model.stopPolling()
+
+        #expect(model.resolution.phase == .missing)
+        #expect(await rig.detail.log.calls == [.albumPage(Fixture.source("a1"))])
     }
 
     @Test("the track page follows a download until it is saved")
@@ -173,27 +167,24 @@ struct DetailModelTests: SearchModelSuite {
 }
 
 extension DetailModelTests {
-    @Test("an album page loads its tracks with the album's title and artist")
+    @Test("an album page shows the tracks of its page, in the page's order")
     func albumTracks() async throws {
         let album = Fixture.album("a1")
-        let tracks = [Fixture.track("t1"), Fixture.track("t2")]
-        await answer(with: [album])
-        await rig.detail.set(albumTracks: .success(HitList(items: tracks)))
+        let tracks = [Fixture.track("t2"), Fixture.track("t1")]
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: tracks)))
         let model = rig.feature.makeAlbumDetail(try Rig.target(album))
 
         await model.load()
+        model.stopPolling()
 
         #expect(model.tracksView == .items(tracks))
-        #expect(
-            await rig.detail.log.calls.contains(
-                .albumTracks(
-                    Fixture.source("a1"), AlbumHint(title: album.title, artist: "Daft Punk"))))
+        #expect(await rig.detail.log.count(matching: { $0.isAlbumPage }) == 1)
     }
 
     @Test("the library tracks of an album are asked for by the album's identity key, never by name")
     func albumLibraryByIdentityKey() async throws {
         let album = Fixture.album("a1")
-        await answer(with: [album])
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: [])))
         let owned = LibraryTrackPage(
             items: [
                 LibraryTrack(id: "u1", title: "Song") {
@@ -216,7 +207,7 @@ extension DetailModelTests {
     @Test("an album with no identity key shows no library section and asks nothing")
     func albumWithoutIdentity() async throws {
         let album = Hit(kind: .album, title: "Album") { $0.sources = [Fixture.source("a1")] }
-        await answer(with: [album])
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: [])))
         let model = rig.feature.makeAlbumDetail(try Rig.target(album))
 
         await model.load()
@@ -230,8 +221,7 @@ extension DetailModelTests {
     func albumLibraryFails() async throws {
         let album = Fixture.album("a1")
         let tracks = [Fixture.track("t1")]
-        await answer(with: [album])
-        await rig.detail.set(albumTracks: .success(HitList(items: tracks)))
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: tracks)))
         await rig.detail.set(library: .failure(.refused(.server)))
         let model = rig.feature.makeAlbumDetail(try Rig.target(album))
 
@@ -252,8 +242,7 @@ extension DetailModelTests {
             Fixture.track("t2"),
             Fixture.track("t3", owned: Fixture.owned(.pending, id: "u3")),
         ]
-        await answer(with: [album])
-        await rig.detail.set(albumTracks: .success(HitList(items: tracks)))
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: tracks)))
         let model = rig.feature.makeAlbumDetail(try Rig.target(album))
         await model.load()
 
@@ -268,15 +257,39 @@ extension DetailModelTests {
         #expect(model.rows.notice == "player coming")
     }
 
-    @Test("an album with nothing saved plays nothing")
-    func playEmptyAlbum() async throws {
+    @Test("playing an album queues every track in the library, in album order")
+    func playAlbumInOrder() async throws {
         let album = Fixture.album("a1")
-        await answer(with: [album])
+        let tracks = [
+            Fixture.track("t1", owned: Fixture.owned(.ready, id: "u1")),
+            Fixture.track("t2"),
+            Fixture.track("t3", owned: Fixture.owned(.ready, id: "u3")),
+        ]
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: tracks)))
         let model = rig.feature.makeAlbumDetail(try Rig.target(album))
         await model.load()
 
         model.playAll()
 
+        guard case .library(let queued) = try #require(rig.playback.requests.first) else {
+            Issue.record("Play all sent no library queue")
+            return
+        }
+        #expect(queued.map(\.trackID) == ["u1", "u3"])
+        #expect(rig.playback.requests.count == 1)
+    }
+
+    @Test("an album with nothing saved plays nothing")
+    func playEmptyAlbum() async throws {
+        let album = Fixture.album("a1")
+        await rig.detail.set(
+            albumPage: .success(AlbumPage(album: album, tracks: [Fixture.track("t1")])))
+        let model = rig.feature.makeAlbumDetail(try Rig.target(album))
+        await model.load()
+
+        model.playAll()
+
+        #expect(model.tracksView == .items([Fixture.track("t1")]))
         #expect(!model.buttons.canPlay)
         #expect(rig.playback.requests.isEmpty)
     }
@@ -286,52 +299,19 @@ extension DetailModelTests {
         let album = Fixture.album("a1")
         let pending = [Fixture.track("t1", owned: Fixture.owned(.pending))]
         let ready = [Fixture.track("t1", owned: Fixture.owned(.ready))]
-        await answer(with: [album])
-        await rig.detail.set(albumTracks: .success(HitList(items: pending)))
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: pending)))
         let model = rig.feature.makeAlbumDetail(try Rig.target(album))
         await model.load()
         try await rig.clock.waitForSleepers(1)
-        await rig.detail.set(albumTracks: .success(HitList(items: ready)))
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: ready)))
 
         rig.clock.advance(by: 5)
         try await rig.detail.log.waitForCalls(
             2,
-            matching: { $0.isAlbumTracks })
+            matching: { $0.isAlbumPage })
         await ended { await model.waitForPollingToEnd() }
 
         #expect(model.tracksView == .items(ready))
-    }
-
-    @Test("an artist page loads top tracks and albums from one call")
-    func artistContent() async throws {
-        let artist = Fixture.artist("r1")
-        let top = [Fixture.track("t1")]
-        let albums = [Fixture.album("a1")]
-        await answer(with: [artist])
-        await rig.detail.set(
-            content: .success(
-                ArtistContent(topTracks: HitList(items: top), albums: HitList(items: albums))))
-        let model = rig.feature.makeArtistDetail(try Rig.target(artist))
-
-        await model.load()
-
-        #expect(model.topTracks == .items(top))
-        #expect(model.releaseSections == [ReleaseSection(group: .albums, view: .items(albums))])
-    }
-
-    @Test("an artist page whose content fails says so in both lists")
-    func artistContentFails() async throws {
-        let artist = Fixture.artist("r1")
-        await answer(with: [artist])
-        await rig.detail.set(content: .failure(.timedOut))
-        let model = rig.feature.makeArtistDetail(try Rig.target(artist))
-
-        await model.load()
-
-        let text = "Couldn't load. The server took too long to answer. Try again."
-        #expect(model.topTracks == .error(text))
-        #expect(model.releaseSections == [ReleaseSection(group: .albums, view: .error(text))])
-        #expect(model.resolution.phase == .ready(artist))
     }
 
     @Test(
@@ -351,7 +331,23 @@ extension DetailModelTests {
         #expect(model.unreleasedRailState == .shown)
         let calls = await rig.detail.log.calls
         #expect(calls.contains(.library(.artist(identityKey: "identity-r1"))))
-        #expect(calls.contains(.artistUnreleased(Fixture.source("r1"), "Artist r1", matching: "")))
+        #expect(calls.contains(.unreleasedPage(Fixture.source("r1"), limit: 20, matching: "")))
+    }
+
+    @Test("the unreleased rail asks for the first 20 songs and counts what the server counts")
+    func unreleasedRailCount() async throws {
+        let artist = Fixture.artist("r1")
+        await answer(with: [artist])
+        let leaks = (0..<5).map { Fixture.leak("\($0)") }
+        await rig.detail.set(unreleased: .success(UnreleasedList(items: leaks, count: 37)))
+        let model = rig.feature.makeArtistDetail(try Rig.target(artist))
+
+        await model.load()
+
+        #expect(model.unreleasedTotal == 37)
+        #expect(model.unreleasedRail.map(\.id) == ["0", "1", "2", "3", "4"])
+        let asked = await rig.detail.log.calls.filter(\.isArtistUnreleased)
+        #expect(asked == [.unreleasedPage(Fixture.source("r1"), limit: 20, matching: "")])
     }
 
     @Test("unreleased hits that cannot be loaded do not take the artist page with them")
@@ -365,21 +361,5 @@ extension DetailModelTests {
 
         #expect(model.unreleasedRailState == .unavailable)
         #expect(model.resolution.phase == .ready(artist))
-    }
-
-    @Test("an artist page reads its content again after a save")
-    func artistRefreshes() async throws {
-        let artist = Fixture.artist("r1")
-        await answer(with: [artist])
-        let model = rig.feature.makeArtistDetail(try Rig.target(artist))
-        await model.load()
-        let saved = [Fixture.track("t1", owned: Fixture.owned(.pending))]
-        await rig.detail.set(
-            content: .success(
-                ArtistContent(topTracks: HitList(items: saved), albums: HitList(items: []))))
-
-        await model.refresh()
-
-        #expect(model.topTracks == .items(saved))
     }
 }

@@ -14,7 +14,15 @@ import (
 	"strings"
 )
 
-var errYTMUnexpectedShape = errors.New("ytmusic: response is not a JSON object")
+var (
+	errYTMUnexpectedShape = errors.New("ytmusic: response is not a JSON object")
+	errYTMNoSearchResults = errors.New("ytmusic: the page holds no search results")
+)
+
+var ytmSearchSections = ytmPath{
+	"contents", "tabbedSearchResultsRenderer", "tabs", 0, "tabRenderer",
+	"content", "sectionListRenderer", "contents",
+}
 
 const (
 	ytmResponseBodyCap = 16 << 20
@@ -69,6 +77,7 @@ type ytmAlbum struct {
 	Title      string
 	Type       string
 	Artists    []ytmArtistRef
+	Names      []string
 	Year       string
 	IsExplicit bool
 	Thumbnails []ytmThumbnail
@@ -81,10 +90,11 @@ type ytmArtistItem struct {
 }
 
 type ytmResult struct {
-	Tracks  []*ytmTrack
-	Videos  []*ytmVideo
-	Albums  []*ytmAlbum
-	Artists []*ytmArtistItem
+	Searched bool
+	Tracks   []*ytmTrack
+	Videos   []*ytmVideo
+	Albums   []*ytmAlbum
+	Artists  []*ytmArtistItem
 }
 
 func ytmSearch(ctx context.Context, client *http.Client, query string, filter ytmFilter) (*ytmResult, error) {
@@ -116,6 +126,56 @@ func ytmSearch(ctx context.Context, client *http.Client, query string, filter yt
 	}
 
 	return parseYTMSearch(page), nil
+}
+
+func ytmPost(ctx context.Context, client *http.Client, endpoint string, fields map[string]any) (any, error) {
+	payload, err := json.Marshal(outbound.YouTubeMusicBody(fields))
+	if err != nil {
+		return nil, fmt.Errorf("ytmusic %s marshal: %w", endpoint, err)
+	}
+	_, raw, err := outbound.PostBytesCappedOK(resilience.MarkRetrySafe(ctx), client, outbound.YouTubeMusicEndpointURL(outbound.YouTubeMusicBaseURL, endpoint), bytes.NewReader(payload), ytmResponseBodyCap,
+		outbound.WithHeader("Content-Type", "application/json; charset=utf-8"),
+		outbound.WithHeader("Referer", "https://music.youtube.com/search"),
+		outbound.WithHeader("User-Agent", outbound.YouTubeMusicUserAgent))
+	if err != nil {
+		return nil, fmt.Errorf("ytmusic %s do: %w", endpoint, err)
+	}
+	var page any
+	if err := json.Unmarshal(raw, &page); err != nil {
+		return nil, fmt.Errorf("ytmusic %s decode: %w", endpoint, err)
+	}
+	if _, ok := page.(map[string]any); !ok {
+		return nil, errYTMUnexpectedShape
+	}
+	return page, nil
+}
+
+func ytmBrowse(ctx context.Context, client *http.Client, endpoint ytmBrowseEndpoint) (any, error) {
+	fields := map[string]any{"browseId": endpoint.BrowseID}
+	if endpoint.Params != "" {
+		fields["params"] = endpoint.Params
+	}
+	return ytmPost(ctx, client, "browse", fields)
+}
+
+func ytmQueueLengths(ctx context.Context, client *http.Client, videoIDs []string) (map[string]int, error) {
+	page, err := ytmPost(ctx, client, "music/get_queue", map[string]any{"videoIds": videoIDs})
+	if err != nil {
+		return nil, err
+	}
+	lengths := map[string]int{}
+	for _, entry := range ytmList(ytmGet(page, ytmPath{"queueDatas"})) {
+		content := ytmGet(entry, ytmPath{"content"})
+		if wrapped := ytmGet(content, ytmPath{"playlistPanelVideoWrapperRenderer", "primaryRenderer"}); wrapped != nil {
+			content = wrapped
+		}
+		video := ytmGet(content, ytmPath{"playlistPanelVideoRenderer"})
+		id := ytmStr(video, ytmPath{"videoId"})
+		if seconds := ytmDurationToSeconds(ytmStr(video, ytmPath{"lengthText", "runs", 0, "text"})); id != "" && seconds > 0 {
+			lengths[id] = seconds
+		}
+	}
+	return lengths, nil
 }
 
 type ytmPath []any
@@ -159,11 +219,9 @@ func ytmList(v any) []any {
 }
 
 func parseYTMSearch(page any) *ytmResult {
-	res := &ytmResult{}
-	sections := ytmList(ytmGet(page, ytmPath{
-		"contents", "tabbedSearchResultsRenderer", "tabs", 0, "tabRenderer",
-		"content", "sectionListRenderer", "contents",
-	}))
+	found := ytmGet(page, ytmSearchSections)
+	res := &ytmResult{Searched: found != nil}
+	sections := ytmList(found)
 
 	for _, sec := range sections {
 		if card := ytmGet(sec, ytmPath{"musicCardShelfRenderer"}); card != nil {
@@ -262,10 +320,19 @@ func parseYTMAlbum(mr any) *ytmAlbum {
 		a.Type = ytmStr(runs[0], ytmPath{"text"})
 		a.Artists = ytmAlbumArtists(runs)
 		a.Year = ytmStr(runs[len(runs)-1], ytmPath{"text"})
+		a.Names = ytmArtistNames(ytmAlbumByline(runs, a.Year))
 	}
 	a.IsExplicit = outbound.YouTubeMusicHasExplicitBadge(ytmGet(mr, ytmPath{"badges"}))
 	a.Thumbnails = parseYTMThumbnails(ytmGet(mr, ytmPath{"thumbnail", "musicThumbnailRenderer", "thumbnail", "thumbnails"}))
 	return a
+}
+
+func ytmAlbumByline(runs []any, yearText string) []any {
+	byline := runs[1:]
+	if len(byline) > 0 && year(yearText) > 0 {
+		byline = byline[:len(byline)-1]
+	}
+	return byline
 }
 
 func ytmAlbumArtists(runs []any) []ytmArtistRef {
@@ -313,7 +380,7 @@ func fallbackByline(runs []any) []ytmArtistRef {
 		return nil
 	}
 	name := ytmStr(runs[2], ytmPath{"text"})
-	if name == "" || name == " • " {
+	if name == "" || name == " • " || ytmDurationToSeconds(name) > 0 {
 		return nil
 	}
 	return []ytmArtistRef{{Name: name}}

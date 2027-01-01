@@ -22,11 +22,15 @@ func TestPlaybackMetrics_EachSignalReachesItsSnapshotField(t *testing.T) {
 	m.QueueStateErased(3)
 	m.OwnerScanTimedOut()
 	m.RetryOwnerDropped()
+	m.LyricsCacheHit()
+	m.LyricsCacheHit()
+	m.LyricsCacheMiss()
 
 	want := playbacktelemetry.Snapshot{
 		EnrichmentFailures: 1, CorruptStoredState: 1, QueueStateOpTimeouts: 1, QueueStateTransientFailures: 1,
 		QueueStateStaleWrites: 1, NowPlayingLookupTimeouts: 1, QueueStateRateLimited: 1, EnrichmentBreakerRejections: 1,
 		ErasureSweepIdle: 1, QueueStateErased: 3, ErasureOwnerScanTimeouts: 1, ErasureRetryOwnersDropped: 1,
+		LyricsCacheHits: 2, LyricsCacheMisses: 1,
 	}
 	if got := playbacktelemetry.ReadSnapshot(reg); got != want {
 		t.Fatalf("snapshot = %+v, want %+v", got, want)

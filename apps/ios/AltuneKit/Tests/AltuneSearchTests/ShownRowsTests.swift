@@ -21,7 +21,6 @@ struct ShownRowsTests {
     @Test("a page is acquiring when a section row is")
     func acquiringInSection() {
         #expect(page(section: saved).isAcquiring)
-        #expect([page(section: Fixture.track("t3")), page(section: saved)].anyAcquiring)
-        #expect(![page(section: Fixture.track("t3"))].anyAcquiring)
+        #expect(!page(section: Fixture.track("t3")).isAcquiring)
     }
 }

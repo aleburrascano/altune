@@ -1,5 +1,5 @@
+import type { AlbumPage } from '@features/search/core/albumPage';
 import type { HitKind, HitSource } from '@features/search/core/hit';
-import type { HitList } from '@features/search/core/listView';
 import { anyAcquiring } from '@features/search/core/owned';
 import type { SearchPage } from '@features/search/core/resultPage';
 import { detailPath, sameSource } from '@features/search/core/routes';
@@ -7,8 +7,6 @@ import { isSearchableQuery } from '@features/search/core/searchQuery';
 import { pendingPollInterval } from '@features/search/core/unreleased';
 import type {
   DetailPort,
-  EnrichmentLookup,
-  EntityHint,
   FavoritesPort,
   LibraryFilter,
   SearchPort,
@@ -18,11 +16,9 @@ import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 
 const SEARCH_PAGE_SIZE = 20;
 const LAST_SEARCH_OFFSET = 200;
-const SUGGESTION_STALE_MS = 60_000;
 const RESULTS_STALE_MS = 30_000;
 const DETAIL_STALE_MS = 300_000;
 const ACQUISITION_POLL_MS = 5_000;
-const ENRICHMENT_STALE_MS = 86_400_000;
 const NO_KINDS: readonly HitKind[] = [];
 const TOP_MATCH_KINDS: readonly HitKind[] = ['artist', 'track'];
 const SINGLE_RESOLVE_LIMIT = 20;
@@ -30,7 +26,6 @@ const SINGLE_RESOLVE_LIMIT = 20;
 export const searchKeys = {
   all: ['search'],
   results: (q: string) => ['search', 'results', q],
-  suggestions: (q: string) => ['search', 'suggestions', q],
   history: ['search', 'history'],
   unreleased: (q: string) => ['search', 'unreleased', q],
   favorites: ['search', 'favorites'],
@@ -44,36 +39,21 @@ export const searchKeys = {
     source.externalId,
     q,
   ],
-  albumTracks: (source: HitSource) => [
+  artistPage: (source: HitSource) => [
     'search',
     'detail',
-    'album-tracks',
+    'artist-page',
     source.provider,
     source.externalId,
   ],
-  related: (source: HitSource) => [
+  albumPage: (source: HitSource) => [
     'search',
     'detail',
-    'related',
-    source.provider,
-    source.externalId,
-  ],
-  artistContent: (source: HitSource) => [
-    'search',
-    'detail',
-    'artist-content',
+    'album-page',
     source.provider,
     source.externalId,
   ],
   topMatch: (name: string) => ['search', 'top-match', name],
-  enrichment: (need: 'release-facts' | 'credits', lookup: EnrichmentLookup) => [
-    'search',
-    'detail',
-    'enrichment',
-    need,
-    lookup.kind,
-    lookup.mbid ?? `${lookup.title}|${lookup.subtitle ?? ''}`,
-  ],
   artistUnreleased: (source: HitSource) => [
     'search',
     'detail',
@@ -91,7 +71,7 @@ export const searchKeys = {
 } as const;
 
 const ROW_LISTS = {
-  catalogue: ['results', 'resolve', 'album-tracks', 'related', 'artist-content'],
+  catalogue: ['results', 'resolve', 'album-page', 'related', 'artist-page'],
   unreleased: ['unreleased', 'artist-unreleased'],
 } as const;
 
@@ -154,15 +134,6 @@ export function searchResultsOptions(port: SearchPort, q: string) {
   });
 }
 
-export function suggestionsOptions(port: SearchPort, q: string) {
-  return queryOptions({
-    queryKey: searchKeys.suggestions(q),
-    queryFn: ({ signal }) => port.suggest(q, signal),
-    enabled: isSearchableQuery(q),
-    staleTime: SUGGESTION_STALE_MS,
-  });
-}
-
 export function historyOptions(port: SearchPort) {
   return queryOptions({
     queryKey: searchKeys.history,
@@ -206,67 +177,42 @@ export function resolveHitOptions(port: SearchPort, kind: HitKind, source: HitSo
   });
 }
 
-function pollList(list: HitList | undefined): number | false {
-  if (list === undefined) return false;
-  return anyAcquiring(list.items) ? ACQUISITION_POLL_MS : false;
-}
-
-export function albumTracksOptions(port: DetailPort, source: HitSource, hint: EntityHint) {
+export function artistPageOptions(port: DetailPort, source: HitSource) {
   return queryOptions({
-    queryKey: searchKeys.albumTracks(source),
-    queryFn: ({ signal }) => port.albumTracks(source, hint, signal),
-    staleTime: DETAIL_STALE_MS,
-    refetchInterval: (query) => pollList(query.state.data),
-  });
-}
-
-export function relatedTracksOptions(port: DetailPort, source: HitSource) {
-  return queryOptions({
-    queryKey: searchKeys.related(source),
-    queryFn: ({ signal }) => port.relatedTracks(source, signal),
+    queryKey: searchKeys.artistPage(source),
+    queryFn: ({ signal }) => port.artistPage(source, signal),
     staleTime: DETAIL_STALE_MS,
   });
 }
 
-export function artistContentOptions(port: DetailPort, source: HitSource) {
+export function albumPageOptions(port: DetailPort, source: HitSource) {
   return queryOptions({
-    queryKey: searchKeys.artistContent(source),
-    queryFn: ({ signal }) => port.artistContent(source, signal),
+    queryKey: searchKeys.albumPage(source),
+    queryFn: ({ signal }) => port.albumPage(source, signal),
     staleTime: DETAIL_STALE_MS,
+    refetchInterval: (query) => pollPage(query.state.data),
   });
+}
+
+function pollPage(page: AlbumPage | null | undefined): number | false {
+  if (page === undefined || page === null) return false;
+  return anyAcquiring(page.tracks) ? ACQUISITION_POLL_MS : false;
 }
 
 export function artistUnreleasedOptions(
   port: DetailPort,
   source: HitSource,
-  artistName: string,
   q: string,
+  limit: number | null,
 ) {
   return queryOptions({
-    queryKey: [...searchKeys.artistUnreleased(source), q],
-    queryFn: ({ signal }) => port.artistUnreleased(source, artistName, q, signal),
+    queryKey: [...searchKeys.artistUnreleased(source), q, limit],
+    queryFn: ({ signal }) => port.artistUnreleased(source, q, limit, signal),
     staleTime: DETAIL_STALE_MS,
     retry: false,
     notifyOnChangeProps: ['data', 'dataUpdatedAt', 'isLoading', 'error', 'isError'],
     refetchInterval: (query) => pendingPollInterval(query.state.data, query.state.dataUpdateCount),
   });
-}
-
-export function enrichmentOptions(port: DetailPort, lookup: EnrichmentLookup) {
-  return {
-    releaseFacts: queryOptions({
-      queryKey: searchKeys.enrichment('release-facts', lookup),
-      queryFn: ({ signal }) => port.releaseFacts(lookup, signal),
-      staleTime: ENRICHMENT_STALE_MS,
-      retry: false,
-    }),
-    credits: queryOptions({
-      queryKey: searchKeys.enrichment('credits', lookup),
-      queryFn: ({ signal }) => port.credits(lookup, signal),
-      staleTime: ENRICHMENT_STALE_MS,
-      retry: false,
-    }),
-  };
 }
 
 export function topMatchOptions(port: SearchPort, name: string) {

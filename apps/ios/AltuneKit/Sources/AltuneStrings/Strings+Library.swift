@@ -200,7 +200,6 @@ extension Strings.Library.Featuring.ThisArtist {
 }
 
 extension Strings.Library.LoadMore {
-    public static let action = "Load more"
     public static func failed(reason: String) -> String {
         "Couldn't load more. \(reason) Try again."
     }

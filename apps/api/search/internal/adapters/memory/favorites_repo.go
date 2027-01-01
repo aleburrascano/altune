@@ -2,6 +2,7 @@ package memory
 
 import (
 	"altune/api/search/internal/core"
+	favoritecore "altune/api/search/internal/core/favorite"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/ids"
@@ -27,16 +28,16 @@ type favoriteKey struct {
 }
 
 type storedFavorite struct {
-	favorite core.Favorite
+	favorite favoritecore.Favorite
 	order    int64
 }
 
-func (r *FavoritesRepo) Add(_ context.Context, userId ids.UserId, fav core.Favorite) (core.Favorite, error) {
+func (r *FavoritesRepo) Add(_ context.Context, userId ids.UserId, fav favoritecore.Favorite) (favoritecore.Favorite, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	k := favoriteKey{userId, fav.Kind, fav.Key}
 	if _, exists := r.byKey[k]; !exists && r.countLocked(userId) >= ports.MaxFavoritesPerUser {
-		return core.Favorite{}, fmt.Errorf("insert favorite: %w", core.ErrFavoritesFull)
+		return favoritecore.Favorite{}, fmt.Errorf("insert favorite: %w", favoritecore.ErrFavoritesFull)
 	}
 	if r.byKey == nil {
 		r.byKey = map[favoriteKey]storedFavorite{}
@@ -44,7 +45,7 @@ func (r *FavoritesRepo) Add(_ context.Context, userId ids.UserId, fav core.Favor
 	stored, exists := r.byKey[k]
 	if !exists {
 		r.seq++
-		stored = storedFavorite{order: r.seq, favorite: core.Favorite{Kind: fav.Kind, Key: fav.Key, CreatedAt: clock.Now()}}
+		stored = storedFavorite{order: r.seq, favorite: favoritecore.Favorite{Kind: fav.Kind, Key: fav.Key, CreatedAt: clock.Now()}}
 	}
 	stored.favorite.Title, stored.favorite.Subtitle, stored.favorite.ImageURL = fav.Title, fav.Subtitle, fav.ImageURL
 	if fav.Provider != "" {
@@ -61,7 +62,7 @@ func (r *FavoritesRepo) Remove(_ context.Context, userId ids.UserId, kind core.R
 	return nil
 }
 
-func (r *FavoritesRepo) ListForUser(_ context.Context, userId ids.UserId) ([]core.Favorite, error) {
+func (r *FavoritesRepo) ListForUser(_ context.Context, userId ids.UserId) ([]favoritecore.Favorite, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	ordered := make([]storedFavorite, 0)
@@ -71,7 +72,7 @@ func (r *FavoritesRepo) ListForUser(_ context.Context, userId ids.UserId) ([]cor
 		}
 	}
 	slices.SortFunc(ordered, func(a, b storedFavorite) int { return cmp.Compare(b.order, a.order) })
-	out := make([]core.Favorite, 0, len(ordered))
+	out := make([]favoritecore.Favorite, 0, len(ordered))
 	for _, s := range ordered {
 		out = append(out, s.favorite.WithKnownSource())
 	}

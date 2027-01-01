@@ -114,19 +114,6 @@ func TestContract_AcquisitionFixtureDecodes(t *testing.T) {
 	}
 }
 
-func TestContract_QualityFixtureDecodes(t *testing.T) {
-	got, err := fixtureClient(t, "observe_quality_discography.json").AdminDiscographyQuality(t.Context())
-	if err != nil {
-		t.Fatalf("AdminDiscographyQuality: %v", err)
-	}
-	if len(got.Cases) != 1 {
-		t.Fatalf("len(Cases) = %d, want 1", len(got.Cases))
-	}
-	if len(got.Cases[0].ProviderCounts) == 0 {
-		t.Error("ProviderCounts is empty")
-	}
-}
-
 func TestContract_PostgresHealthFixtureDecodes(t *testing.T) {
 	got, err := fixtureClient(t, "observe_postgres.json").AdminPgHealth(t.Context())
 	if err != nil {

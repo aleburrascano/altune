@@ -10,8 +10,8 @@
 > `GET /discovery/enrichment/deezer` → mobile `useDeezerEnrichment`. The app shows only its featured
 > artists today. Off the ranking path, no eval gate. As of 2026-06-22, **lyrics (cap 6) are now
 > built** — synced + plain lyrics, writers, copyright via the anonymous-JWT `pipe.deezer.com` GraphQL,
-> surfaced in the player (`LyricsProvider` → `LyricsService` → `GET /discovery/lyrics` → mobile
-> `useLyrics` → `LyricsSheet`). **Deezer is now fully maximized — every capability (1–8) is built.**
+> surfaced in the player (playback's `LyricsSource` → `LyricsReader` → `GET /v1/playback/lyrics`,
+> which `apps/api/playback` serves since #4481, → the player's lyrics sheet). **Deezer is now fully maximized — every capability (1–8) is built.**
 
 ## 1. Why this provider matters
 
@@ -203,7 +203,9 @@ Built and on `main` (search + artwork + charts + content), thin projection only 
 **unconditionally wired** (no `cfg.HasDeezer()` gate, unlike MB/Discogs; the public API needs
 no key):
 
-- `apps/api/search/internal/adapters/deezer/adapter.go` — `DeezerAdapter`: `Search` /
+- Superseded by #4481: search no longer asks Deezer. Deezer serves only lyrics, from
+  `apps/api/playback/internal/adapters/deezer/lyrics.go`. What follows is the old search adapter.
+- `DeezerAdapter` (removed): `Search` /
   `SearchStructured` / `searchKind` (track/album/artist), `Resolve` (`ArtworkResolver`, 1000px `_xl`,
   placeholder-skipping), `GetAlbumTracks` / `GetArtistTopTracks` / `GetArtistAlbums`
   (`Album/ArtistContentProvider`), `FetchCharts` (`ChartProvider`). Maps

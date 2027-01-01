@@ -1,7 +1,7 @@
 package persistence
 
 import (
-	"altune/api/search/internal/core"
+	eventcore "altune/api/search/internal/core/event"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/clock"
 	"altune/api/shared/database"
@@ -19,11 +19,9 @@ import (
 )
 
 var (
-	_ ports.EventStore               = (*PostgresEventStore)(nil)
-	_ ports.EventQuery               = (*PostgresEventStore)(nil)
-	_ ports.DiscographyQualityReader = (*PostgresEventStore)(nil)
-	_ ports.DeletedUserDataEraser    = (*PostgresEventStore)(nil)
-	_ ports.TapReader                = (*PostgresEventStore)(nil)
+	_ ports.EventStore            = (*PostgresEventStore)(nil)
+	_ ports.EventQuery            = (*PostgresEventStore)(nil)
+	_ ports.DeletedUserDataEraser = (*PostgresEventStore)(nil)
 )
 
 type PostgresEventStore struct {
@@ -69,10 +67,10 @@ func parseEventID(ctx context.Context, raw string) *uuid.UUID {
 	return &id
 }
 
-func (r *PostgresEventStore) Append(ctx context.Context, event core.InteractionEvent) error {
+func (r *PostgresEventStore) Append(ctx context.Context, event eventcore.InteractionEvent) error {
 	payload := event.Payload
 	if payload == nil {
-		payload = core.EventPayload{}
+		payload = eventcore.EventPayload{}
 	}
 	payloadJSON, err := json.Marshal(payload)
 	if err != nil {
@@ -110,7 +108,7 @@ func (r *PostgresEventStore) Append(ctx context.Context, event core.InteractionE
 
 	err = execUnderSearchTextLock(ctx, r.pool, event.UserId.UUID(), appendEventSQL,
 		event.UserId.UUID(), event.Type.String(), queryNorm, searchID, eventID, clientOccurredAt, string(payloadJSON), occurredAt,
-		core.InteractionTypeSearchPerformed.String(), correlationID, event.Platform, event.AppVersion,
+		eventcore.InteractionTypeSearchPerformed.String(), correlationID, event.Platform, event.AppVersion,
 	)
 	if err != nil {
 		return fmt.Errorf("append telemetry event: %w", err)
@@ -127,11 +125,11 @@ var zeroResultQueriesSQL = fmt.Sprintf(`SELECT query_norm, COUNT(*) AS cnt
 			THEN (payload->>'%[1]s')::boolean ELSE false END
 	GROUP BY query_norm
 	ORDER BY cnt DESC
-	LIMIT $3`, core.PayloadKeyZeroResult)
+	LIMIT $3`, eventcore.PayloadKeyZeroResult)
 
 func (r *PostgresEventStore) NoResultSearches(ctx context.Context, since time.Time, limit int) ([]ports.QueryCount, error) {
 	rows, err := r.pool.Query(ctx, zeroResultQueriesSQL,
-		core.InteractionTypeSearchPerformed.String(), since, limit,
+		eventcore.InteractionTypeSearchPerformed.String(), since, limit,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("query zero-result events: %w", err)
@@ -145,12 +143,12 @@ var zeroResultTotalSQL = fmt.Sprintf(`SELECT COUNT(*)
 		AND occurred_at >= $2
 		AND query_norm IS NOT NULL
 		AND CASE WHEN jsonb_typeof(payload->'%[1]s') = 'boolean'
-			THEN (payload->>'%[1]s')::boolean ELSE false END`, core.PayloadKeyZeroResult)
+			THEN (payload->>'%[1]s')::boolean ELSE false END`, eventcore.PayloadKeyZeroResult)
 
 func (r *PostgresEventStore) ZeroResultTotal(ctx context.Context, since time.Time) (int, error) {
 	var total int
 	err := r.pool.QueryRow(ctx, zeroResultTotalSQL,
-		core.InteractionTypeSearchPerformed.String(), since,
+		eventcore.InteractionTypeSearchPerformed.String(), since,
 	).Scan(&total)
 	if err != nil {
 		return 0, fmt.Errorf("count zero-result events: %w", err)
@@ -191,7 +189,7 @@ func (r *PostgresEventStore) EraseRowsOfDeletedIdentities(ctx context.Context) (
 		return nil
 	})
 	if err != nil {
-		return 0, database.WrapUnreadable("erase events of deleted identities", core.ErrIdentityStoreUnavailable, err)
+		return 0, database.WrapUnreadable("erase events of deleted identities", eventcore.ErrIdentityStoreUnavailable, err)
 	}
 	return erased, nil
 }
@@ -219,243 +217,6 @@ func scanQueryCounts(rows pgx.Rows) ([]ports.QueryCount, error) {
 	return collected, nil
 }
 
-const shownSlatesCTE = `shown AS (
-		SELECT DISTINCT ON (search_id) search_id, query_norm, payload->'%[1]s' AS signatures
-		FROM search_events
-		WHERE event_type = $1
-			AND search_id IS NOT NULL
-			AND query_norm IS NOT NULL
-			AND jsonb_typeof(payload->'%[1]s') = 'array'
-		ORDER BY search_id, occurred_at
-	)`
-
-var tapsSQL = fmt.Sprintf(`WITH `+shownSlatesCTE+`,
-	signals AS (
-		SELECT search_id,
-			query_norm,
-			COALESCE(payload->>'kind', '') AS kind,
-			payload->>'%[2]s' AS signature,
-			CASE WHEN payload->>'position' ~ '^[0-9]{1,4}$' THEN (payload->>'position')::int ELSE 0 END AS position,
-			occurred_at AS tapped_at
-		FROM search_events
-		WHERE event_type = $2
-			AND query_norm IS NOT NULL
-			AND search_id IS NOT NULL
-			AND jsonb_typeof(payload->'%[2]s') = 'string'
-			AND payload->>'%[2]s' <> ''
-		UNION ALL
-		SELECT p.search_id,
-			s.query_norm,
-			COALESCE(p.payload->>'kind', ''),
-			p.payload->>'%[2]s',
-			CASE WHEN p.payload->>'position' ~ '^[0-9]{1,4}$' THEN (p.payload->>'position')::int ELSE 0 END,
-			p.occurred_at
-		FROM search_events p
-		JOIN shown s ON s.search_id = p.search_id
-		WHERE p.event_type = $3
-			AND p.payload->>'via' IN ('click', 'library_add')
-			AND jsonb_typeof(p.payload->'%[2]s') = 'string'
-			AND p.payload->>'%[2]s' <> ''
-	)
-	SELECT DISTINCT ON (search_id, signature) search_id, query_norm, kind, signature, position, tapped_at
-	FROM signals
-	ORDER BY search_id, signature, tapped_at`, core.PayloadKeyShownSignatures, core.PayloadKeyResultSignature)
-
-var refusalsSQL = fmt.Sprintf(`WITH `+shownSlatesCTE+`
-	SELECT DISTINCT ON (e.search_id) e.search_id, s.query_norm, s.signatures->>0, e.occurred_at
-	FROM search_events e
-	JOIN shown s ON s.search_id = e.search_id
-	WHERE e.event_type = $2
-		AND e.payload->>'no_pick' = 'true'
-		AND jsonb_typeof(e.payload->'refined_ms') = 'number'
-		AND s.signatures->>0 IS NOT NULL
-		AND NOT EXISTS (
-			SELECT 1 FROM search_events p
-			WHERE p.search_id = e.search_id AND p.event_type IN ($3, $4)
-		)
-	ORDER BY e.search_id, e.occurred_at`, core.PayloadKeyShownSignatures)
-
-var lostTapsSQL = fmt.Sprintf(`SELECT count(*) FROM (
-		SELECT search_id FROM search_events
-		WHERE search_id IS NOT NULL
-			AND ((event_type = $2 AND jsonb_typeof(payload->'%[1]s') = 'string' AND payload->>'%[1]s' <> '')
-				OR (event_type = $3 AND payload->>'via' IN ('click', 'library_add') AND jsonb_typeof(payload->'%[1]s') = 'string' AND payload->>'%[1]s' <> '')
-				OR (event_type = $4 AND payload->>'no_pick' = 'false'))
-		GROUP BY search_id
-	) evidence
-	WHERE evidence.search_id NOT IN (SELECT search_id FROM (%[2]s) readable)
-		AND NOT EXISTS (
-			SELECT 1 FROM search_training_records r WHERE r.search_id = evidence.search_id AND r.label = 'tap'
-		)`, core.PayloadKeyResultSignature, tapsSQL)
-
-func (r *PostgresEventStore) Signals(ctx context.Context) (core.Signals, error) {
-	taps, err := r.readTaps(ctx)
-	if err != nil {
-		return core.Signals{}, err
-	}
-	refusals, err := r.readRefusals(ctx)
-	if err != nil {
-		return core.Signals{}, err
-	}
-	lost, err := r.countLostTaps(ctx)
-	if err != nil {
-		return core.Signals{}, err
-	}
-	return core.Signals{Taps: taps, Refusals: refusals, Lost: lost}, nil
-}
-
-func (r *PostgresEventStore) countLostTaps(ctx context.Context) (int, error) {
-	var lost int
-	err := r.pool.QueryRow(ctx, lostTapsSQL,
-		core.InteractionTypeSearchPerformed.String(), core.InteractionTypeResultClicked.String(),
-		core.InteractionTypeResultPicked.String(), core.InteractionTypeSearchEnded.String()).Scan(&lost)
-	if err != nil {
-		return 0, fmt.Errorf("count taps that can no longer be captured: %w", err)
-	}
-	return lost, nil
-}
-
-func (r *PostgresEventStore) readTaps(ctx context.Context) ([]core.Tap, error) {
-	rows, err := r.pool.Query(ctx, tapsSQL,
-		core.InteractionTypeSearchPerformed.String(), core.InteractionTypeResultClicked.String(), core.InteractionTypeResultPicked.String())
-	if err != nil {
-		return nil, fmt.Errorf("query result taps: %w", err)
-	}
-	taps, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (core.Tap, error) {
-		var (
-			t        core.Tap
-			searchID uuid.UUID
-		)
-		if err := row.Scan(&searchID, &t.QueryNorm, &t.Kind, &t.Signature, &t.Position, &t.At); err != nil {
-			return core.Tap{}, fmt.Errorf("scan a result tap: %w", err)
-		}
-		t.SearchID = core.SearchID(searchID.String())
-		t.At = t.At.UTC()
-		return t, nil
-	})
-	if err != nil {
-		return nil, fmt.Errorf("collect result taps: %w", err)
-	}
-	return taps, nil
-}
-
-func (r *PostgresEventStore) readRefusals(ctx context.Context) ([]core.Refusal, error) {
-	rows, err := r.pool.Query(ctx, refusalsSQL,
-		core.InteractionTypeSearchPerformed.String(), core.InteractionTypeSearchEnded.String(),
-		core.InteractionTypeResultClicked.String(), core.InteractionTypeResultPicked.String())
-	if err != nil {
-		return nil, fmt.Errorf("query refused results: %w", err)
-	}
-	refusals, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (core.Refusal, error) {
-		var (
-			f        core.Refusal
-			searchID uuid.UUID
-		)
-		if err := row.Scan(&searchID, &f.QueryNorm, &f.Signature, &f.At); err != nil {
-			return core.Refusal{}, fmt.Errorf("scan a refused result: %w", err)
-		}
-		f.SearchID = core.SearchID(searchID.String())
-		f.At = f.At.UTC()
-		return f, nil
-	})
-	if err != nil {
-		return nil, fmt.Errorf("collect refused results: %w", err)
-	}
-	return refusals, nil
-}
-
-var discographyLatestSQL = fmt.Sprintf(`SELECT artist_ref, releases, single_provider, single_provider_no_id, provider_counts, occurred_at
-	FROM (
-		SELECT DISTINCT ON (payload->>'%[1]s')
-			COALESCE(payload->>'%[1]s', '') AS artist_ref,
-			CASE WHEN jsonb_typeof(payload->'%[2]s') = 'number'
-				THEN (payload->>'%[2]s')::int ELSE 0 END AS releases,
-			CASE WHEN jsonb_typeof(payload->'%[3]s') = 'number'
-				THEN (payload->>'%[3]s')::int ELSE 0 END AS single_provider,
-			CASE WHEN jsonb_typeof(payload->'%[4]s') = 'number'
-				THEN (payload->>'%[4]s')::int ELSE 0 END AS single_provider_no_id,
-			CASE WHEN jsonb_typeof(payload->'%[5]s') = 'object'
-				THEN payload->'%[5]s' ELSE '{}'::jsonb END AS provider_counts,
-			occurred_at
-		FROM search_events
-		WHERE event_type = $1
-			AND occurred_at >= $2
-		ORDER BY payload->>'%[1]s', occurred_at DESC
-	) latest
-	ORDER BY
-		CASE WHEN releases > 0 THEN single_provider_no_id::float8 / releases ELSE 0 END DESC,
-		CASE WHEN releases > 0 THEN single_provider::float8 / releases ELSE 0 END DESC,
-		releases DESC,
-		occurred_at DESC
-	LIMIT $3`,
-	core.PayloadKeyArtistRef, core.PayloadKeyReleases, core.PayloadKeySingleProvider,
-	core.PayloadKeySingleProviderNoId, core.PayloadKeyProviderCounts)
-
-func (r *PostgresEventStore) DiscographyQuality(ctx context.Context, since time.Time, groupBy ports.DiscographyGroupBy, limit int) ([]ports.DiscographyCase, error) {
-	rows, err := r.pool.Query(ctx, discographyLatestSQL,
-		core.InteractionTypeDiscographyObserved.String(), since, limit,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("query discography quality: %w", err)
-	}
-	cases, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (ports.DiscographyCase, error) {
-		var (
-			c              ports.DiscographyCase
-			providerCounts []byte
-		)
-		if err := row.Scan(&c.ArtistRef, &c.Releases, &c.SingleProvider, &c.SingleProviderNoID, &providerCounts, &c.LastSeen); err != nil {
-			return ports.DiscographyCase{}, fmt.Errorf("scan discography case: %w", err)
-		}
-		c.ProviderCounts = map[string]int{}
-		if err := json.Unmarshal(providerCounts, &c.ProviderCounts); err != nil {
-			c.ProviderCounts = map[string]int{}
-		}
-		return c, nil
-	})
-	if err != nil {
-		return nil, fmt.Errorf("collect discography cases: %w", err)
-	}
-	r0, err := Rank(cases, groupBy)
-	if err != nil {
-		return r0, fmt.Errorf("rank: %w", err)
-	}
-	return r0, nil
-}
-
-var discographySuspectRateSQL = fmt.Sprintf(`SELECT
-		COUNT(*) AS opens,
-		COUNT(*) FILTER (
-			WHERE CASE WHEN jsonb_typeof(payload->'%[1]s') = 'number'
-				THEN (payload->>'%[1]s')::int > 0 ELSE false END
-		) AS suspect_opens,
-		MAX(occurred_at) AS last_sample
-	FROM search_events
-	WHERE event_type = $1
-		AND occurred_at >= $2`, core.PayloadKeySingleProviderNoId)
-
-func (r *PostgresEventStore) SuspectRate(ctx context.Context, since time.Time) (ports.DiscographySuspectRate, error) {
-	var (
-		opens, suspectOpens int
-		lastSample          *time.Time
-	)
-	err := r.pool.QueryRow(ctx, discographySuspectRateSQL,
-		core.InteractionTypeDiscographyObserved.String(), since,
-	).Scan(&opens, &suspectOpens, &lastSample)
-	if err != nil {
-		return ports.DiscographySuspectRate{}, fmt.Errorf("query discography suspect rate: %w", err)
-	}
-	out := ports.DiscographySuspectRate{}
-	if opens > 0 {
-		out.Rate = float64(suspectOpens) / float64(opens)
-	}
-	if lastSample != nil {
-		out.LastSample = lastSample.UTC()
-	}
-	return out, nil
-}
-
-const discographyRetentionWindow = 400 * 24 * time.Hour
-
 const pruneEventsByTypeSQL = `DELETE FROM search_events
 	WHERE event_type = $1 AND occurred_at < $2`
 
@@ -466,121 +227,122 @@ const AggregateEventRetention = aggregateEventRetention
 const writeOnlyEventRetention = 30 * 24 * time.Hour
 
 var eventRetention = []struct {
-	eventType core.InteractionType
+	eventType eventcore.InteractionType
 	window    time.Duration
 }{
-	{core.InteractionTypeSearchPerformed, aggregateEventRetention},
-	{core.InteractionTypeResultClicked, aggregateEventRetention},
-	{core.InteractionTypePlay, aggregateEventRetention},
-	{core.InteractionTypeSkip, aggregateEventRetention},
-	{core.InteractionTypeCompleted, aggregateEventRetention},
-	{core.InteractionTypeLibraryAdd, aggregateEventRetention},
-	{core.InteractionTypeWrongAlbum, aggregateEventRetention},
-	{core.InteractionTypeResultsShown, writeOnlyEventRetention},
-	{core.InteractionTypeSearchFailed, writeOnlyEventRetention},
-	{core.InteractionTypeSearchDegraded, writeOnlyEventRetention},
-	{core.InteractionTypePlaybackHealth, writeOnlyEventRetention},
-	{core.InteractionTypeDetailHealth, writeOnlyEventRetention},
-	{core.InteractionTypeAcquisitionUi, writeOnlyEventRetention},
-	{core.InteractionTypeClientError, writeOnlyEventRetention},
-	{core.InteractionTypeUserAction, writeOnlyEventRetention},
-	{core.InteractionTypeFailureShown, writeOnlyEventRetention},
-	{core.InteractionTypeSseReconnect, writeOnlyEventRetention},
-	{core.InteractionTypeOutboxFlushFailed, writeOnlyEventRetention},
-	{core.InteractionTypeDownloadFailed, writeOnlyEventRetention},
-	{core.InteractionTypeAuthFailed, writeOnlyEventRetention},
-	{core.InteractionTypeScreenView, writeOnlyEventRetention},
-	{core.InteractionTypePlayStart, writeOnlyEventRetention},
-	{core.InteractionTypeActionPerformed, writeOnlyEventRetention},
-	{core.InteractionTypeSearchSubmitted, writeOnlyEventRetention},
-	{core.InteractionTypeSuggestRequested, writeOnlyEventRetention},
-	{core.InteractionTypeSuggestionsShown, writeOnlyEventRetention},
-	{core.InteractionTypeSuggestionPicked, writeOnlyEventRetention},
-	{core.InteractionTypeResultPicked, writeOnlyEventRetention},
-	{core.InteractionTypeSearchEnded, writeOnlyEventRetention},
-	{core.InteractionTypeScrolledToEndOfPage, writeOnlyEventRetention},
-	{core.InteractionTypeResultTapped, writeOnlyEventRetention},
-	{core.InteractionTypeDetailShown, writeOnlyEventRetention},
-	{core.InteractionTypeDetailSettled, writeOnlyEventRetention},
-	{core.InteractionTypeDetailLeft, writeOnlyEventRetention},
-	{core.InteractionTypeAddTapped, writeOnlyEventRetention},
-	{core.InteractionTypeRowShowsAdded, writeOnlyEventRetention},
-	{core.InteractionTypeTrackCreatedResponse, writeOnlyEventRetention},
-	{core.InteractionTypeLibraryOpened, writeOnlyEventRetention},
-	{core.InteractionTypeLibraryFirstPageShown, writeOnlyEventRetention},
-	{core.InteractionTypeListEndNear, writeOnlyEventRetention},
-	{core.InteractionTypeNextPageShown, writeOnlyEventRetention},
-	{core.InteractionTypeTrackRowShown, writeOnlyEventRetention},
-	{core.InteractionTypePlaylistChangeRequested, writeOnlyEventRetention},
-	{core.InteractionTypePlaylistChangeFinished, writeOnlyEventRetention},
-	{core.InteractionTypeSelectionActionConfirmed, writeOnlyEventRetention},
-	{core.InteractionTypeSelectionActionFinished, writeOnlyEventRetention},
-	{core.InteractionTypeTrackSaveRequested, writeOnlyEventRetention},
-	{core.InteractionTypeTrackPlayable, writeOnlyEventRetention},
-	{core.InteractionTypeAcquireFinished, writeOnlyEventRetention},
-	{core.InteractionTypeRetryTapped, writeOnlyEventRetention},
-	{core.InteractionTypeDownloadBarShowsTrackName, writeOnlyEventRetention},
-	{core.InteractionTypeServerStateChanged, writeOnlyEventRetention},
-	{core.InteractionTypeStatusShown, writeOnlyEventRetention},
-	{core.InteractionTypeClearHistoryConfirmed, writeOnlyEventRetention},
-	{core.InteractionTypeHistoryClearFinished, writeOnlyEventRetention},
-	{core.InteractionTypeSearchHistoryRead, writeOnlyEventRetention},
-	{core.InteractionTypeBackfillTapped, writeOnlyEventRetention},
-	{core.InteractionTypeBackfillFinished, writeOnlyEventRetention},
-	{core.InteractionTypeRemoveDownloadsConfirmed, writeOnlyEventRetention},
-	{core.InteractionTypeRemoveResultShown, writeOnlyEventRetention},
-	{core.InteractionTypeSaveRequested, writeOnlyEventRetention},
-	{core.InteractionTypeRemoveRequested, writeOnlyEventRetention},
-	{core.InteractionTypeRemoveFinished, writeOnlyEventRetention},
-	{core.InteractionTypeSigninSubmitted, writeOnlyEventRetention},
-	{core.InteractionTypeSessionEstablished, writeOnlyEventRetention},
-	{core.InteractionTypeOauthStarted, writeOnlyEventRetention},
-	{core.InteractionTypeOauthReturned, writeOnlyEventRetention},
-	{core.InteractionTypeOauthFinished, writeOnlyEventRetention},
-	{core.InteractionTypeSignupSubmitted, writeOnlyEventRetention},
-	{core.InteractionTypeSignupResult, writeOnlyEventRetention},
-	{core.InteractionTypeMailRequestSent, writeOnlyEventRetention},
-	{core.InteractionTypeMailHandoffReported, writeOnlyEventRetention},
-	{core.InteractionTypeRecoverSubmitted, writeOnlyEventRetention},
-	{core.InteractionTypeCheckEmailNoticeShown, writeOnlyEventRetention},
-	{core.InteractionTypeAuthLinkOpened, writeOnlyEventRetention},
-	{core.InteractionTypeLinkOutcomeShown, writeOnlyEventRetention},
-	{core.InteractionTypePasswordSubmitted, writeOnlyEventRetention},
-	{core.InteractionTypePasswordUpdated, writeOnlyEventRetention},
-	{core.InteractionTypeOthersRevokeFinished, writeOnlyEventRetention},
-	{core.InteractionTypeAppOpened, writeOnlyEventRetention},
-	{core.InteractionTypeSessionResolved, writeOnlyEventRetention},
-	{core.InteractionTypeRefreshStarted, writeOnlyEventRetention},
-	{core.InteractionTypeRefreshDone, writeOnlyEventRetention},
-	{core.InteractionTypeRefreshFailed, writeOnlyEventRetention},
-	{core.InteractionTypeSessionState, writeOnlyEventRetention},
-	{core.InteractionTypeSignoutConfirmed, writeOnlyEventRetention},
-	{core.InteractionTypeSignedOutScreenShown, writeOnlyEventRetention},
-	{core.InteractionTypeSignoutFinished, writeOnlyEventRetention},
-	{core.InteractionTypeProcessStarted, writeOnlyEventRetention},
-	{core.InteractionTypeAppUsable, writeOnlyEventRetention},
-	{core.InteractionTypeFirstFrame, writeOnlyEventRetention},
-	{core.InteractionTypeAppForegrounded, writeOnlyEventRetention},
-	{core.InteractionTypeAppBackgrounded, writeOnlyEventRetention},
-	{core.InteractionTypeNavTapped, writeOnlyEventRetention},
-	{core.InteractionTypeScreenContentVisible, writeOnlyEventRetention},
-	{core.InteractionTypePageHidden, writeOnlyEventRetention},
-	{core.InteractionTypeForegroundHourCounted, writeOnlyEventRetention},
-	{core.InteractionTypeAnimationSampled, writeOnlyEventRetention},
-	{core.InteractionTypeSessionStarted, writeOnlyEventRetention},
-	{core.InteractionTypeSessionEnded, writeOnlyEventRetention},
-	{core.InteractionTypeUserDayEnded, writeOnlyEventRetention},
-	{core.InteractionTypePlayRequested, writeOnlyEventRetention},
-	{core.InteractionTypeAudioAudible, writeOnlyEventRetention},
-	{core.InteractionTypeTrackEnded, writeOnlyEventRetention},
-	{core.InteractionTypeTrackLeft, writeOnlyEventRetention},
-	{core.InteractionTypeQueueRestored, writeOnlyEventRetention},
-	{core.InteractionTypeSaveReady, writeOnlyEventRetention},
-	{core.InteractionTypeSaveFinished, writeOnlyEventRetention},
-	{core.InteractionTypeSaveStateShown, writeOnlyEventRetention},
-	{core.InteractionTypeStorageShown, writeOnlyEventRetention},
-	{core.InteractionTypeSavedListShown, writeOnlyEventRetention},
-	{core.InteractionTypeSavedVerified, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSearchPerformed, aggregateEventRetention},
+	{eventcore.InteractionTypeResultClicked, aggregateEventRetention},
+	{eventcore.InteractionTypePlay, aggregateEventRetention},
+	{eventcore.InteractionTypeSkip, aggregateEventRetention},
+	{eventcore.InteractionTypeCompleted, aggregateEventRetention},
+	{eventcore.InteractionTypeLibraryAdd, aggregateEventRetention},
+	{eventcore.InteractionTypeWrongAlbum, aggregateEventRetention},
+	{eventcore.InteractionTypeDiscographyObserved, writeOnlyEventRetention},
+	{eventcore.InteractionTypeResultsShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSearchFailed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSearchDegraded, writeOnlyEventRetention},
+	{eventcore.InteractionTypePlaybackHealth, writeOnlyEventRetention},
+	{eventcore.InteractionTypeDetailHealth, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAcquisitionUi, writeOnlyEventRetention},
+	{eventcore.InteractionTypeClientError, writeOnlyEventRetention},
+	{eventcore.InteractionTypeUserAction, writeOnlyEventRetention},
+	{eventcore.InteractionTypeFailureShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSseReconnect, writeOnlyEventRetention},
+	{eventcore.InteractionTypeOutboxFlushFailed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeDownloadFailed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAuthFailed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeScreenView, writeOnlyEventRetention},
+	{eventcore.InteractionTypePlayStart, writeOnlyEventRetention},
+	{eventcore.InteractionTypeActionPerformed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSearchSubmitted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSuggestRequested, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSuggestionsShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSuggestionPicked, writeOnlyEventRetention},
+	{eventcore.InteractionTypeResultPicked, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSearchEnded, writeOnlyEventRetention},
+	{eventcore.InteractionTypeScrolledToEndOfPage, writeOnlyEventRetention},
+	{eventcore.InteractionTypeResultTapped, writeOnlyEventRetention},
+	{eventcore.InteractionTypeDetailShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeDetailSettled, writeOnlyEventRetention},
+	{eventcore.InteractionTypeDetailLeft, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAddTapped, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRowShowsAdded, writeOnlyEventRetention},
+	{eventcore.InteractionTypeTrackCreatedResponse, writeOnlyEventRetention},
+	{eventcore.InteractionTypeLibraryOpened, writeOnlyEventRetention},
+	{eventcore.InteractionTypeLibraryFirstPageShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeListEndNear, writeOnlyEventRetention},
+	{eventcore.InteractionTypeNextPageShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeTrackRowShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypePlaylistChangeRequested, writeOnlyEventRetention},
+	{eventcore.InteractionTypePlaylistChangeFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSelectionActionConfirmed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSelectionActionFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeTrackSaveRequested, writeOnlyEventRetention},
+	{eventcore.InteractionTypeTrackPlayable, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAcquireFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRetryTapped, writeOnlyEventRetention},
+	{eventcore.InteractionTypeDownloadBarShowsTrackName, writeOnlyEventRetention},
+	{eventcore.InteractionTypeServerStateChanged, writeOnlyEventRetention},
+	{eventcore.InteractionTypeStatusShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeClearHistoryConfirmed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeHistoryClearFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSearchHistoryRead, writeOnlyEventRetention},
+	{eventcore.InteractionTypeBackfillTapped, writeOnlyEventRetention},
+	{eventcore.InteractionTypeBackfillFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRemoveDownloadsConfirmed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRemoveResultShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSaveRequested, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRemoveRequested, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRemoveFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSigninSubmitted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSessionEstablished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeOauthStarted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeOauthReturned, writeOnlyEventRetention},
+	{eventcore.InteractionTypeOauthFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSignupSubmitted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSignupResult, writeOnlyEventRetention},
+	{eventcore.InteractionTypeMailRequestSent, writeOnlyEventRetention},
+	{eventcore.InteractionTypeMailHandoffReported, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRecoverSubmitted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeCheckEmailNoticeShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAuthLinkOpened, writeOnlyEventRetention},
+	{eventcore.InteractionTypeLinkOutcomeShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypePasswordSubmitted, writeOnlyEventRetention},
+	{eventcore.InteractionTypePasswordUpdated, writeOnlyEventRetention},
+	{eventcore.InteractionTypeOthersRevokeFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAppOpened, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSessionResolved, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRefreshStarted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRefreshDone, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRefreshFailed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSessionState, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSignoutConfirmed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSignedOutScreenShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSignoutFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeProcessStarted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAppUsable, writeOnlyEventRetention},
+	{eventcore.InteractionTypeFirstFrame, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAppForegrounded, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAppBackgrounded, writeOnlyEventRetention},
+	{eventcore.InteractionTypeNavTapped, writeOnlyEventRetention},
+	{eventcore.InteractionTypeScreenContentVisible, writeOnlyEventRetention},
+	{eventcore.InteractionTypePageHidden, writeOnlyEventRetention},
+	{eventcore.InteractionTypeForegroundHourCounted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAnimationSampled, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSessionStarted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSessionEnded, writeOnlyEventRetention},
+	{eventcore.InteractionTypeUserDayEnded, writeOnlyEventRetention},
+	{eventcore.InteractionTypePlayRequested, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAudioAudible, writeOnlyEventRetention},
+	{eventcore.InteractionTypeTrackEnded, writeOnlyEventRetention},
+	{eventcore.InteractionTypeTrackLeft, writeOnlyEventRetention},
+	{eventcore.InteractionTypeQueueRestored, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSaveReady, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSaveFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSaveStateShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeStorageShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSavedListShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSavedVerified, writeOnlyEventRetention},
 }
 
 func (r *PostgresEventStore) PruneEvents(ctx context.Context, now time.Time) (int64, error) {
@@ -594,15 +356,4 @@ func (r *PostgresEventStore) PruneEvents(ctx context.Context, now time.Time) (in
 		total += tag.RowsAffected()
 	}
 	return total, nil
-}
-
-func (r *PostgresEventStore) PruneDiscographyObserved(ctx context.Context, now time.Time) (int64, error) {
-	cutoff := now.UTC().Add(-discographyRetentionWindow)
-	tag, err := r.pool.Exec(ctx, pruneEventsByTypeSQL,
-		core.InteractionTypeDiscographyObserved.String(), cutoff,
-	)
-	if err != nil {
-		return 0, fmt.Errorf("prune discography events: %w", err)
-	}
-	return tag.RowsAffected(), nil
 }

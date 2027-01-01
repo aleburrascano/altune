@@ -5,14 +5,13 @@ import (
 	"altune/api/download"
 	"altune/api/search"
 	"altune/api/shared/config"
-	"altune/api/shared/ids"
+	"altune/api/shared/music"
 	"altune/api/shared/redact"
 	"altune/api/shared/telemetry"
 	"context"
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"time"
 
@@ -27,42 +26,36 @@ const (
 
 var (
 	errNoResults = errors.New("no results")
+	errNoFinder  = errors.New("search built no find of tracks")
 	errEmptyFile = errors.New("downloaded file is empty")
 )
 
 type Searcher interface {
-	Execute(ctx context.Context, userId ids.UserId, query *search.SearchQuery) (*search.SearchOutput, error)
+	FindRecordings(ctx context.Context, text string, limit int) ([]music.RecordingIdentity, error)
 }
 
-func RankingOnlySearcher(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) (*search.SearchService, error) {
+func TrackFinder(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) (Searcher, error) {
 	disc, err := EvalModule(ctx, cfg, pool)
 	if err != nil {
 		return nil, err
 	}
-	return disc.RankingOnlySearch(), nil
+	if disc.Tracks == nil {
+		return nil, errNoFinder
+	}
+	return disc.Tracks, nil
 }
 
 func EvalModule(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool) (*search.Module, error) {
-	disc, _, err := EvalModuleWrapped(ctx, cfg, pool, func(t http.RoundTripper) http.RoundTripper { return t })
-	return disc, err
-}
-
-func EvalModuleWrapped(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool, wrap func(http.RoundTripper) http.RoundTripper) (*search.Module, http.RoundTripper, error) {
-	tracker, err := app.NewTracker(cfg)
-	if err != nil {
-		return nil, nil, fmt.Errorf("new tracker: %w", err)
-	}
 	metrics := telemetry.NewRegistry()
-	provided, err := app.NewProviderTransport(metrics)
+	transport, err := app.NewProviderTransport(metrics)
 	if err != nil {
-		return nil, nil, fmt.Errorf("new: %w", err)
+		return nil, fmt.Errorf("new: %w", err)
 	}
-	transport := wrap(provided)
-	disc, err := app.NewEvalDiscovery(ctx, cfg, app.EvalHandles{Pool: pool, Transport: transport, Tracker: tracker, Metrics: metrics})
+	disc, err := app.NewEvalDiscovery(ctx, cfg, app.EvalHandles{Pool: pool, Transport: transport, Metrics: metrics})
 	if err != nil {
-		return nil, nil, fmt.Errorf("new eval discovery: %w", err)
+		return nil, fmt.Errorf("new eval discovery: %w", err)
 	}
-	return disc, transport, nil
+	return disc, nil
 }
 
 func Run(ctx context.Context, searcher Searcher, downloader download.YouTubeDownloader, out io.Writer) error {
@@ -81,25 +74,16 @@ func Run(ctx context.Context, searcher Searcher, downloader download.YouTubeDown
 }
 
 func runSearch(ctx context.Context, searcher Searcher) (int, error) {
-	kinds := map[search.ResultKind]bool{
-		search.ResultKindTrack:  true,
-		search.ResultKindAlbum:  true,
-		search.ResultKindArtist: true,
-	}
-	query, err := search.NewSearchQuery(searchQuery, kinds, searchLimit)
-	if err != nil {
-		return 0, fmt.Errorf("call failed: %w", err)
-	}
 	searchCtx, cancel := context.WithTimeout(ctx, searchTimeout)
 	defer cancel()
-	output, err := searcher.Execute(searchCtx, ids.SystemUserId(), query)
+	recordings, err := searcher.FindRecordings(searchCtx, searchQuery, searchLimit)
 	if err != nil {
-		return 0, fmt.Errorf("execute: %w", err)
+		return 0, fmt.Errorf("find recordings: %w", err)
 	}
-	if len(output.Results) == 0 {
+	if len(recordings) == 0 {
 		return 0, errNoResults
 	}
-	return len(output.Results), nil
+	return len(recordings), nil
 }
 
 func runDownload(ctx context.Context, downloader download.YouTubeDownloader) (int64, error) {

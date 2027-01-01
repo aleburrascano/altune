@@ -8,6 +8,30 @@ import (
 	"strings"
 )
 
+type mbRecordingResponse struct {
+	Recordings []mbRecording `json:"recordings"`
+}
+
+type mbRecording struct {
+	ID             string        `json:"id"`
+	Title          string        `json:"title"`
+	Disambiguation string        `json:"disambiguation"`
+	LengthMs       int           `json:"length"`
+	ISRCs          []string      `json:"isrcs"`
+	ArtistCredit   []mbArtistRef `json:"artist-credit"`
+}
+
+type mbArtistRef struct {
+	Name       string        `json:"name"`
+	JoinPhrase string        `json:"joinphrase"`
+	Artist     *mbArtistLink `json:"artist,omitempty"`
+}
+
+type mbArtistLink struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
 func parseRecordingFacts(rawBody []byte) (ports.MusicBrainzRecording, bool, error) {
 	var rec mbRecording
 	if err := json.Unmarshal(rawBody, &rec); err != nil {

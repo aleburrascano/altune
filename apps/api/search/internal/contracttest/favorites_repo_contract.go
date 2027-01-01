@@ -2,6 +2,7 @@ package contracttest
 
 import (
 	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/favorite"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/ids"
 	"errors"
@@ -33,7 +34,7 @@ func FavoritesRepoContract(t *testing.T, newRepo func(t *testing.T) FavoritesRep
 	}
 }
 
-func favoriteKeys(favorites []core.Favorite) []string {
+func favoriteKeys(favorites []favorite.Favorite) []string {
 	keys := make([]string, len(favorites))
 	for i, f := range favorites {
 		keys[i] = f.Key
@@ -41,7 +42,7 @@ func favoriteKeys(favorites []core.Favorite) []string {
 	return keys
 }
 
-func addFavoriteOrFail(t *testing.T, r FavoritesRepoUnderTest, user ids.UserId, fav core.Favorite) core.Favorite {
+func addFavoriteOrFail(t *testing.T, r FavoritesRepoUnderTest, user ids.UserId, fav favorite.Favorite) favorite.Favorite {
 	t.Helper()
 	stored, err := r.Add(t.Context(), user, fav)
 	if err != nil {
@@ -50,7 +51,7 @@ func addFavoriteOrFail(t *testing.T, r FavoritesRepoUnderTest, user ids.UserId, 
 	return stored
 }
 
-func listFavoritesOrFail(t *testing.T, r FavoritesRepoUnderTest, user ids.UserId) []core.Favorite {
+func listFavoritesOrFail(t *testing.T, r FavoritesRepoUnderTest, user ids.UserId) []favorite.Favorite {
 	t.Helper()
 	got, err := r.ListForUser(t.Context(), user)
 	if err != nil {
@@ -59,8 +60,8 @@ func listFavoritesOrFail(t *testing.T, r FavoritesRepoUnderTest, user ids.UserId
 	return got
 }
 
-func albumFav(key, title string) core.Favorite {
-	return core.Favorite{Kind: core.ResultKindAlbum, Key: key, Title: title}
+func albumFav(key, title string) favorite.Favorite {
+	return favorite.Favorite{Kind: core.ResultKindAlbum, Key: key, Title: title}
 }
 
 func contractFavoritesListNewestFirst(t *testing.T, r FavoritesRepoUnderTest) {
@@ -77,7 +78,7 @@ func contractFavoritesListNewestFirst(t *testing.T, r FavoritesRepoUnderTest) {
 func contractFavoriteAddIsAnUpsert(t *testing.T, r FavoritesRepoUnderTest) {
 	user := r.NewUser(t)
 	addFavoriteOrFail(t, r, user, albumFav("k", "Old"))
-	addFavoriteOrFail(t, r, user, core.Favorite{Kind: core.ResultKindAlbum, Key: "k", Title: "New", Subtitle: "Sub", ImageURL: "http://img"})
+	addFavoriteOrFail(t, r, user, favorite.Favorite{Kind: core.ResultKindAlbum, Key: "k", Title: "New", Subtitle: "Sub", ImageURL: "http://img"})
 
 	got := listFavoritesOrFail(t, r, user)
 	if len(got) != 1 || got[0].Title != "New" || got[0].Subtitle != "Sub" || got[0].ImageURL != "http://img" {
@@ -85,7 +86,7 @@ func contractFavoriteAddIsAnUpsert(t *testing.T, r FavoritesRepoUnderTest) {
 	}
 }
 
-func sourcedFav(key string, provider core.Provider, externalID core.ProviderExternalID) core.Favorite {
+func sourcedFav(key string, provider core.Provider, externalID core.ProviderExternalID) favorite.Favorite {
 	fav := albumFav(key, key)
 	fav.Provider, fav.ExternalID = provider, externalID
 	return fav
@@ -96,7 +97,7 @@ func contractFavoriteSourceReadsBack(t *testing.T, r FavoritesRepoUnderTest) {
 	addFavoriteOrFail(t, r, user, albumFav("plain", "plain"))
 	addFavoriteOrFail(t, r, user, sourcedFav("sourced", core.ProviderDeezer, "42"))
 
-	byKey := map[string]core.Favorite{}
+	byKey := map[string]favorite.Favorite{}
 	for _, f := range listFavoritesOrFail(t, r, user) {
 		byKey[f.Key] = f
 	}
@@ -178,7 +179,7 @@ func contractFavoritesFullRefusesNew(t *testing.T, r FavoritesRepoUnderTest) {
 
 	_, err := r.Add(t.Context(), user, albumFav("one-too-many", "x"))
 
-	if !errors.Is(err, core.ErrFavoritesFull) {
+	if !errors.Is(err, favorite.ErrFavoritesFull) {
 		t.Errorf("Add past the cap = %v, want ErrFavoritesFull", err)
 	}
 }

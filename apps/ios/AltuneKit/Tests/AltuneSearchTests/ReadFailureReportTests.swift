@@ -72,18 +72,51 @@ struct ReadFailureReportTests {
         #expect(count(.refreshHit) == 1)
     }
 
-    @Test("a first read of a page's related songs that fails reports nothing")
+    @Test("a first read of an album page that fails shows why and reports nothing")
     func loaderFirstReadFails() async throws {
-        let hit = Fixture.track("t1")
-        await rig.search.onSearch { _ in Fixture.page([hit]) }
-        await rig.detail.set(related: .failure(.offline))
-        let model = rig.feature(signals: seen.signals).makeTrackDetail(
+        let hit = Fixture.album("a1")
+        await rig.detail.set(albumPage: .failure(.offline))
+        let model = rig.feature(signals: seen.signals).makeAlbumDetail(
             try #require(DetailTarget(hit: hit)))
 
         await ended { await model.load() }
 
-        #expect(model.related.view == .error("Couldn't load. You seem to be offline. Try again."))
-        #expect(count(.refreshRelated) == 0)
+        #expect(
+            model.resolution.phase == .failed("Couldn't load. You seem to be offline. Try again."))
+        #expect(count(.refreshHit) == 0)
+    }
+
+    @Test("an album page that fails to read again keeps its page and reports the refresh once")
+    func albumRefreshFails() async throws {
+        let hit = Fixture.album("a1")
+        await rig.detail.set(albumPage: .success(AlbumPage(album: hit, tracks: [])))
+        let model = rig.feature(signals: seen.signals).makeAlbumDetail(
+            try #require(DetailTarget(hit: hit)))
+        await ended { await model.load() }
+        await rig.detail.set(albumPage: .failure(.offline))
+
+        await ended { await model.refresh() }
+
+        #expect(model.resolution.phase == .ready(hit))
+        #expect(count(.refreshHit) == 1)
+    }
+
+    @Test("an artist page that fails to read again reports the artist content's refresh once")
+    func artistRefreshFails() async throws {
+        let hit = Fixture.artist("r1")
+        await rig.search.onSearch { _ in Fixture.page([hit]) }
+        let albums = ArtistSection(kind: .albums, items: [Fixture.album("a1")])
+        await rig.detail.set(artistPage: .success(.served([albums])))
+        let model = rig.feature(signals: seen.signals).makeArtistDetail(
+            try #require(DetailTarget(hit: hit)))
+        await ended { await model.load() }
+        await rig.detail.set(artistPage: .failure(.offline))
+
+        await ended { await model.refresh() }
+
+        #expect(model.sections.map(\.kind) == [.albums])
+        #expect(count(.refreshArtistContent) == 1)
+        #expect(count(.refreshArtistUnreleased) == 0)
     }
 
     @Test("a first results page that fails shows the failure and reports nothing")

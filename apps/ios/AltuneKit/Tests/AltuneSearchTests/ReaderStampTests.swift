@@ -14,43 +14,6 @@ private let unshownSave =
 struct ReaderStampTests {
     let rig = Rig()
 
-    @Test("a load more asked before an add keeps the add guarded when the add's own read fails")
-    func loadMoreStamp() async throws {
-        let first = Fixture.page([Fixture.track("t0")]) {
-            $0.hasMore = true
-            $0.searchID = "s-1"
-        }
-        let target = Fixture.track("t1")
-        let second = Fixture.page([target]) {
-            $0.offset = 1
-            $0.searchID = "s-1"
-        }
-        await rig.search.onSearch { _ in first }
-        let model = rig.searchModel()
-        await ended { await model.submit("daft") }
-        let results = try #require(model.results)
-        let gate = Gate()
-        let laterPages = Counter()
-        await rig.search.onSearch { request in
-            guard request.offset == 1 else { return .success(first) }
-            guard await laterPages.next() == 1 else { return .failure(.refused(.server)) }
-            await gate.pass()
-            return .success(second)
-        }
-
-        let paging = Task { await results.loadMore() }
-        try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
-        let saving = Task { await model.rows.save(target) }
-        try await rig.library.log.waitForCalls(1, matching: { $0.isAdd })
-        await gate.open()
-        await ended(paging)
-        await ended(saving)
-        model.disappear()
-
-        #expect(model.rows.row(for: target, at: 0).save?.state == .saving)
-        #expect(model.rows.row(for: target, at: 0).error == unshownSave)
-    }
-
     @Test("a download look asked before an add keeps the add guarded when the add's own read fails")
     func pollStamp() async throws {
         let pending = Fixture.track("p1", owned: Fixture.owned(.pending))
@@ -195,8 +158,7 @@ struct ReaderStampTests {
     func saveAllStamp() async throws {
         let album = Fixture.album("a1")
         let tracks = [Fixture.track("t1"), Fixture.track("t2")]
-        await rig.search.onSearch { _ in Fixture.page([album]) }
-        await rig.detail.set(albumTracks: .success(HitList(items: tracks)))
+        await rig.detail.set(albumPage: .success(AlbumPage(album: album, tracks: tracks)))
         let model = rig.feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
         await model.load()
         let sending = Gate()
@@ -206,14 +168,14 @@ struct ReaderStampTests {
 
         let saving = Task { await model.saveAll() }
         try await rig.library.log.waitForCalls(2, matching: { $0.isAdd })
-        await rig.detail.holdAlbumTracks(behind: answering)
+        await rig.detail.holdAlbumPage(behind: answering)
         let pulling = Task { await model.refresh() }
-        try await rig.detail.log.waitForCalls(2, matching: { $0.isAlbumTracks })
-        await rig.detail.holdAlbumTracks(behind: later)
+        try await rig.detail.log.waitForCalls(2, matching: { $0.isAlbumPage })
+        await rig.detail.holdAlbumPage(behind: later)
         await sending.open()
         try await eventually { model.saver.message != nil }
         await answering.open()
-        try await rig.detail.log.waitForCalls(3, matching: { $0.isAlbumTracks })
+        try await rig.detail.log.waitForCalls(3, matching: { $0.isAlbumPage })
 
         #expect(model.rows.row(for: tracks[0], at: 0).save?.state == .saving)
         #expect(model.rows.row(for: tracks[1], at: 0).save?.state == .saving)

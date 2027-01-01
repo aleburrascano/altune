@@ -3,8 +3,7 @@ package persistence_test
 import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/adapters/persistence"
-	"altune/api/search/internal/core"
-	"altune/api/search/internal/ports"
+	eventcore "altune/api/search/internal/core/event"
 	"altune/api/shared/clock"
 	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/dbtest"
@@ -28,9 +27,9 @@ func TestPostgresEventStore_AppendAndRead(t *testing.T) {
 			`DELETE FROM search_events WHERE user_id = $1`, userId.UUID())
 	})
 
-	event := core.InteractionEvent{
+	event := eventcore.InteractionEvent{
 		UserId:    userId,
-		Type:      core.InteractionTypeSearchPerformed,
+		Type:      eventcore.InteractionTypeSearchPerformed,
 		QueryNorm: "kendrick lamar",
 		Payload: memory.Payload(map[string]any{
 			"result_count": 12,
@@ -80,9 +79,9 @@ func TestPostgresEventStore_Append_StoresTheCorrelationIdOnlyWhenGiven(t *testin
 		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM search_events WHERE user_id = $1`, userId.UUID())
 	})
 
-	for _, event := range []core.InteractionEvent{
-		{UserId: userId, Type: core.InteractionTypeSkip, CorrelationId: "corr-1", Payload: memory.Payload(map[string]any{"dwell_ms": 1})},
-		{UserId: userId, Type: core.InteractionTypePlay, Payload: memory.Payload(map[string]any{"video_id": "a"})},
+	for _, event := range []eventcore.InteractionEvent{
+		{UserId: userId, Type: eventcore.InteractionTypeSkip, CorrelationId: "corr-1", Payload: memory.Payload(map[string]any{"dwell_ms": 1})},
+		{UserId: userId, Type: eventcore.InteractionTypePlay, Payload: memory.Payload(map[string]any{"video_id": "a"})},
 	} {
 		if err := store.Append(ctx, event); err != nil {
 			t.Fatalf("Append: %v", err)
@@ -115,9 +114,9 @@ func TestPostgresEventStore_NilPayloadAndQuery(t *testing.T) {
 			`DELETE FROM search_events WHERE user_id = $1`, userId.UUID())
 	})
 
-	event := core.InteractionEvent{
+	event := eventcore.InteractionEvent{
 		UserId: userId,
-		Type:   core.InteractionTypeWrongAlbum,
+		Type:   eventcore.InteractionTypeWrongAlbum,
 	}
 
 	if err := store.Append(ctx, event); err != nil {
@@ -158,7 +157,7 @@ func TestPostgresEventStore_Append_StampsAnEventWithoutATimeFromTheInjectedClock
 		_, _ = pool.Exec(timingtest.CleanupContext(t), `DELETE FROM search_events WHERE user_id = $1`, userId.UUID())
 	})
 
-	if err := store.Append(t.Context(), core.InteractionEvent{UserId: userId, Type: core.InteractionTypePlay}); err != nil {
+	if err := store.Append(t.Context(), eventcore.InteractionEvent{UserId: userId, Type: eventcore.InteractionTypePlay}); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
 
@@ -177,444 +176,125 @@ func TestNewPostgresEventStore_PanicsOnANilClock(t *testing.T) {
 	})
 }
 
-func seedObservation(t *testing.T, store *persistence.PostgresEventStore, at time.Time, artistRef string, releases, single int, counts map[string]int) {
-	t.Helper()
-	if err := store.Append(t.Context(), core.InteractionEvent{
-		OccurredAt: at,
-		UserId:     ids.SystemUserId(),
-		Type:       core.InteractionTypeDiscographyObserved,
-		Payload: memory.Payload(map[string]any{
-			"artist_ref":      artistRef,
-			"releases":        releases,
-			"single_provider": single,
-			"provider_counts": counts,
-		}),
-	}); err != nil {
-		t.Fatalf("append %s: %v", artistRef, err)
-	}
-}
-
-func seedObservationWithNoID(t *testing.T, store *persistence.PostgresEventStore, at time.Time, artistRef string, releases, single, noID int, counts map[string]int) {
-	t.Helper()
-	if err := store.Append(t.Context(), core.InteractionEvent{
-		OccurredAt: at,
-		UserId:     ids.SystemUserId(),
-		Type:       core.InteractionTypeDiscographyObserved,
-		Payload: memory.Payload(map[string]any{
-			"artist_ref":            artistRef,
-			"releases":              releases,
-			"single_provider":       single,
-			"single_provider_no_id": noID,
-			"provider_counts":       counts,
-		}),
-	}); err != nil {
-		t.Fatalf("append %s: %v", artistRef, err)
-	}
-}
-
-func discographyRefs(cases []ports.DiscographyCase) []string {
-	out := make([]string, len(cases))
-	for i, c := range cases {
-		out[i] = c.ArtistRef
-	}
-	return out
-}
-
-func TestPostgresEventStore_DiscographyQuality_WorstFirstAndRegroup(t *testing.T) {
-	pool := dbtest.Pool(t)
-	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	claimDiscographyObservations(t, pool)
-
-	now := clock.Now().UTC()
-	seedObservation(t, store, now.Add(-1*time.Hour), "spotify:clean", 10, 0, map[string]int{"spotify": 10, "musicbrainz": 10})
-	seedObservation(t, store, now.Add(-2*time.Hour), "spotify:worst", 10, 9, map[string]int{"spotify": 10, "musicbrainz": 1})
-	seedObservation(t, store, now.Add(-48*time.Hour), "spotify:worst", 4, 0, map[string]int{"spotify": 4})
-	seedObservation(t, store, now.Add(-3*time.Hour), "deezer:mid", 10, 5, map[string]int{"deezer": 8, "musicbrainz": 4})
-
-	since := now.AddDate(0, 0, -30)
-
-	byArtist, err := store.DiscographyQuality(t.Context(), since, ports.GroupByArtist, 200)
-	if err != nil {
-		t.Fatalf("DiscographyQuality(artist): %v", err)
-	}
-	if len(byArtist) != 3 {
-		t.Fatalf("cases = %d, want 3 (latest-per-artist)", len(byArtist))
-	}
-	if byArtist[0].ArtistRef != "spotify:worst" || byArtist[0].Releases != 10 {
-		t.Fatalf("worst-first head = %+v, want spotify:worst releases=10 (latest, not stale)", byArtist[0])
-	}
-	if got, want := discographyRefs(byArtist), []string{"spotify:worst", "deezer:mid", "spotify:clean"}; !sameOrder(got, want) {
-		t.Fatalf("by=artist order = %v, want %v", got, want)
-	}
-
-	byProvider, err := store.DiscographyQuality(t.Context(), since, ports.GroupByProvider, 200)
-	if err != nil {
-		t.Fatalf("DiscographyQuality(provider): %v", err)
-	}
-	if got, want := discographyRefs(byProvider), []string{"spotify:worst", "deezer:mid", "spotify:clean"}; !sameOrder(got, want) {
-		t.Fatalf("by=provider order = %v, want %v", got, want)
-	}
-}
-
-func TestPostgresEventStore_DiscographyQuality_IDAnchoredRanking(t *testing.T) {
-	pool := dbtest.Pool(t)
-	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	claimDiscographyObservations(t, pool)
-
-	now := clock.Now().UTC()
-	seedObservationWithNoID(t, store, now.Add(-1*time.Hour), "spotify:id-verified", 10, 10, 0, map[string]int{"spotify": 10})
-	seedObservationWithNoID(t, store, now.Add(-2*time.Hour), "deezer:no-id", 10, 3, 3, map[string]int{"deezer": 7, "musicbrainz": 3})
-
-	since := now.AddDate(0, 0, -30)
-	cases, err := store.DiscographyQuality(t.Context(), since, ports.GroupByArtist, 200)
-	if err != nil {
-		t.Fatalf("DiscographyQuality: %v", err)
-	}
-	if got, want := discographyRefs(cases), []string{"deezer:no-id", "spotify:id-verified"}; !sameOrder(got, want) {
-		t.Fatalf("id-anchored order = %v, want %v (no-id artist first; id-verified single-provider is not a top suspect)", got, want)
-	}
-	if cases[0].SingleProviderNoID != 3 {
-		t.Fatalf("served single_provider_no_id = %d, want 3", cases[0].SingleProviderNoID)
-	}
-}
-
-func claimDiscographyObservations(t *testing.T, pool *pgxpool.Pool) {
-	t.Helper()
-	dbtest.ExclusiveDiscographyObservations(t, pool)
-	clearDiscographyObserved := func() {
-		_, _ = pool.Exec(t.Context(),
-			`DELETE FROM search_events WHERE event_type = 'discography_observed'`)
-	}
-	clearDiscographyObserved()
-	t.Cleanup(clearDiscographyObserved)
-}
-
-func TestPostgresEventStore_SuspectRate_WindowedRealOpens(t *testing.T) {
-	pool := dbtest.Pool(t)
-	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	claimDiscographyObservations(t, pool)
-
-	now := clock.Now().UTC()
-	newest := now.Add(-1 * time.Hour)
-	seedObservationWithNoID(t, store, newest, "a", 10, 3, 3, map[string]int{"deezer": 7, "musicbrainz": 3})
-	seedObservationWithNoID(t, store, now.Add(-2*time.Hour), "b", 8, 2, 1, map[string]int{"spotify": 6, "deezer": 2})
-	seedObservationWithNoID(t, store, now.Add(-3*time.Hour), "c", 5, 5, 0, map[string]int{"spotify": 5})
-
-	got, err := store.SuspectRate(t.Context(), now.AddDate(0, 0, -30))
-	if err != nil {
-		t.Fatalf("SuspectRate: %v", err)
-	}
-	if want := 2.0 / 3.0; got.Rate < want-1e-9 || got.Rate > want+1e-9 {
-		t.Fatalf("rate = %v, want %v (2 of 3 opens fired the top suspect)", got.Rate, want)
-	}
-	if diff := got.LastSample.Sub(newest); diff < -time.Second || diff > time.Second {
-		t.Fatalf("last sample = %v, want ~%v (the most recent open)", got.LastSample, newest)
-	}
-}
-
-func clearSystemNonDiscographyEvents(t *testing.T, pool *pgxpool.Pool) {
-	t.Helper()
-	_, _ = pool.Exec(timingtest.CleanupContext(t),
-		`DELETE FROM search_events WHERE user_id = $1 AND event_type IN ('search_performed', 'play')`,
-		ids.SystemUserId())
-}
-
-func TestPostgresEventStore_SuspectRate_EvalRunLeavesNoSystemEvents(t *testing.T) {
-	pool := dbtest.Pool(t)
-	t.Run("eval run", TestPostgresEventStore_SuspectRate_EvalRunDoesNotMoveIt)
-
-	var left int
-	if err := pool.QueryRow(t.Context(),
-		`SELECT count(*) FROM search_events WHERE user_id = $1 AND event_type IN ('search_performed', 'play')`,
-		ids.SystemUserId()).Scan(&left); err != nil {
-		t.Fatalf("count leftovers: %v", err)
-	}
-	if left != 0 {
-		t.Fatalf("system search_performed/play rows left behind = %d, want 0", left)
-	}
-}
-
-func TestPostgresEventStore_SuspectRate_EvalRunDoesNotMoveIt(t *testing.T) {
-	pool := dbtest.Pool(t)
-	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	t.Cleanup(func() { clearSystemNonDiscographyEvents(t, pool) })
-	claimDiscographyObservations(t, pool)
-
-	now := clock.Now().UTC()
-	since := now.AddDate(0, 0, -30)
-	seedObservationWithNoID(t, store, now.Add(-1*time.Hour), "suspect", 4, 4, 4, map[string]int{"deezer": 4})
-	seedObservationWithNoID(t, store, now.Add(-2*time.Hour), "clean", 4, 0, 0, map[string]int{"spotify": 2, "deezer": 2})
-
-	before, err := store.SuspectRate(t.Context(), since)
-	if err != nil {
-		t.Fatalf("SuspectRate before: %v", err)
-	}
-
-	for i := 0; i < 20; i++ {
-		at := now.Add(-time.Duration(i) * time.Minute)
-		seedNonDiscographyEvent(t, store, at, core.InteractionTypeSearchPerformed)
-		seedNonDiscographyEvent(t, store, at, core.InteractionTypePlay)
-	}
-
-	after, err := store.SuspectRate(t.Context(), since)
-	if err != nil {
-		t.Fatalf("SuspectRate after: %v", err)
-	}
-	if after.Rate != before.Rate {
-		t.Fatalf("an eval run moved the suspect rate: before=%v after=%v (rate must count real opens only)",
-			before.Rate, after.Rate)
-	}
-}
-
-func TestPostgresEventStore_SuspectRate_EmptyWindowIsZero(t *testing.T) {
-	pool := dbtest.Pool(t)
-	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	claimDiscographyObservations(t, pool)
-
-	got, err := store.SuspectRate(t.Context(), clock.Now().UTC().AddDate(0, 0, -30))
-	if err != nil {
-		t.Fatalf("SuspectRate: %v", err)
-	}
-	if got.Rate != 0 {
-		t.Fatalf("rate = %v, want 0 for an empty window", got.Rate)
-	}
-	if !got.LastSample.IsZero() {
-		t.Fatalf("last sample = %v, want zero for an empty window", got.LastSample)
-	}
-}
-
-func seedNonDiscographyEvent(t *testing.T, store *persistence.PostgresEventStore, at time.Time, eventType core.InteractionType) {
-	t.Helper()
-	if err := store.Append(t.Context(), core.InteractionEvent{
-		OccurredAt: at,
-		UserId:     ids.SystemUserId(),
-		Type:       eventType,
-		Payload:    memory.Payload(map[string]any{"result_signature": "synthetic"}),
-	}); err != nil {
-		t.Fatalf("append %s: %v", eventType, err)
-	}
-}
-
-func sameOrder(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
-}
-
-func remainingDiscographyRefs(t *testing.T, pool *pgxpool.Pool) map[string]bool {
-	t.Helper()
-	rows, err := pool.Query(t.Context(),
-		`SELECT payload->>'artist_ref' FROM search_events WHERE event_type = 'discography_observed'`)
-	if err != nil {
-		t.Fatalf("list remaining rows: %v", err)
-	}
-	defer rows.Close()
-	refs := map[string]bool{}
-	for rows.Next() {
-		var ref string
-		if err := rows.Scan(&ref); err != nil {
-			t.Fatalf("scan remaining ref: %v", err)
-		}
-		refs[ref] = true
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatalf("iterate remaining refs: %v", err)
-	}
-	return refs
-}
-
-func TestPostgresEventStore_PruneDiscographyObserved(t *testing.T) {
-	pool := dbtest.Pool(t)
-	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	claimDiscographyObservations(t, pool)
-
-	now := clock.Now().UTC()
-	counts := map[string]int{"spotify": 10, "musicbrainz": 2}
-
-	seedObservation(t, store, now.Add(-1*time.Hour), "spotify:fresh", 10, 8, counts)
-	seedObservation(t, store, now.AddDate(0, 0, -365), "spotify:midwindow", 10, 8, counts)
-	const discographyRetentionWindow = 400 * 24 * time.Hour
-	seedObservation(t, store, now.Add(-discographyRetentionWindow), "spotify:boundary", 10, 8, counts)
-	seedObservation(t, store, now.Add(-discographyRetentionWindow-24*time.Hour), "spotify:ancient", 10, 8, counts)
-
-	pruned, err := store.PruneDiscographyObserved(t.Context(), now)
-	if err != nil {
-		t.Fatalf("PruneDiscographyObserved: %v", err)
-	}
-	if pruned != 1 {
-		t.Fatalf("pruned = %d, want 1 (only the row past the retention window)", pruned)
-	}
-
-	remaining := remainingDiscographyRefs(t, pool)
-	if remaining["spotify:ancient"] {
-		t.Fatalf("ancient row survived the prune: %v", remaining)
-	}
-	for _, ref := range []string{"spotify:fresh", "spotify:midwindow", "spotify:boundary"} {
-		if !remaining[ref] {
-			t.Fatalf("in-window row %s was evicted (prune deleted in-window data): %v", ref, remaining)
-		}
-	}
-
-	since := now.AddDate(0, 0, -365)
-	cases, err := store.DiscographyQuality(t.Context(), since, ports.GroupByArtist, 200)
-	if err != nil {
-		t.Fatalf("DiscographyQuality: %v", err)
-	}
-	for _, c := range cases {
-		if c.ArtistRef == "spotify:ancient" {
-			t.Fatalf("evicted row reached the aggregate read: %+v", c)
-		}
-	}
-}
-
-func TestPostgresEventStore_PruneDiscographyObserved_Idempotent(t *testing.T) {
-	pool := dbtest.Pool(t)
-	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	claimDiscographyObservations(t, pool)
-
-	now := clock.Now().UTC()
-	seedObservation(t, store, now.Add(-1*time.Hour), "spotify:fresh", 10, 8, map[string]int{"spotify": 10})
-
-	first, err := store.PruneDiscographyObserved(t.Context(), now)
-	if err != nil {
-		t.Fatalf("first prune: %v", err)
-	}
-	second, err := store.PruneDiscographyObserved(t.Context(), now)
-	if err != nil {
-		t.Fatalf("second prune: %v", err)
-	}
-	if first != 0 || second != 0 {
-		t.Fatalf("prune removed in-window rows: first=%d second=%d, want 0 and 0", first, second)
-	}
-	if refs := remainingDiscographyRefs(t, pool); !refs["spotify:fresh"] {
-		t.Fatalf("in-window row lost across repeated prunes: %v", refs)
-	}
-}
-
 const writeOnlyEventRetention = 30 * 24 * time.Hour
 
 var retentionPolicy = []struct {
-	eventType core.InteractionType
+	eventType eventcore.InteractionType
 	window    time.Duration
 }{
-	{core.InteractionTypeSearchPerformed, persistence.AggregateEventRetention},
-	{core.InteractionTypeResultClicked, persistence.AggregateEventRetention},
-	{core.InteractionTypePlay, persistence.AggregateEventRetention},
-	{core.InteractionTypeSkip, persistence.AggregateEventRetention},
-	{core.InteractionTypeCompleted, persistence.AggregateEventRetention},
-	{core.InteractionTypeLibraryAdd, persistence.AggregateEventRetention},
-	{core.InteractionTypeWrongAlbum, persistence.AggregateEventRetention},
-	{core.InteractionTypeResultsShown, writeOnlyEventRetention},
-	{core.InteractionTypeSearchFailed, writeOnlyEventRetention},
-	{core.InteractionTypeSearchDegraded, writeOnlyEventRetention},
-	{core.InteractionTypePlaybackHealth, writeOnlyEventRetention},
-	{core.InteractionTypeDetailHealth, writeOnlyEventRetention},
-	{core.InteractionTypeAcquisitionUi, writeOnlyEventRetention},
-	{core.InteractionTypeClientError, writeOnlyEventRetention},
-	{core.InteractionTypeUserAction, writeOnlyEventRetention},
-	{core.InteractionTypeFailureShown, writeOnlyEventRetention},
-	{core.InteractionTypeSseReconnect, writeOnlyEventRetention},
-	{core.InteractionTypeOutboxFlushFailed, writeOnlyEventRetention},
-	{core.InteractionTypeDownloadFailed, writeOnlyEventRetention},
-	{core.InteractionTypeAuthFailed, writeOnlyEventRetention},
-	{core.InteractionTypeScreenView, writeOnlyEventRetention},
-	{core.InteractionTypePlayStart, writeOnlyEventRetention},
-	{core.InteractionTypeActionPerformed, writeOnlyEventRetention},
-	{core.InteractionTypeSearchSubmitted, writeOnlyEventRetention},
-	{core.InteractionTypeSuggestRequested, writeOnlyEventRetention},
-	{core.InteractionTypeSuggestionsShown, writeOnlyEventRetention},
-	{core.InteractionTypeSuggestionPicked, writeOnlyEventRetention},
-	{core.InteractionTypeResultPicked, writeOnlyEventRetention},
-	{core.InteractionTypeSearchEnded, writeOnlyEventRetention},
-	{core.InteractionTypeScrolledToEndOfPage, writeOnlyEventRetention},
-	{core.InteractionTypeResultTapped, writeOnlyEventRetention},
-	{core.InteractionTypeDetailShown, writeOnlyEventRetention},
-	{core.InteractionTypeDetailSettled, writeOnlyEventRetention},
-	{core.InteractionTypeDetailLeft, writeOnlyEventRetention},
-	{core.InteractionTypeAddTapped, writeOnlyEventRetention},
-	{core.InteractionTypeRowShowsAdded, writeOnlyEventRetention},
-	{core.InteractionTypeTrackCreatedResponse, writeOnlyEventRetention},
-	{core.InteractionTypeLibraryOpened, writeOnlyEventRetention},
-	{core.InteractionTypeLibraryFirstPageShown, writeOnlyEventRetention},
-	{core.InteractionTypeListEndNear, writeOnlyEventRetention},
-	{core.InteractionTypeNextPageShown, writeOnlyEventRetention},
-	{core.InteractionTypeTrackRowShown, writeOnlyEventRetention},
-	{core.InteractionTypePlaylistChangeRequested, writeOnlyEventRetention},
-	{core.InteractionTypePlaylistChangeFinished, writeOnlyEventRetention},
-	{core.InteractionTypeSelectionActionConfirmed, writeOnlyEventRetention},
-	{core.InteractionTypeSelectionActionFinished, writeOnlyEventRetention},
-	{core.InteractionTypeTrackSaveRequested, writeOnlyEventRetention},
-	{core.InteractionTypeTrackPlayable, writeOnlyEventRetention},
-	{core.InteractionTypeAcquireFinished, writeOnlyEventRetention},
-	{core.InteractionTypeRetryTapped, writeOnlyEventRetention},
-	{core.InteractionTypeDownloadBarShowsTrackName, writeOnlyEventRetention},
-	{core.InteractionTypeServerStateChanged, writeOnlyEventRetention},
-	{core.InteractionTypeStatusShown, writeOnlyEventRetention},
-	{core.InteractionTypeClearHistoryConfirmed, writeOnlyEventRetention},
-	{core.InteractionTypeHistoryClearFinished, writeOnlyEventRetention},
-	{core.InteractionTypeSearchHistoryRead, writeOnlyEventRetention},
-	{core.InteractionTypeBackfillTapped, writeOnlyEventRetention},
-	{core.InteractionTypeBackfillFinished, writeOnlyEventRetention},
-	{core.InteractionTypeRemoveDownloadsConfirmed, writeOnlyEventRetention},
-	{core.InteractionTypeRemoveResultShown, writeOnlyEventRetention},
-	{core.InteractionTypeSaveRequested, writeOnlyEventRetention},
-	{core.InteractionTypeRemoveRequested, writeOnlyEventRetention},
-	{core.InteractionTypeRemoveFinished, writeOnlyEventRetention},
-	{core.InteractionTypeSigninSubmitted, writeOnlyEventRetention},
-	{core.InteractionTypeSessionEstablished, writeOnlyEventRetention},
-	{core.InteractionTypeOauthStarted, writeOnlyEventRetention},
-	{core.InteractionTypeOauthReturned, writeOnlyEventRetention},
-	{core.InteractionTypeOauthFinished, writeOnlyEventRetention},
-	{core.InteractionTypeSignupSubmitted, writeOnlyEventRetention},
-	{core.InteractionTypeSignupResult, writeOnlyEventRetention},
-	{core.InteractionTypeMailRequestSent, writeOnlyEventRetention},
-	{core.InteractionTypeMailHandoffReported, writeOnlyEventRetention},
-	{core.InteractionTypeRecoverSubmitted, writeOnlyEventRetention},
-	{core.InteractionTypeCheckEmailNoticeShown, writeOnlyEventRetention},
-	{core.InteractionTypeAuthLinkOpened, writeOnlyEventRetention},
-	{core.InteractionTypeLinkOutcomeShown, writeOnlyEventRetention},
-	{core.InteractionTypePasswordSubmitted, writeOnlyEventRetention},
-	{core.InteractionTypePasswordUpdated, writeOnlyEventRetention},
-	{core.InteractionTypeOthersRevokeFinished, writeOnlyEventRetention},
-	{core.InteractionTypeAppOpened, writeOnlyEventRetention},
-	{core.InteractionTypeSessionResolved, writeOnlyEventRetention},
-	{core.InteractionTypeRefreshStarted, writeOnlyEventRetention},
-	{core.InteractionTypeRefreshDone, writeOnlyEventRetention},
-	{core.InteractionTypeRefreshFailed, writeOnlyEventRetention},
-	{core.InteractionTypeSessionState, writeOnlyEventRetention},
-	{core.InteractionTypeSignoutConfirmed, writeOnlyEventRetention},
-	{core.InteractionTypeSignedOutScreenShown, writeOnlyEventRetention},
-	{core.InteractionTypeSignoutFinished, writeOnlyEventRetention},
-	{core.InteractionTypeProcessStarted, writeOnlyEventRetention},
-	{core.InteractionTypeAppUsable, writeOnlyEventRetention},
-	{core.InteractionTypeFirstFrame, writeOnlyEventRetention},
-	{core.InteractionTypeAppForegrounded, writeOnlyEventRetention},
-	{core.InteractionTypeAppBackgrounded, writeOnlyEventRetention},
-	{core.InteractionTypeNavTapped, writeOnlyEventRetention},
-	{core.InteractionTypeScreenContentVisible, writeOnlyEventRetention},
-	{core.InteractionTypePageHidden, writeOnlyEventRetention},
-	{core.InteractionTypeForegroundHourCounted, writeOnlyEventRetention},
-	{core.InteractionTypeAnimationSampled, writeOnlyEventRetention},
-	{core.InteractionTypeSessionStarted, writeOnlyEventRetention},
-	{core.InteractionTypeSessionEnded, writeOnlyEventRetention},
-	{core.InteractionTypeUserDayEnded, writeOnlyEventRetention},
-	{core.InteractionTypePlayRequested, writeOnlyEventRetention},
-	{core.InteractionTypeAudioAudible, writeOnlyEventRetention},
-	{core.InteractionTypeTrackEnded, writeOnlyEventRetention},
-	{core.InteractionTypeTrackLeft, writeOnlyEventRetention},
-	{core.InteractionTypeQueueRestored, writeOnlyEventRetention},
-	{core.InteractionTypeSaveReady, writeOnlyEventRetention},
-	{core.InteractionTypeSaveFinished, writeOnlyEventRetention},
-	{core.InteractionTypeSaveStateShown, writeOnlyEventRetention},
-	{core.InteractionTypeStorageShown, writeOnlyEventRetention},
-	{core.InteractionTypeSavedListShown, writeOnlyEventRetention},
-	{core.InteractionTypeSavedVerified, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSearchPerformed, persistence.AggregateEventRetention},
+	{eventcore.InteractionTypeResultClicked, persistence.AggregateEventRetention},
+	{eventcore.InteractionTypePlay, persistence.AggregateEventRetention},
+	{eventcore.InteractionTypeSkip, persistence.AggregateEventRetention},
+	{eventcore.InteractionTypeCompleted, persistence.AggregateEventRetention},
+	{eventcore.InteractionTypeLibraryAdd, persistence.AggregateEventRetention},
+	{eventcore.InteractionTypeWrongAlbum, persistence.AggregateEventRetention},
+	{eventcore.InteractionTypeDiscographyObserved, writeOnlyEventRetention},
+	{eventcore.InteractionTypeResultsShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSearchFailed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSearchDegraded, writeOnlyEventRetention},
+	{eventcore.InteractionTypePlaybackHealth, writeOnlyEventRetention},
+	{eventcore.InteractionTypeDetailHealth, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAcquisitionUi, writeOnlyEventRetention},
+	{eventcore.InteractionTypeClientError, writeOnlyEventRetention},
+	{eventcore.InteractionTypeUserAction, writeOnlyEventRetention},
+	{eventcore.InteractionTypeFailureShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSseReconnect, writeOnlyEventRetention},
+	{eventcore.InteractionTypeOutboxFlushFailed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeDownloadFailed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAuthFailed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeScreenView, writeOnlyEventRetention},
+	{eventcore.InteractionTypePlayStart, writeOnlyEventRetention},
+	{eventcore.InteractionTypeActionPerformed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSearchSubmitted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSuggestRequested, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSuggestionsShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSuggestionPicked, writeOnlyEventRetention},
+	{eventcore.InteractionTypeResultPicked, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSearchEnded, writeOnlyEventRetention},
+	{eventcore.InteractionTypeScrolledToEndOfPage, writeOnlyEventRetention},
+	{eventcore.InteractionTypeResultTapped, writeOnlyEventRetention},
+	{eventcore.InteractionTypeDetailShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeDetailSettled, writeOnlyEventRetention},
+	{eventcore.InteractionTypeDetailLeft, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAddTapped, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRowShowsAdded, writeOnlyEventRetention},
+	{eventcore.InteractionTypeTrackCreatedResponse, writeOnlyEventRetention},
+	{eventcore.InteractionTypeLibraryOpened, writeOnlyEventRetention},
+	{eventcore.InteractionTypeLibraryFirstPageShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeListEndNear, writeOnlyEventRetention},
+	{eventcore.InteractionTypeNextPageShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeTrackRowShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypePlaylistChangeRequested, writeOnlyEventRetention},
+	{eventcore.InteractionTypePlaylistChangeFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSelectionActionConfirmed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSelectionActionFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeTrackSaveRequested, writeOnlyEventRetention},
+	{eventcore.InteractionTypeTrackPlayable, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAcquireFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRetryTapped, writeOnlyEventRetention},
+	{eventcore.InteractionTypeDownloadBarShowsTrackName, writeOnlyEventRetention},
+	{eventcore.InteractionTypeServerStateChanged, writeOnlyEventRetention},
+	{eventcore.InteractionTypeStatusShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeClearHistoryConfirmed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeHistoryClearFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSearchHistoryRead, writeOnlyEventRetention},
+	{eventcore.InteractionTypeBackfillTapped, writeOnlyEventRetention},
+	{eventcore.InteractionTypeBackfillFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRemoveDownloadsConfirmed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRemoveResultShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSaveRequested, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRemoveRequested, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRemoveFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSigninSubmitted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSessionEstablished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeOauthStarted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeOauthReturned, writeOnlyEventRetention},
+	{eventcore.InteractionTypeOauthFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSignupSubmitted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSignupResult, writeOnlyEventRetention},
+	{eventcore.InteractionTypeMailRequestSent, writeOnlyEventRetention},
+	{eventcore.InteractionTypeMailHandoffReported, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRecoverSubmitted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeCheckEmailNoticeShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAuthLinkOpened, writeOnlyEventRetention},
+	{eventcore.InteractionTypeLinkOutcomeShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypePasswordSubmitted, writeOnlyEventRetention},
+	{eventcore.InteractionTypePasswordUpdated, writeOnlyEventRetention},
+	{eventcore.InteractionTypeOthersRevokeFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAppOpened, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSessionResolved, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRefreshStarted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRefreshDone, writeOnlyEventRetention},
+	{eventcore.InteractionTypeRefreshFailed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSessionState, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSignoutConfirmed, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSignedOutScreenShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSignoutFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeProcessStarted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAppUsable, writeOnlyEventRetention},
+	{eventcore.InteractionTypeFirstFrame, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAppForegrounded, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAppBackgrounded, writeOnlyEventRetention},
+	{eventcore.InteractionTypeNavTapped, writeOnlyEventRetention},
+	{eventcore.InteractionTypeScreenContentVisible, writeOnlyEventRetention},
+	{eventcore.InteractionTypePageHidden, writeOnlyEventRetention},
+	{eventcore.InteractionTypeForegroundHourCounted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAnimationSampled, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSessionStarted, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSessionEnded, writeOnlyEventRetention},
+	{eventcore.InteractionTypeUserDayEnded, writeOnlyEventRetention},
+	{eventcore.InteractionTypePlayRequested, writeOnlyEventRetention},
+	{eventcore.InteractionTypeAudioAudible, writeOnlyEventRetention},
+	{eventcore.InteractionTypeTrackEnded, writeOnlyEventRetention},
+	{eventcore.InteractionTypeTrackLeft, writeOnlyEventRetention},
+	{eventcore.InteractionTypeQueueRestored, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSaveReady, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSaveFinished, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSaveStateShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeStorageShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSavedListShown, writeOnlyEventRetention},
+	{eventcore.InteractionTypeSavedVerified, writeOnlyEventRetention},
 }
 
 func newEventOwner(t *testing.T, pool *pgxpool.Pool) ids.UserId {
@@ -626,9 +306,9 @@ func newEventOwner(t *testing.T, pool *pgxpool.Pool) ids.UserId {
 	return owner
 }
 
-func seedEvent(t *testing.T, store *persistence.PostgresEventStore, owner ids.UserId, at time.Time, eventType core.InteractionType) {
+func seedEvent(t *testing.T, store *persistence.PostgresEventStore, owner ids.UserId, at time.Time, eventType eventcore.InteractionType) {
 	t.Helper()
-	if err := store.Append(t.Context(), core.InteractionEvent{
+	if err := store.Append(t.Context(), eventcore.InteractionEvent{
 		OccurredAt: at,
 		UserId:     owner,
 		Type:       eventType,
@@ -638,7 +318,7 @@ func seedEvent(t *testing.T, store *persistence.PostgresEventStore, owner ids.Us
 	}
 }
 
-func countEventsOfType(t *testing.T, pool *pgxpool.Pool, owner ids.UserId, eventType core.InteractionType) int {
+func countEventsOfType(t *testing.T, pool *pgxpool.Pool, owner ids.UserId, eventType eventcore.InteractionType) int {
 	t.Helper()
 	var n int
 	if err := pool.QueryRow(t.Context(),
@@ -657,13 +337,13 @@ func deleteOwnEvents(t *testing.T, pool *pgxpool.Pool, owner ids.UserId) {
 	}
 }
 
-func TestRetentionPolicy_NamesEveryEventTypeButDiscographyObserved(t *testing.T) {
-	listed := map[core.InteractionType]bool{}
+func TestRetentionPolicy_NamesEveryEventType(t *testing.T) {
+	listed := map[eventcore.InteractionType]bool{}
 	for _, ret := range retentionPolicy {
 		listed[ret.eventType] = true
 	}
-	for et := core.InteractionTypeUnknown + 1; et.String() != "unknown"; et++ {
-		if et != core.InteractionTypeDiscographyObserved && !listed[et] {
+	for et := eventcore.InteractionTypeUnknown + 1; et.String() != "unknown"; et++ {
+		if !listed[et] {
 			t.Errorf("event type %s has no retention window in this test's policy table", et)
 		}
 	}
@@ -697,27 +377,9 @@ func TestPostgresEventStore_PruneEvents_PerTypeWindow(t *testing.T) {
 	}
 }
 
-func TestPostgresEventStore_PruneEvents_LeavesDiscographyObserved(t *testing.T) {
-	pool := dbtest.Pool(t)
-	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	dbtest.ExclusiveDiscographyObservations(t, pool)
-	owner := newEventOwner(t, pool)
-
-	now := clock.Now().UTC()
-	seedEvent(t, store, owner, now.Add(-persistence.AggregateEventRetention-30*24*time.Hour), core.InteractionTypeDiscographyObserved)
-	seedEvent(t, store, newEventOwner(t, pool), now.Add(-time.Hour), core.InteractionTypeDiscographyObserved)
-
-	if _, err := store.PruneEvents(t.Context(), now); err != nil {
-		t.Fatalf("PruneEvents: %v", err)
-	}
-	if got := countEventsOfType(t, pool, owner, core.InteractionTypeDiscographyObserved); got != 1 {
-		t.Fatalf("discography_observed rows after PruneEvents = %d, want 1 (untouched)", got)
-	}
-}
-
-var userTelemetryTypes = []core.InteractionType{
-	core.InteractionTypePlaybackHealth, core.InteractionTypeUserAction, core.InteractionTypeFailureShown,
-	core.InteractionTypeSseReconnect, core.InteractionTypeOutboxFlushFailed, core.InteractionTypeDownloadFailed,
+var userTelemetryTypes = []eventcore.InteractionType{
+	eventcore.InteractionTypePlaybackHealth, eventcore.InteractionTypeUserAction, eventcore.InteractionTypeFailureShown,
+	eventcore.InteractionTypeSseReconnect, eventcore.InteractionTypeOutboxFlushFailed, eventcore.InteractionTypeDownloadFailed,
 }
 
 func TestPostgresEventStore_PruneEvents_UserTelemetryFollowsHealthRetention(t *testing.T) {
@@ -743,7 +405,7 @@ func TestPostgresEventStore_PruneEvents_UserTelemetryFollowsHealthRetention(t *t
 			if _, err := store.PruneEvents(t.Context(), now); err != nil {
 				t.Fatalf("PruneEvents: %v", err)
 			}
-			health := countEventsOfType(t, pool, owner, core.InteractionTypePlaybackHealth)
+			health := countEventsOfType(t, pool, owner, eventcore.InteractionTypePlaybackHealth)
 			for _, et := range types[1:] {
 				if got := countEventsOfType(t, pool, owner, et); got != health {
 					t.Errorf("%s rows aged %s after prune = %d, want %d (same as playback_health)",

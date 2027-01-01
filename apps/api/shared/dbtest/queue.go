@@ -7,19 +7,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-const (
-	acquisitionQueueLockKey       int64 = 0x61637175
-	discographyObservationLockKey int64 = 0x64697363
-)
+const acquisitionQueueLockKey int64 = 0x61637175
 
 func ExclusiveAcquisitionQueue(t testing.TB, pool *pgxpool.Pool) (holderPID int) {
 	t.Helper()
 	return holdAdvisoryLock(t, pool, acquisitionQueueLockKey, "the acquisition queue")
-}
-
-func ExclusiveDiscographyObservations(t testing.TB, pool *pgxpool.Pool) {
-	t.Helper()
-	holdAdvisoryLock(t, pool, discographyObservationLockKey, "the discography observations")
 }
 
 func holdAdvisoryLock(t testing.TB, pool *pgxpool.Pool, key int64, what string) int {

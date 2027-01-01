@@ -12,7 +12,6 @@ package struct Query: Equatable, Hashable, Sendable {
 package enum SearchQuery {
     static let minimumLength = 2
     static let searchDebounceSeconds: TimeInterval = 0.3
-    static let suggestionDebounceSeconds: TimeInterval = 0.12
     static let maximumCodePoints = 200
     static let maximumWords = 32
     static let tooShortHint = Strings.Library.Search.Short.body(count: minimumLength)
@@ -23,20 +22,6 @@ package enum SearchQuery {
 
     package static func hint(for typed: String) -> String? {
         typed.isEmpty || isSearchable(typed) ? nil : tooShortHint
-    }
-
-    package static func showsSuggestions(typed: String, committed: String) -> Bool {
-        isSearchable(typed) && typed != committed
-    }
-
-    package static func announces(_ found: [Suggestion]) -> Bool {
-        !found.isEmpty
-    }
-
-    package static func suggestions(
-        _ fetched: [Suggestion], typed: String, committed: String
-    ) -> [Suggestion] {
-        showsSuggestions(typed: typed, committed: committed) ? fetched : []
     }
 
     package static func countsAsTyped(_ wanted: String) -> Bool {

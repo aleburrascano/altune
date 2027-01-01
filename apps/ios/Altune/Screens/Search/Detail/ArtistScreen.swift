@@ -1,3 +1,4 @@
+import AltunePlayerWiring
 import AltuneSearch
 import AltuneStrings
 import AltuneTelemetry
@@ -36,6 +37,7 @@ private struct ArtistBody: View {
     let target: DetailTarget
 
     @Environment(\.palette) private var palette
+    @Environment(\.searchEvents) private var searchEvents
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing._2xl) {
@@ -51,27 +53,26 @@ private struct ArtistBody: View {
                     ErrorNotice(message: failure)
                 }
             }
-            HitListSection(
-                title: Strings.Search.Artist.TopTracks.title,
-                view: model.topTracks,
-                emptyText: Strings.Search.Artist.TopTracks.empty,
-                actions: model.rows,
-                retryAction: .artistDetailListRetry,
-                settles: .artistContent,
-                onRetry: { Task { await model.content.load() } }
-            )
-            ForEach(model.releaseSections) { section in
-                HitListSection(
-                    title: section.group.title,
-                    view: section.view,
-                    emptyText: Strings.Search.Artist.Albums.empty,
-                    actions: model.rows,
-                    retryAction: .artistDetailListRetry,
-                    onRetry: { Task { await model.content.load() } }
-                )
+            ForEach(model.sections) { section in
+                VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
+                    HitListSection(
+                        title: section.kind.title,
+                        view: section.view,
+                        emptyText: section.kind.emptyText,
+                        actions: model.rows,
+                        retryAction: .artistDetailListRetry,
+                        onRetry: { Task { await model.content.load() } }
+                    )
+                    if section.isPartial {
+                        MutedText(Strings.Search.List.Partial.status)
+                    }
+                }
             }
             UnreleasedRail(model: model, target: target)
             LibraryTracksSection(library: model.library.tracks)
+        }
+        .onChange(of: model.pageView, initial: true) { _, current in
+            searchEvents?.listShown(current, settles: .artistContent, on: hit)
         }
     }
 }

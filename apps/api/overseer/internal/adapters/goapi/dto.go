@@ -160,28 +160,6 @@ func fromPostgresHealth(d PostgresHealthResponse) core.PostgresHealth {
 	}
 }
 
-func fromDiscographyQuality(d DiscographyQualityResponse) core.DiscographyQuality {
-	return core.DiscographyQuality{
-		WindowDays:   int(d.WindowDays),
-		GroupBy:      d.GroupBy,
-		Cases:        mapSlice(d.Cases, fromDiscographyCase),
-		SuspectRate:  d.SuspectRate,
-		LastSampleAt: d.LastSampleAt,
-	}
-}
-
-func fromDiscographyCase(d DiscographyCaseDTO) core.DiscographyCase {
-	return core.DiscographyCase{
-		Artist:                     d.Artist,
-		ArtistRef:                  d.ArtistRef,
-		Releases:                   int(d.Releases),
-		SingleProvider:             int(d.SingleProvider),
-		SingleProviderUnidentified: int(d.SingleProviderNoID),
-		ProviderCounts:             mapMap(d.ProviderCounts, func(n int64) int { return int(n) }),
-		LastSeen:                   d.LastSeen,
-	}
-}
-
 func fromTapEvent(d TapEventDTO) core.Event {
 	return core.Event{Type: d.Type, Timestamp: d.Timestamp, User: d.User, Subject: d.Subject, CorrID: core.CorrelationID(d.CorrID)}
 }

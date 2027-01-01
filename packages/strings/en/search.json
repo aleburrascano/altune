@@ -50,12 +50,6 @@
     "platforms": ["ios"],
     "why": "The iOS clear button is an icon with no visible text, so VoiceOver reads this name; the web button shows Clear"
   },
-  "search.suggestions.label": {
-    "text": "Suggestions",
-    "platforms": ["web"],
-    "why": "The iOS suggestion rows are not grouped under a label"
-  },
-  "search.suggestion.query.title": "Search",
   "search.kind.track.title": "Song",
   "search.kind.album.title": "Album",
   "search.kind.artist.title": "Artist",
@@ -89,13 +83,17 @@
     "text": "Showing results for “{query}”.",
     "args": {
       "query": "string"
-    }
+    },
+    "platforms": ["web"],
+    "why": "iOS reads one find, which names no corrected query"
   },
   "search.results.original.action": {
     "text": "Search instead for “{query}”",
     "args": {
       "query": "string"
-    }
+    },
+    "platforms": ["web"],
+    "why": "iOS reads one find, which names no corrected query"
   },
   "search.results.count": {
     "one": "{count} result",
@@ -109,11 +107,21 @@
     "other": "{count} results. Some results may be missing",
     "args": {
       "count": "int"
-    }
+    },
+    "platforms": ["web"],
+    "why": "iOS reads one find, which says nothing of a partial answer"
   },
   "search.results.none.status": "No matches",
-  "search.loadMore.loading.status": "Loading more…",
-  "search.loadMore.retry.action": "Try loading more again",
+  "search.loadMore.loading.status": {
+    "text": "Loading more…",
+    "platforms": ["web"],
+    "why": "iOS reads one find, so its results have no next page"
+  },
+  "search.loadMore.retry.action": {
+    "text": "Try loading more again",
+    "platforms": ["web"],
+    "why": "iOS reads one find, so its results have no next page"
+  },
   "search.unreleased.looking.status": "Looking for unreleased songs…",
   "search.unreleased.empty": "No unreleased songs found.",
   "search.unreleased.checking.status": "Checking for unreleased songs…",
@@ -334,17 +342,13 @@
   "search.fact.album.title": "Album",
   "search.fact.year.title": "Year",
   "search.fact.length.title": "Length",
-  "search.fact.genre.title": "Genre",
-  "search.track.featuring.label": {
-    "text": "Songs featuring {name}",
-    "args": {
-      "name": "string"
-    }
+  "search.fact.genre.title": {
+    "text": "Genre",
+    "platforms": ["web"],
+    "why": "The iOS song page shows only the facts a found song carries, which hold no genre"
   },
   "search.wrongAlbum.action": "Wrong album?",
   "search.wrongAlbum.thanks.status": "Thanks, noted",
-  "search.track.related.title": "Related songs",
-  "search.track.related.empty": "No related songs found.",
   "search.album.playAll.action": {
     "text": "Play {count}",
     "args": {
@@ -364,14 +368,6 @@
       "count": "int"
     }
   },
-  "search.album.released.body": {
-    "text": "Released {year}",
-    "args": {
-      "year": "string"
-    },
-    "platforms": ["web"],
-    "why": "The iOS album screen has no release year line"
-  },
   "search.album.saveToPlay.body": "Save songs to your library to play them here.",
   "search.album.tracks.empty": "No songs found for this album.",
   "search.album.saved.status": {
@@ -383,8 +379,12 @@
   "search.artist.topTracks.title": "Top songs",
   "search.artist.topTracks.empty": "No top songs found.",
   "search.artist.albums.empty": "No albums found.",
-  "search.artist.singles.title": "Singles and EPs",
   "search.artist.compilations.title": "Compilations",
+  "search.artist.appearsOn.title": "Appears on",
+  "search.artist.eps.title": "EPs",
+  "search.artist.singleReleases.title": "Singles",
+  "search.artist.live.title": "Live",
+  "search.artist.similar.title": "Fans also like",
   "search.library.title": "In your library",
   "search.library.empty": "Nothing from here is in your library yet.",
   "search.library.failed.status": {
@@ -458,7 +458,11 @@
     "platforms": ["web"],
     "why": "On iOS the error notice announces its own words, so a failed search adds no results announcement"
   },
-  "search.results.partial.failed": "Some results may be missing. A music source did not answer in time. Search again in a moment.",
+  "search.results.partial.failed": {
+    "text": "Some results may be missing. A music source did not answer in time. Search again in a moment.",
+    "platforms": ["web"],
+    "why": "iOS reads one find, which says nothing of a partial answer"
+  },
   "search.unreleased.list.failed": {
     "text": "Couldn't load unreleased songs. {reason} Try again.",
     "args": {
@@ -538,14 +542,6 @@
     "platforms": ["ios"],
     "why": "The web sentence also covers a page opened without state and offers a link, search.detail.missing.failed"
   },
-  "search.loadMore.failed": {
-    "text": "Couldn't load more results. {reason} Try again.",
-    "args": {
-      "reason": "string"
-    },
-    "platforms": ["ios"],
-    "why": "The web results list shows search.load.failed when a later page fails"
-  },
   "search.list.unserved.empty": {
     "text": "This source has nothing for this one.",
     "platforms": ["web"],
@@ -566,11 +562,7 @@
     "platforms": ["web"],
     "why": "The iOS lists do not word the source's reason yet"
   },
-  "search.list.partial.status": {
-    "text": "Some items may be missing.",
-    "platforms": ["web"],
-    "why": "The iOS lists do not say a list is incomplete yet"
-  },
+  "search.list.partial.status": "Some items may be missing.",
   "search.list.provider.status": {
     "text": "From {provider}",
     "args": {
@@ -753,11 +745,6 @@
     "platforms": ["web"],
     "why": "The iOS results do not show collapsed artists yet"
   },
-  "search.fact.releaseDate.title": {
-    "text": "Release date",
-    "platforms": ["web"],
-    "why": "The iOS album page does not show the full date yet"
-  },
   "search.fact.label.title": {
     "text": "Label",
     "platforms": ["web"],
@@ -772,6 +759,31 @@
     "text": "Type",
     "platforms": ["web"],
     "why": "The iOS album and artist pages do not show the type yet"
+  },
+  "search.release.album.title": {
+    "text": "Album",
+    "platforms": ["web"],
+    "why": "The iOS album page does not show the type yet"
+  },
+  "search.release.extendedPlay.title": {
+    "text": "EP",
+    "platforms": ["web"],
+    "why": "The iOS album page does not show the type yet"
+  },
+  "search.release.single.title": {
+    "text": "Single",
+    "platforms": ["web"],
+    "why": "The iOS album page does not show the type yet"
+  },
+  "search.release.live.title": {
+    "text": "Live",
+    "platforms": ["web"],
+    "why": "The iOS album page does not show the type yet"
+  },
+  "search.release.compilation.title": {
+    "text": "Compilation",
+    "platforms": ["web"],
+    "why": "The iOS album page does not show the type yet"
   },
   "search.fact.rating.title": {
     "text": "Rating",
@@ -793,10 +805,10 @@
     "platforms": ["web"],
     "why": "The iOS artist page does not show the area yet"
   },
-  "search.fact.fans.title": {
-    "text": "Fans",
+  "search.fact.views.title": {
+    "text": "Views",
     "platforms": ["web"],
-    "why": "The iOS artist page does not show the fan count yet"
+    "why": "The iOS artist page does not show the view count yet"
   },
   "search.rating.value.body": {
     "one": "{rating} of 5, {count} vote",
@@ -820,19 +832,6 @@
     "text": "About",
     "platforms": ["web"],
     "why": "The iOS artist page does not show the biography yet"
-  },
-  "search.album.disc.title": {
-    "text": "Disc {number}",
-    "args": {
-      "number": "int"
-    },
-    "platforms": ["web"],
-    "why": "The iOS album track list is not grouped by disc yet"
-  },
-  "search.enrichment.degraded.status": {
-    "text": "Some details could not be loaded right now.",
-    "platforms": ["web"],
-    "why": "The iOS detail pages do not say when details are missing yet"
   },
   "search.source.open.action": {
     "text": "Open in {provider}",
@@ -905,15 +904,6 @@
     "platforms": ["web"],
     "why": "Only the web favourite button shows a working state with its own words while the change is sent"
   },
-  "search.featuring.line.body": {
-    "text": "{artist} feat. {guests}",
-    "args": {
-      "artist": "string",
-      "guests": "string"
-    },
-    "platforms": ["web"],
-    "why": "The iOS rows show guests on their own line, not inside the artist line"
-  },
   "search.unreleased.load.failed": {
     "text": "Couldn't load unreleased songs. {reason} Try again.",
     "args": {
@@ -922,11 +912,7 @@
     "platforms": ["web"],
     "why": "The web rail and results offer a retry, so the sentence says why and what to do; iOS keeps search.unreleased.unavailable.failed"
   },
-  "search.artist.releases.title": {
-    "text": "Albums",
-    "platforms": ["web"],
-    "why": "The web artist page names its album group with search words, apart from the library's Albums chip"
-  },
+  "search.artist.releases.title": "Albums",
   "search.detail.loading.status": {
     "text": "Loading…",
     "platforms": ["web"],
@@ -954,35 +940,14 @@
     "platforms": ["web"],
     "why": "Only the web unreleased page counts the songs it lists"
   },
-  "search.names.more.body": {
-    "text": "{names}, {name}",
-    "args": {
-      "names": "string",
-      "name": "string"
-    },
-    "platforms": ["web"],
-    "why": "Only the web hit line joins several artist names into one text"
-  },
   "search.favorite.full.failed": {
     "text": "Your favourites are full. Remove one to add another.",
     "platforms": ["ios"],
     "why": "The web favourite button does not read the full answer yet"
   },
-  "search.line.featuring.title": {
-    "text": "{artist} feat. {guests}",
-    "args": { "artist": "string", "guests": "string" },
-    "platforms": ["ios"],
-    "why": "The web search line is joined in apps/web/src/features/search/core/display.ts, which does not read these keys yet"
-  },
   "search.line.next.title": {
     "text": "{line} · {next}",
     "args": { "line": "string", "next": "string" },
-    "platforms": ["ios"],
-    "why": "The web search line is joined in apps/web/src/features/search/core/display.ts, which does not read these keys yet"
-  },
-  "search.names.next.title": {
-    "text": "{names}, {next}",
-    "args": { "names": "string", "next": "string" },
     "platforms": ["ios"],
     "why": "The web search line is joined in apps/web/src/features/search/core/display.ts, which does not read these keys yet"
   }

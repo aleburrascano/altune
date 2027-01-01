@@ -1,0 +1,204 @@
+package musicbrainz_test
+
+import (
+	"altune/api/platform/outbound"
+	"altune/api/search/internal/adapters/musicbrainz"
+	"altune/api/search/internal/contracttest"
+	"altune/api/search/internal/core/find"
+	"altune/api/search/internal/core/store"
+	"altune/api/search/internal/ports"
+	"altune/api/shared/music"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+const (
+	storeSombrArtist  = "a74b1b7f-71a5-4011-9441-d0b5e4122711"
+	storeBtfRecording = "b5f8d0a1-2c3e-4f5a-8b9c-0d1e2f3a4b5c"
+	storeBtfWork      = "d1e2f3a4-b5c6-4d7e-8f9a-0b1c2d3e4f5a"
+	storeIbkhGroup    = "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"
+	storeUserAgent    = "altune-test/0.1 ( mailto:dev@altune.test )"
+
+	storeRecordingSearch = `{"count":2,"recordings":[
+{"id":"b5f8d0a1-2c3e-4f5a-8b9c-0d1e2f3a4b5c","score":100,"title":"back to friends","length":199826,"artist-credit":[{"name":"sombr","artist":{"id":"a74b1b7f-71a5-4011-9441-d0b5e4122711","name":"sombr"}}],"first-release-date":"2024-12-06"},
+{"id":"e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b","score":90,"title":"back to friends (sped up)","artist-credit":[{"name":"sombr","artist":{"id":"a74b1b7f-71a5-4011-9441-d0b5e4122711","name":"sombr"}}]}]}`
+	storeRecordingLookup = `{"id":"b5f8d0a1-2c3e-4f5a-8b9c-0d1e2f3a4b5c","title":"back to friends","length":199826,"first-release-date":"2024-12-06","isrcs":["USWB12404562"],"rating":{"value":4.5,"votes-count":2},
+"tags":[{"name":"indie pop","count":3},{"name":"sad","count":1}],"genres":[{"name":"indie pop","count":3},{"name":"alternative rock","count":1}],
+"artist-credit":[{"name":"sombr","joinphrase":"","artist":{"id":"a74b1b7f-71a5-4011-9441-d0b5e4122711","name":"sombr"}}],
+"relations":[{"type":"performance","target-type":"work","work":{"id":"d1e2f3a4-b5c6-4d7e-8f9a-0b1c2d3e4f5a","title":"back to friends","relations":[
+{"type":"composer","target-type":"artist","artist":{"id":"a74b1b7f-71a5-4011-9441-d0b5e4122711","name":"Shane Boose"}},
+{"type":"lyricist","target-type":"artist","artist":{"id":"e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b","name":"Someone Else"}}]}}]}`
+	storeReleaseBrowse = `{"release-count":2,"releases":[
+{"id":"r1","date":"2025-08-22","barcode":"093624838741","label-info":[{"label":{"name":"SMB Music"}}]},
+{"id":"r2","date":"2025","barcode":"","label-info":[]}]}`
+)
+
+type mbRoute struct {
+	answer string
+	status int
+}
+
+func storeCatalogAt(t *testing.T, routes map[string]mbRoute, seen *[]string) *musicbrainz.StoreCatalog {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if seen != nil {
+			*seen = append(*seen, r.URL.Path+"?"+r.URL.RawQuery+" ua="+r.Header.Get("User-Agent"))
+		}
+		route, ok := routes[r.URL.Path]
+		if !ok {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"error":"Not Found"}`))
+			return
+		}
+		if route.status != 0 {
+			w.Header().Set("Retry-After", "1")
+			w.WriteHeader(route.status)
+		}
+		_, _ = w.Write([]byte(route.answer))
+	}))
+	t.Cleanup(srv.Close)
+	catalog, err := musicbrainz.NewStoreCatalog(contracttest.NewClient(srv.URL), storeUserAgent)
+	if err != nil {
+		t.Fatalf("NewStoreCatalog: %v", err)
+	}
+	return catalog
+}
+
+func TestStoreCatalog_KeepsTheRemoteCatalogContract(t *testing.T) {
+	contracttest.RemoteCatalogContract(t, func(t *testing.T) ports.RemoteCatalog {
+		return storeCatalogAt(t, map[string]mbRoute{"/ws/2/recording": {answer: `{"count":0,"recordings":[]}`}}, nil)
+	})
+}
+
+func TestNewStoreCatalog_RefusesAMissingClientOrUserAgent(t *testing.T) {
+	_, noClient := musicbrainz.NewStoreCatalog(nil, storeUserAgent)
+	_, noAgent := musicbrainz.NewStoreCatalog(&http.Client{}, "")
+
+	if !errors.Is(noClient, musicbrainz.ErrStoreClientRequired) || !errors.Is(noAgent, musicbrainz.ErrStoreUserAgentRequired) {
+		t.Errorf("errors = %v, %v; want a client and a user agent required", noClient, noAgent)
+	}
+}
+
+func TestStoreCatalog_ATrackIsSearchedByTitleAndArtistWithItsUserAgentAndEachRecordingIsACandidate(t *testing.T) {
+	var seen []string
+	catalog := storeCatalogAt(t, map[string]mbRoute{"/ws/2/recording": {answer: storeRecordingSearch}}, &seen)
+	wanted := store.Wanted{Key: store.Key{Kind: find.KindTrack, YouTube: "c-8abSPAPOU"}, Title: "back to friends", Artist: "sombr", Length: music.KnownTrackLength(200)}
+
+	got, err := catalog.RecordingCandidates(t.Context(), wanted)
+	if err != nil {
+		t.Fatalf("RecordingCandidates: %v", err)
+	}
+
+	if len(got) != 2 || got[0].MusicBrainz != storeBtfRecording || got[0].Title != "back to friends" || got[0].Artist != "sombr" || got[0].Length.WholeSeconds() != 199 || got[1].Length.Known() {
+		t.Errorf("RecordingCandidates = %+v, want both recordings, the first 199 s by sombr and the second without a length", got)
+	}
+	if len(seen) != 1 || !strings.Contains(seen[0], "query=recording%3A%22back+to+friends%22+AND+artist%3A%22sombr%22") || !strings.HasSuffix(seen[0], "ua="+storeUserAgent) {
+		t.Errorf("requests = %v, want one recording search by title and artist with the user agent", seen)
+	}
+}
+
+func TestStoreCatalog_ATrackWithNoArtistIsSearchedByItsTitleAlone(t *testing.T) {
+	var seen []string
+	catalog := storeCatalogAt(t, map[string]mbRoute{"/ws/2/recording": {answer: storeRecordingSearch}}, &seen)
+	track := store.Wanted{Key: store.Key{Kind: find.KindTrack, YouTube: "c-8abSPAPOU"}, Title: "back to friends", Length: music.KnownTrackLength(200)}
+
+	if _, err := catalog.RecordingCandidates(t.Context(), track); err != nil {
+		t.Fatalf("RecordingCandidates: %v", err)
+	}
+
+	if len(seen) != 1 || !strings.Contains(seen[0], "query=recording%3A%22back+to+friends%22 ua=") {
+		t.Errorf("requests = %v, want the track searched by its title with no empty artist term", seen)
+	}
+}
+
+func TestStoreCatalog_ARecordingsDetailsHoldItsISRCsYearRatingTagsCreditsAndComposers(t *testing.T) {
+	catalog := storeCatalogAt(t, map[string]mbRoute{"/ws/2/recording/" + storeBtfRecording: {answer: storeRecordingLookup}}, nil)
+
+	got, err := catalog.Recording(t.Context(), storeBtfRecording)
+	if err != nil {
+		t.Fatalf("Recording: %v", err)
+	}
+
+	tags := map[string]store.Tag{}
+	for _, tag := range got.Tags {
+		tags[tag.Name] = tag
+	}
+	if got.MusicBrainz != storeBtfRecording || got.Year != 2024 || !slices.Equal(got.ISRCs, []string{"USWB12404562"}) || got.Rating != (store.Rating{Value: 4.5, Votes: 2, Known: true}) {
+		t.Errorf("recording = %+v, want 2024, its ISRC and a 4.5 rating of 2 votes", got)
+	}
+	if len(tags) != 3 || !tags["indie pop"].Genre || tags["indie pop"].Votes != 3 || tags["sad"].Genre || !tags["alternative rock"].Genre {
+		t.Errorf("tags = %+v, want indie pop and alternative rock as genres and sad as a plain tag", got.Tags)
+	}
+	if len(got.Credits) != 1 || got.Credits[0] != (store.Credit{Artist: storeSombrArtist, Name: "sombr"}) {
+		t.Errorf("credits = %+v, want sombr", got.Credits)
+	}
+	if len(got.Composers) != 1 || got.Composers[0] != (store.Composer{Work: storeBtfWork, Artist: storeSombrArtist, Name: "Shane Boose"}) {
+		t.Errorf("composers = %+v, want only the composer of the work", got.Composers)
+	}
+}
+
+func TestStoreCatalog_EachReleaseOfAGroupHoldsItsYearBarcodeAndLabel(t *testing.T) {
+	var seen []string
+	catalog := storeCatalogAt(t, map[string]mbRoute{"/ws/2/release": {answer: storeReleaseBrowse}}, &seen)
+
+	got, err := catalog.Releases(t.Context(), storeIbkhGroup)
+
+	want := []store.Release{{Year: 2025, Barcode: "093624838741", Label: "SMB Music"}, {Year: 2025}}
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("Releases = %+v, %v; want %+v", got, err, want)
+	}
+	if len(seen) != 1 || !strings.Contains(seen[0], "release-group="+storeIbkhGroup) {
+		t.Errorf("requests = %v, want the releases browsed by release group", seen)
+	}
+}
+
+func TestStoreCatalog_AThrottledAnswerIsARefusalCarryingItsRetryAfter(t *testing.T) {
+	catalog := storeCatalogAt(t, map[string]mbRoute{"/ws/2/recording/" + storeBtfRecording: {status: http.StatusServiceUnavailable}}, nil)
+
+	_, err := catalog.Recording(t.Context(), storeBtfRecording)
+
+	var refused *store.RefusedError
+	if !errors.As(err, &refused) || refused.RetryAfter != time.Second {
+		t.Errorf("err = %v, want a refusal with a Retry-After of 1s", err)
+	}
+}
+
+func TestStoreCatalog_AServerErrorIsAnErrorButNotARefusal(t *testing.T) {
+	catalog := storeCatalogAt(t, map[string]mbRoute{"/ws/2/recording/" + storeBtfRecording: {status: http.StatusInternalServerError}}, nil)
+
+	_, err := catalog.Recording(t.Context(), storeBtfRecording)
+
+	var refused *store.RefusedError
+	if err == nil || errors.As(err, &refused) || errors.Is(err, store.ErrBusy) {
+		t.Errorf("err = %v, want a plain error", err)
+	}
+}
+
+type pacerSays struct{ err error }
+
+func (p pacerSays) RoundTrip(*http.Request) (*http.Response, error) { return nil, p.err }
+
+func TestStoreCatalog_APacerWithNoSpareCapacityIsBusyAndAHaltedLaneIsARefusal(t *testing.T) {
+	busyCatalog, err := musicbrainz.NewStoreCatalog(&http.Client{Transport: pacerSays{fmt.Errorf("pace: %w", outbound.ErrNoSpareCapacity)}}, storeUserAgent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	haltedCatalog, err := musicbrainz.NewStoreCatalog(&http.Client{Transport: pacerSays{fmt.Errorf("pace: %w", outbound.ErrBackgroundHalted)}}, storeUserAgent)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, busy := busyCatalog.Recording(t.Context(), storeBtfRecording)
+	_, halted := haltedCatalog.Recording(t.Context(), storeBtfRecording)
+
+	var refused *store.RefusedError
+	if !errors.Is(busy, store.ErrBusy) || !errors.As(halted, &refused) {
+		t.Errorf("errors = %v and %v, want busy and a refusal", busy, halted)
+	}
+}

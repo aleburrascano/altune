@@ -11,12 +11,13 @@ import { API_BASE, httpSearchPorts } from '@testing/searchFakes';
 import { describe, expect, it } from 'vitest';
 
 const STATUS_OK = 200;
-const SOURCE = { provider: 'deezer', externalId: '1' };
-const DURATION_S = 215;
-const SLASHED_SOURCE = { provider: 'deezer', externalId: 'a/1' };
+const CHANNEL = 'UCr_iyUANcn9OX_yy9piYoLw';
+const SOURCE = { provider: 'youtube', externalId: CHANNEL };
+const RAIL = 20;
+const COUNT = 41;
 
 describe('an unreleased version', () => {
-  it('reads where it can be opened and heard, and its own length and date', async () => {
+  it('reads where it can be opened and heard', async () => {
     const version = unreleasedVersionFactory.build({
       title: 'Demo',
       open_url: 'https://host.example/demo',
@@ -25,7 +26,6 @@ describe('an unreleased version', () => {
         { provider: 'youtube', external_id: 'y1', url: 'https://youtube.example/y1' },
         { provider: 'youtube', external_id: 'y2', url: 'ftp://nope' },
       ],
-      extras: { duration: DURATION_S, release_date: '2026-12-24' },
     });
     const { detail } = httpSearchPorts([
       jsonReply(
@@ -36,14 +36,12 @@ describe('an unreleased version', () => {
       ),
     ]);
 
-    const list = await detail.artistUnreleased(SOURCE, 'Ada', '');
+    const list = await detail.artistUnreleased(SOURCE, '', null);
 
     expect(list.items[0]?.versions[0]).toMatchObject({
       openUrl: 'https://host.example/demo',
       openHost: 'host.example',
       audioLinks: [{ provider: 'youtube', url: 'https://youtube.example/y1' }],
-      durationSeconds: DURATION_S,
-      releaseDate: '2026-12-24',
     });
   });
 
@@ -63,23 +61,9 @@ describe('an unreleased version', () => {
       ),
     ]);
 
-    const list = await detail.artistUnreleased(SOURCE, 'Ada', '');
+    const list = await detail.artistUnreleased(SOURCE, '', null);
 
     expect(list.items[0]?.versions[0]).toMatchObject({ openUrl: null, audioLinks: [] });
-  });
-
-  it('reads no length or date for a version sent without its extras', async () => {
-    const version = { ...unreleasedVersionFactory.build(), extras: undefined };
-    const { detail } = httpSearchPorts([
-      jsonReply(STATUS_OK, {
-        ...unreleasedResponseFactory.build(),
-        items: [{ ...unreleasedItemFactory.build(), versions: [version] }],
-      }),
-    ]);
-
-    const list = await detail.artistUnreleased(SOURCE, 'Ada', '');
-
-    expect(list.items[0]?.versions[0]).toMatchObject({ durationSeconds: null, releaseDate: null });
   });
 });
 
@@ -92,14 +76,17 @@ describe('an unreleased track found by a search', () => {
       cover_url: 'https://img.example/u9.jpg',
       genius_url: 'https://genius.example/u9',
       has_media: true,
-      extras: { owned_track_id: 'lib-9', owned_acquisition_status: 'pending' },
+      release_date: '1996-05',
+      owned: { track_id: 'lib-9', status: 'pending' },
       audio_links: [{ provider: 'youtube', external_id: 'y1', url: 'https://youtube.example/y1' }],
     });
     const { search } = httpSearchPorts([
       jsonReply(STATUS_OK, unreleasedSearchResponseFactory.build({ items: [item] })),
     ]);
 
-    const found = await search.searchUnreleased('night');
+    const found = await search
+      .searchUnreleased('night')
+      .catch((error: unknown) => expect.fail(`the search was refused: ${String(error)}`));
 
     expect(found).toEqual([
       expect.objectContaining({
@@ -110,6 +97,7 @@ describe('an unreleased track found by a search', () => {
         coverUrl: 'https://img.example/u9.jpg',
         geniusUrl: 'https://genius.example/u9',
         hasMedia: true,
+        releaseDate: '1996-05',
         ownedTrackId: 'lib-9',
         ownedStatus: 'pending',
         audioLinks: [{ provider: 'youtube', externalId: 'y1' }],
@@ -186,24 +174,24 @@ describe('an unreleased track found by a search', () => {
     ]);
 
     const failure = await detail
-      .artistUnreleased(SOURCE, 'Ada', '')
+      .artistUnreleased(SOURCE, '', null)
       .catch((error: unknown) => error);
 
     expect(failure).toBeInstanceOf(ContractError);
     expect(failure).toMatchObject({ at: 'unreleased.items' });
   });
 
-  it('has no artist name when the server sent a null artist', async () => {
-    const { search } = httpSearchPorts([
-      jsonReply(STATUS_OK, {
-        ...unreleasedSearchResponseFactory.build(),
-        items: [{ ...unreleasedSearchItemFactory.build(), artist: null }],
-      }),
+  it('refuses an artist reply without a count, naming the field', async () => {
+    const { detail } = httpSearchPorts([
+      jsonReply(STATUS_OK, { ...unreleasedResponseFactory.build(), count: undefined }),
     ]);
 
-    const [found] = await search.searchUnreleased('night');
+    const failure = await detail
+      .artistUnreleased(SOURCE, '', null)
+      .catch((error: unknown) => error);
 
-    expect(found?.artistName).toBeNull();
+    expect(failure).toBeInstanceOf(ContractError);
+    expect(failure).toMatchObject({ at: 'unreleased.count' });
   });
 
   it('has no artist name or owned copy when the server sent none', async () => {
@@ -214,7 +202,7 @@ describe('an unreleased track found by a search', () => {
       ),
     ]);
 
-    const list = await detail.artistUnreleased(SOURCE, 'Ada', '');
+    const list = await detail.artistUnreleased(SOURCE, '', null);
 
     expect(list.items[0]).toMatchObject({
       artistName: null,
@@ -237,7 +225,7 @@ describe('what the unreleased calls ask the server', () => {
 
     const found = await search.searchUnreleased('lost demo');
 
-    expect(script.requests[0]?.url).toBe(`${API_BASE}/v1/discovery/unreleased/search?q=lost+demo`);
+    expect(script.requests[0]?.url).toBe(`${API_BASE}/v1/search/unreleased?q=lost+demo`);
     expect(found.map((track) => [track.title, track.artistName])).toEqual([
       ['Lost Demo', 'Ada Artist'],
     ]);
@@ -251,7 +239,7 @@ describe('what the unreleased calls ask the server', () => {
     expect(await search.searchUnreleased('x')).toEqual([]);
   });
 
-  it('asks the artist unreleased list for a filter only when there is one, and reads versions', async () => {
+  it('asks the channel for a limit and a filter only when there is one, and reads the count and versions', async () => {
     const item = unreleasedItemFactory.build({
       quality: 'high',
       versions: [
@@ -260,25 +248,37 @@ describe('what the unreleased calls ask the server', () => {
       ],
     });
     const { script, detail } = httpSearchPorts([
-      jsonReply(STATUS_OK, unreleasedResponseFactory.build({ items: [item] })),
+      jsonReply(STATUS_OK, unreleasedResponseFactory.build({ items: [item], count: COUNT })),
       jsonReply(STATUS_OK, unreleasedResponseFactory.build({ pending: true })),
     ]);
 
-    const filtered = await detail.artistUnreleased(SLASHED_SOURCE, 'Ada', 'lost');
-    await detail.artistUnreleased(SLASHED_SOURCE, 'Ada', '');
+    const rail = await detail.artistUnreleased(SOURCE, '', RAIL);
+    await detail.artistUnreleased(SOURCE, 'lost', null);
 
     expect(script.requests[0]?.url).toBe(
-      `${API_BASE}/v1/discovery/artists/deezer/a%2F1/unreleased?name=Ada&q=lost`,
+      `${API_BASE}/v1/search/artists/${CHANNEL}/unreleased?limit=20`,
     );
     expect(script.requests[1]?.url).toBe(
-      `${API_BASE}/v1/discovery/artists/deezer/a%2F1/unreleased?name=Ada`,
+      `${API_BASE}/v1/search/artists/${CHANNEL}/unreleased?q=lost`,
     );
-    expect(filtered.items[0]).toMatchObject({
+    expect(rail.count).toBe(COUNT);
+    expect(rail.items[0]).toMatchObject({
       quality: 'high',
       versions: [
         { title: 'Demo', label: 'Early demo', quality: 'low' },
         { title: 'Final', label: null, quality: null },
       ],
     });
+  });
+
+  it('asks nothing for an artist that is not a YouTube channel', async () => {
+    const { script, detail } = httpSearchPorts([
+      jsonReply(STATUS_OK, unreleasedResponseFactory.build()),
+    ]);
+
+    const list = await detail.artistUnreleased({ provider: 'deezer', externalId: '1' }, '', RAIL);
+
+    expect(script.requests).toEqual([]);
+    expect(list).toEqual({ items: [], count: 0, pending: false });
   });
 });

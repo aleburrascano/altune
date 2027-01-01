@@ -31,17 +31,6 @@ extension WireMapping {
         }
     }
 
-    static func confidence(_ wire: Wire.ConfidenceName) -> Confidence {
-        switch wire {
-        case .low:
-            return .low
-        case .medium:
-            return .medium
-        case .high:
-            return .high
-        }
-    }
-
     static func name(_ kind: HitKind) -> Wire.ResultKindName {
         switch kind {
         case .track:

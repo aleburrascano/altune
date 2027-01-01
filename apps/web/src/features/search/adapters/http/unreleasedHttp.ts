@@ -1,4 +1,4 @@
-import { optionalFields, ownedStatusOf, parseLinks } from '@features/search/adapters/http/readers';
+import { parseLinks, parseOwned } from '@features/search/adapters/http/readers';
 import type { HitSource } from '@features/search/core/hit';
 import { isKnownProvider } from '@features/search/core/providers';
 import type {
@@ -12,8 +12,7 @@ import {
   flagOf,
   flagOrNull,
   listOf,
-  listOrNone,
-  numberOrNull,
+  numberOf,
   route,
   textOf,
   textOrNull,
@@ -22,7 +21,6 @@ import { webUrlOrNull } from '@shared/ui';
 
 function parseVersion(value: unknown, at: string): UnreleasedVersion {
   const fields = fieldsOf(value, at);
-  const extras = optionalFields(fields.extras, `${at}.extras`);
   return {
     title: textOf(fields.title, `${at}.title`),
     label: textOrNull(fields.label, `${at}.label`),
@@ -30,14 +28,7 @@ function parseVersion(value: unknown, at: string): UnreleasedVersion {
     openUrl: webUrlOrNull(textOrNull(fields.open_url, `${at}.open_url`)),
     openHost: textOrNull(fields.open_host, `${at}.open_host`),
     audioLinks: parseLinks(fields.audio_links, `${at}.audio_links`),
-    durationSeconds: numberOrNull(extras.duration, `${at}.extras.duration`),
-    releaseDate: textOrNull(extras.release_date, `${at}.extras.release_date`),
   };
-}
-
-function artistNameOf(value: unknown, at: string): string | null {
-  if (value === undefined || value === null) return null;
-  return textOf(fieldsOf(value, at).name, `${at}.name`);
 }
 
 function parseAudioLink(value: unknown, at: string): HitSource | null {
@@ -55,21 +46,21 @@ function parseAudioLinks(value: unknown, at: string): readonly HitSource[] {
 
 function parseUnreleasedHit(value: unknown, at: string): UnreleasedHit {
   const fields = fieldsOf(value, at);
-  const extras = optionalFields(fields.extras, `${at}.extras`);
+  const owned = parseOwned(fields.owned, `${at}.owned`);
   return {
     geniusUrl: webUrlOrNull(textOrNull(fields.genius_url, `${at}.genius_url`)),
     hasMedia: flagOrNull(fields.has_media, `${at}.has_media`),
     bestVersionTitle: textOrNull(fields.best_version_title, `${at}.best_version_title`),
     audioLinks: parseAudioLinks(fields.audio_links, `${at}.audio_links`),
-    ownedTrackId: textOrNull(extras.owned_track_id, `${at}.extras.owned_track_id`),
-    ownedStatus: ownedStatusOf(extras, `${at}.extras`),
+    ownedTrackId: owned?.trackId ?? null,
+    ownedStatus: owned?.status ?? null,
     identityKey: textOf(fields.identity_key, `${at}.identity_key`),
     title: textOf(fields.title, `${at}.title`),
-    artistName: artistNameOf(fields.artist, `${at}.artist`),
+    artistName: textOrNull(fields.artist_name, `${at}.artist_name`),
     coverUrl: webUrlOrNull(textOrNull(fields.cover_url, `${at}.cover_url`)),
     releaseDate: textOrNull(fields.release_date, `${at}.release_date`),
     quality: textOrNull(fields.quality, `${at}.quality`),
-    versions: listOrNone(fields.versions, `${at}.versions`, parseVersion),
+    versions: listOf(fields.versions, `${at}.versions`, parseVersion),
     openUrl: webUrlOrNull(textOrNull(fields.open_url, `${at}.open_url`)),
     openHost: textOrNull(fields.open_host, `${at}.open_host`),
     offStreaming: flagOf(fields.off_streaming, `${at}.off_streaming`),
@@ -85,35 +76,39 @@ function parseUnreleasedList(value: unknown): UnreleasedList {
   const fields = fieldsOf(value, 'unreleased');
   return {
     items: listOf(fields.items, 'unreleased.items', parseUnreleasedHit),
+    count: numberOf(fields.count, 'unreleased.count'),
     pending: flagOf(fields.pending, 'unreleased.pending'),
   };
 }
+
+const CHANNEL_PROVIDER = 'youtube';
+
+const NO_UNRELEASED: UnreleasedList = { items: [], count: 0, pending: false };
 
 export async function searchUnreleased(
   client: ApiClient,
   q: string,
   signal: AbortSignal | undefined,
 ): Promise<readonly UnreleasedHit[]> {
-  return parseUnreleasedSearch(
-    await client.get(route('/v1/discovery/unreleased/search'), { q }, signal),
-  );
+  return parseUnreleasedSearch(await client.get(route('/v1/search/unreleased'), { q }, signal));
 }
 
 export interface ArtistUnreleasedRequest {
   readonly source: HitSource;
-  readonly artistName: string;
   readonly q: string;
+  readonly limit: number | null;
 }
 
 export async function artistUnreleased(
   client: ApiClient,
-  { source, artistName, q }: ArtistUnreleasedRequest,
+  { source, q, limit }: ArtistUnreleasedRequest,
   signal: AbortSignal | undefined,
 ): Promise<UnreleasedList> {
+  if (source.provider !== CHANNEL_PROVIDER) return NO_UNRELEASED;
   return parseUnreleasedList(
     await client.get(
-      route('/v1/discovery/artists/{provider}/{externalId}/unreleased', source),
-      { name: artistName, q: q === '' ? undefined : q },
+      route('/v1/search/artists/{channel}/unreleased', { channel: source.externalId }),
+      { q: q === '' ? undefined : q, limit: limit ?? undefined },
       signal,
     ),
   );

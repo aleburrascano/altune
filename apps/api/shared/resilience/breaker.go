@@ -8,12 +8,12 @@ import (
 	"time"
 )
 
-type CircuitState int
+type circuitState int
 
 const (
-	CircuitClosed CircuitState = iota
-	CircuitOpen
-	CircuitHalfOpen
+	circuitClosed circuitState = iota
+	circuitOpen
+	circuitHalfOpen
 )
 
 type kind int
@@ -44,16 +44,10 @@ type CircuitAdmission struct {
 	probeSeq   uint64
 }
 
-type CircuitSnapshot struct {
-	State    CircuitState
-	Failures int
-	Probing  bool
-}
-
 type CircuitBreaker struct {
 	mu             sync.Mutex
 	cfg            CircuitBreakerConfig
-	state          CircuitState
+	state          circuitState
 	failures       int
 	lastFailedAt   time.Time
 	generation     uint64
@@ -85,14 +79,14 @@ func (b *CircuitBreaker) Allow(ctx context.Context) (CircuitAdmission, bool) {
 	defer b.mu.Unlock()
 
 	switch b.state {
-	case CircuitOpen:
+	case circuitOpen:
 		if b.cfg.Now().Sub(b.lastFailedAt) <= b.cfg.OpenFor {
 			return CircuitAdmission{}, false
 		}
-		b.state = CircuitHalfOpen
+		b.state = circuitHalfOpen
 		b.notify(ctx, CircuitChange{Kind: CircuitProbing})
 		return b.admitProbe(), true
-	case CircuitHalfOpen:
+	case circuitHalfOpen:
 		if b.probing && b.cfg.Now().Sub(b.probeStartedAt) <= b.cfg.ProbeLease {
 			return CircuitAdmission{}, false
 		}
@@ -100,7 +94,7 @@ func (b *CircuitBreaker) Allow(ctx context.Context) (CircuitAdmission, bool) {
 			b.notify(ctx, CircuitChange{Kind: ProbeLeaseExpired})
 		}
 		return b.admitProbe(), true
-	case CircuitClosed:
+	case circuitClosed:
 		return CircuitAdmission{generation: b.generation}, true
 	}
 	return CircuitAdmission{generation: b.generation}, true
@@ -114,16 +108,16 @@ func (b *CircuitBreaker) Success(ctx context.Context, adm CircuitAdmission) {
 		b.recoverFromProbe(ctx, adm)
 		return
 	}
-	if b.state == CircuitClosed && adm.generation == b.generation {
+	if b.state == circuitClosed && adm.generation == b.generation {
 		b.failures = 0
 	}
 }
 
 func (b *CircuitBreaker) recoverFromProbe(ctx context.Context, adm CircuitAdmission) {
-	if b.state != CircuitHalfOpen || adm.probeSeq != b.probeSeq {
+	if b.state != circuitHalfOpen || adm.probeSeq != b.probeSeq {
 		return
 	}
-	b.state = CircuitClosed
+	b.state = circuitClosed
 	b.failures = 0
 	b.probing = false
 	b.notify(ctx, CircuitChange{Kind: CircuitRecovered})
@@ -138,10 +132,10 @@ func (b *CircuitBreaker) Failure(ctx context.Context, adm CircuitAdmission) {
 	if adm.probe && adm.probeSeq == b.probeSeq {
 		b.probing = false
 	}
-	if b.state == CircuitOpen || (b.state != CircuitHalfOpen && b.failures < b.cfg.Threshold) {
+	if b.state == circuitOpen || (b.state != circuitHalfOpen && b.failures < b.cfg.Threshold) {
 		return
 	}
-	b.state = CircuitOpen
+	b.state = circuitOpen
 	b.generation++
 	b.notify(ctx, CircuitChange{Kind: CircuitTripped, Failures: b.failures})
 }
@@ -156,20 +150,6 @@ func (b *CircuitBreaker) Release(adm CircuitAdmission) {
 	if adm.probeSeq == b.probeSeq {
 		b.probing = false
 	}
-}
-
-func (b *CircuitBreaker) State() CircuitState {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-
-	return b.state
-}
-
-func (b *CircuitBreaker) Snapshot() CircuitSnapshot {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-
-	return CircuitSnapshot{State: b.state, Failures: b.failures, Probing: b.probing}
 }
 
 func (b *CircuitBreaker) admitProbe() CircuitAdmission {

@@ -14,20 +14,15 @@ import (
 	"time"
 )
 
-const discoTrendCapacity = 120
-
 const (
-	domainQualityBucketID  = "domainquality"
-	seriesDiscoSuccessRate = "disco_success_rate"
-	seriesEvalScore        = "eval_score"
-	seriesAcquisitionRate  = "acquisition_rate"
+	domainQualityBucketID = "domainquality"
+	seriesEvalScore       = "eval_score"
+	seriesAcquisitionRate = "acquisition_rate"
 )
 
 const (
-	warnSuspectRate     = 0.2
-	criticalSuspectRate = 0.5
-	warnAcqRate         = 0.9
-	criticalAcqRate     = 0.7
+	warnAcqRate     = 0.9
+	criticalAcqRate = 0.7
 )
 
 const evalFreshness = 12 * time.Hour
@@ -44,7 +39,7 @@ const (
 	acqSampleCapacity = 300
 )
 
-const domainQualitySources = 4
+const domainQualitySources = 3
 
 var errDomainQualityUnconfigured = errors.New("domainquality: go-api not configured")
 
@@ -53,7 +48,6 @@ var ErrDomainQualityBothDown = errors.New("domainquality: eval and acquisition b
 type reader interface {
 	AdminEval(ctx context.Context) (core.EvalStatus, error)
 	AdminAcquisition(ctx context.Context) (core.AcquisitionStatus, error)
-	AdminDiscographyQuality(ctx context.Context) (core.DiscographyQuality, error)
 }
 
 type sloReader interface {
@@ -62,29 +56,25 @@ type sloReader interface {
 
 type DomainQualityBucket struct {
 	core.Inert
-	reader     reader
-	sloReader  sloReader
-	readsSLOs  bool
-	discoTrend core.Store
-	series     core.Series
+	reader    reader
+	sloReader sloReader
+	readsSLOs bool
+	series    core.Series
 
 	now clock.Func
 
-	mu          sync.RWMutex
-	lastEval    *core.EvalStatus
-	evalStale   bool
-	evalReason  string
-	lastAcq     *core.AcquisitionStatus
-	acqStale    bool
-	acqReason   string
-	acqSamples  []acqSample
-	lastDisco   *core.DiscographyQuality
-	discoStale  bool
-	discoReason string
-	lastSLOs    *core.SLOReport
-	sloStale    bool
-	sloReason   string
-	updated     time.Time
+	mu         sync.RWMutex
+	lastEval   *core.EvalStatus
+	evalStale  bool
+	evalReason string
+	lastAcq    *core.AcquisitionStatus
+	acqStale   bool
+	acqReason  string
+	acqSamples []acqSample
+	lastSLOs   *core.SLOReport
+	sloStale   bool
+	sloReason  string
+	updated    time.Time
 }
 
 type DomainQualityDeps struct {
@@ -99,12 +89,11 @@ func NewDomainQualityBucket(deps DomainQualityDeps) *DomainQualityBucket {
 		rd = deps.Reader
 	}
 	return &DomainQualityBucket{
-		reader:     rd,
-		sloReader:  deps.SLOs,
-		readsSLOs:  deps.SLOs != nil,
-		discoTrend: core.NewRingStore(discoTrendCapacity),
-		series:     core.DiscardSeries{},
-		now:        deps.Now,
+		reader:    rd,
+		sloReader: deps.SLOs,
+		readsSLOs: deps.SLOs != nil,
+		series:    core.DiscardSeries{},
+		now:       deps.Now,
 	}
 }
 
@@ -123,7 +112,7 @@ func (b *DomainQualityBucket) UseSeries(s core.Series) {
 }
 
 func (b *DomainQualityBucket) KeySeries() string {
-	return seriesDiscoSuccessRate
+	return seriesAcquisitionRate
 }
 
 func (b *DomainQualityBucket) Collect(ctx context.Context) ([]core.Signal, error) {
@@ -135,12 +124,6 @@ func (b *DomainQualityBucket) Collect(ctx context.Context) ([]core.Signal, error
 	})
 	group.Go(ctx, func() {
 		acqErr = b.guarded(ctx, "acquisition", "GET /observe/acquisition", b.markAcqStale, func() error { return b.collectAcq(ctx) })
-	})
-	group.Go(ctx, func() {
-		_ = b.guarded(ctx, "discography", "GET /observe/quality/discography", b.markDiscoStale, func() error {
-			b.collectDisco(ctx)
-			return nil
-		})
 	})
 	group.Go(ctx, func() {
 		_ = b.guarded(ctx, "slos", "GET /observe/slos", b.markSLOsStale, func() error {
@@ -196,19 +179,6 @@ func (b *DomainQualityBucket) collectAcq(ctx context.Context) error {
 	return nil
 }
 
-func (b *DomainQualityBucket) collectDisco(ctx context.Context) {
-	readCtx, cancel := context.WithTimeout(ctx, perReadTimeout(ctx, b.now))
-	defer cancel()
-	disco, err := b.reader.AdminDiscographyQuality(readCtx)
-	if err != nil {
-		everMirrored := b.markDiscoStale(err)
-		b.logSourceUnreachable(ctx, "discography", "GET /observe/quality/discography", everMirrored, err)
-		return
-	}
-	b.recordDisco(disco)
-	b.recordDiscoTrend(ctx, disco)
-}
-
 func (b *DomainQualityBucket) collectSLOs(ctx context.Context) {
 	if !b.readsSLOs {
 		return
@@ -257,9 +227,6 @@ type DomainQualityData struct {
 	Acquisition  *core.AcquisitionStatus
 	AcqStale     bool
 	AcqWindow    *AcqWindow
-	Discography  *core.DiscographyQuality
-	DiscoStale   bool
-	DiscoTrend   []core.Signal
 	SLOs         []core.SLOStatus
 	SLOStale     bool
 	SLOEvaluated bool
@@ -277,19 +244,18 @@ func (b *DomainQualityBucket) Snapshot() core.Snapshot {
 	b.mu.RLock()
 	eval, evalStale, evalReason := b.lastEval, b.evalStale, b.evalReason
 	acq, acqStale, acqReason := b.lastAcq, b.acqStale, b.acqReason
-	disco, discoStale, discoReason := b.lastDisco, b.discoStale, b.discoReason
 	sloReport, sloStale, sloReason := b.lastSLOs, b.sloStale, b.sloReason
 	updated := b.updated
 	acqWindow := b.acqWindowRate(now)
 	b.mu.RUnlock()
 
 	evalAgeStale := eval != nil && eval.StaleByAge(now, evalFreshness)
-	severity, headline := domainHealth(eval, acqWindow, disco)
+	severity, headline := domainHealth(eval, acqWindow)
 	return core.Snapshot{
 		ID:        b.Meta().ID,
 		Title:     b.Meta().Title,
 		State:     domainState(eval, evalStale, acq, acqStale),
-		Reason:    firstNonEmptyReason(evalReason, acqReason, discoReason, sloReason),
+		Reason:    firstNonEmptyReason(evalReason, acqReason, sloReason),
 		Severity:  severity,
 		Headline:  headline,
 		UpdatedAt: updated,
@@ -300,9 +266,6 @@ func (b *DomainQualityBucket) Snapshot() core.Snapshot {
 			Acquisition:  acq,
 			AcqStale:     acqStale,
 			AcqWindow:    acqWindow,
-			Discography:  disco,
-			DiscoStale:   discoStale,
-			DiscoTrend:   b.discoTrend.Snapshot(),
 			SLOs:         sloStatuses(sloReport),
 			SLOStale:     sloStale,
 			SLOEvaluated: sloReport != nil && sloReport.Evaluating,
@@ -373,8 +336,8 @@ func firstNonEmptyReason(reasons ...string) string {
 	return ""
 }
 
-func domainHealth(eval *core.EvalStatus, acqWindow *AcqWindow, disco *core.DiscographyQuality) (core.Severity, string) {
-	worst := worstGrade(suspectGrade(disco), acquisitionGrade(acqWindow), evalGrade(eval))
+func domainHealth(eval *core.EvalStatus, acqWindow *AcqWindow) (core.Severity, string) {
+	worst := worstGrade(acquisitionGrade(acqWindow), evalGrade(eval))
 	return worst.severity, worst.headline
 }
 
@@ -395,21 +358,6 @@ func worstGrade(grades ...grade) grade {
 		}
 	}
 	return worst
-}
-
-func suspectGrade(d *core.DiscographyQuality) grade {
-	if d == nil {
-		return grade{}
-	}
-	headline := fmt.Sprintf("suspect rate %.0f%%", d.SuspectRate*100)
-	switch {
-	case d.SuspectRate >= criticalSuspectRate:
-		return grade{core.SeverityCritical, headline}
-	case d.SuspectRate >= warnSuspectRate:
-		return grade{core.SeverityWarn, headline}
-	default:
-		return grade{core.SeverityOK, headline}
-	}
 }
 
 func acquisitionGrade(w *AcqWindow) grade {
@@ -475,29 +423,6 @@ func (b *DomainQualityBucket) appendAcqSample(a core.AcquisitionStatus) {
 	}
 }
 
-func (b *DomainQualityBucket) recordDisco(d core.DiscographyQuality) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	b.lastDisco = &d
-	b.discoStale = false
-	b.discoReason = ""
-}
-
-func (b *DomainQualityBucket) recordDiscoTrend(ctx context.Context, d core.DiscographyQuality) {
-	if sig, ok := discoTrendSignal(d, b.now); ok {
-		b.discoTrend.Add(sig)
-	}
-	b.series.Record(ctx, domainQualityBucketID, seriesDiscoSuccessRate, core.Point{At: b.now(), Value: 1 - d.SuspectRate})
-}
-
-func (b *DomainQualityBucket) markDiscoStale(err error) (everMirrored bool) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	b.discoStale = true
-	b.discoReason = core.Classify(err)
-	return b.lastDisco != nil
-}
-
 func (b *DomainQualityBucket) markEvalStale(err error) (everMirrored bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -523,41 +448,6 @@ func (b *DomainQualityBucket) logSourceUnreachable(ctx context.Context, source, 
 	)
 }
 
-func discoTrendSignal(d core.DiscographyQuality, now clock.Func) (core.Signal, bool) {
-	var (
-		best   core.DiscographyCase
-		bestR  float64
-		found  bool
-		at     = now.UTC()
-		latest time.Time
-	)
-	for _, c := range d.Cases {
-		if c.Releases <= 0 {
-			continue
-		}
-		ratio := float64(c.SingleProviderUnidentified) / float64(c.Releases)
-		if !found || ratio > bestR {
-			best, bestR, found = c, ratio, true
-		}
-		if c.LastSeen.After(latest) {
-			latest = c.LastSeen
-		}
-	}
-	if !found {
-		return core.Signal{}, false
-	}
-	if !latest.IsZero() {
-		at = latest
-	}
-	label := best.Artist
-	if label == "" {
-		label = best.ArtistRef
-	}
-	text := fmt.Sprintf("top no-id suspects %.0f%% — %s (%d/%d single-provider, %d without a shared id)",
-		bestR*100, label, best.SingleProvider, best.Releases, best.SingleProviderUnidentified)
-	return core.Signal{At: at, Kind: "discography", Text: text}, true
-}
-
 type domainQualityNullReader struct{}
 
 func (domainQualityNullReader) AdminEval(context.Context) (core.EvalStatus, error) {
@@ -566,10 +456,6 @@ func (domainQualityNullReader) AdminEval(context.Context) (core.EvalStatus, erro
 
 func (domainQualityNullReader) AdminAcquisition(context.Context) (core.AcquisitionStatus, error) {
 	return core.AcquisitionStatus{}, &core.SourceDownError{Op: "GET /observe/acquisition", Err: errDomainQualityUnconfigured}
-}
-
-func (domainQualityNullReader) AdminDiscographyQuality(context.Context) (core.DiscographyQuality, error) {
-	return core.DiscographyQuality{}, &core.SourceDownError{Op: "GET /observe/quality/discography", Err: errDomainQualityUnconfigured}
 }
 
 func (DomainQualityData) IsBucketData() {}

@@ -40,7 +40,7 @@ private struct AlbumBody: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing._2xl) {
             DetailHeader(
                 title: hit.title,
-                line: hit.line(enrichment: model.enrichment.enrichment),
+                line: hit.line,
                 imageURL: hit.imageURL
             ) {
                 if let note = hit.libraryCountText {
@@ -57,9 +57,7 @@ private struct AlbumBody: View {
                 emptyText: Strings.Search.Album.Tracks.empty,
                 actions: model.rows,
                 savesDisabled: model.saver.isSaving,
-                retryAction: .albumDetailListRetry,
-                settles: .albumTracks,
-                onRetry: { Task { await model.tracks?.load() } }
+                settles: .albumTracks
             )
             LibraryTracksSection(library: model.library.tracks)
         }

@@ -3,7 +3,7 @@ package fansheets_test
 import (
 	"altune/api/platform/outbound"
 	"altune/api/search/internal/adapters/fansheets"
-	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/unreleased"
 	"altune/api/search/internal/ports"
 	"altune/api/shared/logging"
 	"context"
@@ -120,8 +120,8 @@ func (s *sheetsServer) httpClient() *http.Client {
 }
 
 func (s *sheetsServer) client(t *testing.T, cache *fakeIndexCache) interface {
-	ArtistSongs(context.Context, string) ([]core.UnreleasedSong, error)
-	Artists(context.Context) ([]string, error)
+	ArtistSongs(context.Context, string) ([]unreleased.UnreleasedSong, error)
+	SheetSongs(context.Context, string) ([]unreleased.Song, bool, error)
 } {
 	t.Helper()
 	if cache == nil {
@@ -142,7 +142,7 @@ func newTrackersClient(t *testing.T, httpClient *http.Client, index ports.Tracke
 func TestNewClient_RefusesAMissingIndexCache(t *testing.T) {
 	client, err := fansheets.NewClient((&http.Client{}), testKey, "hub", nil)
 
-	if client != nil || !errors.Is(err, core.ErrTrackerSheetCollaboratorRequired) {
+	if client != nil || !errors.Is(err, fansheets.ErrTrackerSheetCollaboratorRequired) {
 		t.Fatalf("got (%v, %v), want a refusal wrapping fansheets.ErrCollaboratorRequired", client, err)
 	}
 }
@@ -267,8 +267,8 @@ func TestClient_ABrokenHubBodyIsAnError(t *testing.T) {
 	if _, err := srv.client(t, &fakeIndexCache{}).ArtistSongs(t.Context(), "Ken Carson"); err == nil {
 		t.Error("a malformed hub body must surface as an error")
 	}
-	if _, err := srv.client(t, nil).Artists(t.Context()); err == nil {
-		t.Error("a malformed hub body must fail Artists too")
+	if _, _, err := srv.client(t, nil).SheetSongs(t.Context(), "Ken Carson"); err == nil {
+		t.Error("a malformed hub body must fail SheetSongs too")
 	}
 }
 
@@ -313,8 +313,54 @@ func TestClient_KeepsTheUnreleasedSongsWhenTheReleasedTabFails(t *testing.T) {
 	srv := newSheetsServer(t, readFixture(t, "hub_artists.json"), readFixture(t, "ken_carson_unreleased.json"))
 	srv.released, srv.releasedCode = []byte(`{}`), http.StatusInternalServerError
 	songs, err := srv.client(t, nil).ArtistSongs(t.Context(), "Ken Carson")
-	if !errors.Is(err, core.ErrTrackerPartial) || len(songs) != 4 {
+	if !errors.Is(err, unreleased.ErrTrackerPartial) || len(songs) != 4 {
 		t.Errorf("ArtistSongs = %d songs, err %v; want the 4 unreleased songs and a partial error", len(songs), err)
+	}
+}
+
+func sheetClient(t *testing.T, srv *sheetsServer) *fansheets.Client {
+	t.Helper()
+	return newTrackersClient(t, srv.httpClient(), fansheets.NoIndexCache{})
+}
+
+func TestClient_SheetSongsGivesEachBaseTitleWithItsVersionsFromTheSheet(t *testing.T) {
+	srv := newSheetsServer(t, readFixture(t, "hub_artists.json"), readFixture(t, "ken_carson_unreleased.json"))
+	srv.released, srv.releasedCode = offStreamingSheet(t), http.StatusOK
+
+	songs, complete, err := sheetClient(t, srv).SheetSongs(t.Context(), "Ken Carson")
+	if err != nil || !complete || len(songs) != 5 {
+		t.Fatalf("SheetSongs = %d songs complete %v, %v; want 5 songs, complete", len(songs), complete, err)
+	}
+
+	dream := songs[0]
+	if dream.Title != "Dream" || !dream.Sheet || dream.Genius != 0 || dream.Quality != "High Quality" || len(dream.Versions) == 0 ||
+		dream.AudioLinks[0].URL != "https://pixeldrain.com/u/ozSpSjn7" || !dream.HasMedia {
+		t.Errorf("Dream = %+v, want the sheet's song with its best version's link and quality", dream)
+	}
+	if last := songs[4]; last.Title != "Do You Want" || !last.OffStreaming || songs[0].OffStreaming {
+		t.Errorf("songs = %+v, want only Do You Want off streaming", songs)
+	}
+}
+
+func TestClient_SheetSongsOfAFailedReleasedTabAreKeptAsPartial(t *testing.T) {
+	srv := newSheetsServer(t, readFixture(t, "hub_artists.json"), readFixture(t, "ken_carson_unreleased.json"))
+	srv.released, srv.releasedCode = []byte(`{}`), http.StatusInternalServerError
+
+	songs, complete, err := sheetClient(t, srv).SheetSongs(t.Context(), "Ken Carson")
+
+	if err != nil || complete || len(songs) != 4 {
+		t.Errorf("SheetSongs = %d songs complete %v, %v; want the 4 unreleased songs, partial", len(songs), complete, err)
+	}
+}
+
+func TestClient_SheetSongsOfAnArtistNotOnTheHubAreNoneAndCompleteAndAnOutageIsAnError(t *testing.T) {
+	srv := newSheetsServer(t, readFixture(t, "hub_artists.json"), nil)
+	if songs, complete, err := sheetClient(t, srv).SheetSongs(t.Context(), "Nobody Known"); err != nil || !complete || len(songs) != 0 {
+		t.Errorf("not on the hub: %d songs complete %v, %v; want none, complete", len(songs), complete, err)
+	}
+	srv.artistCode = http.StatusInternalServerError
+	if _, _, err := sheetClient(t, srv).SheetSongs(t.Context(), "Ken Carson"); err == nil {
+		t.Error("a failed sheet: err = nil, want an error")
 	}
 }
 

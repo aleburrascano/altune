@@ -6,7 +6,7 @@ import Foundation
 import Testing
 
 @MainActor
-@Suite("Results load page by page and say when they fail", .timeLimit(.minutes(1)))
+@Suite("Results come from one find and say when they fail", .timeLimit(.minutes(1)))
 struct ResultsModelTests {
     let rig = Rig()
 
@@ -34,18 +34,16 @@ struct ResultsModelTests {
         #expect(model.results?.view == .results)
     }
 
-    @Test("the first page asks for 20 results of every kind")
-    func firstRequest() async {
-        await rig.search.onSearch { _ in Fixture.page([]) }
+    @Test("results are one find of the query alone, and a refresh asks that one find again")
+    func oneFind() async {
+        await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) }
+        let model = rig.searchModel()
+        await model.submit("daft")
 
-        _ = await results()
+        await model.refresh()
 
         let requests = await rig.search.log.calls.filter(\.isSearch)
-        #expect(
-            requests == [
-                .search(
-                    SearchRequest(query: "daft", limit: 20) { $0.offset = 0 })
-            ])
+        #expect(requests.map { $0 == .search(SearchRequest(query: "daft")) } == [true, true])
     }
 
     @Test("a search with no matches is an empty result, not an error")
@@ -56,10 +54,9 @@ struct ResultsModelTests {
 
         #expect(model?.view == .empty)
         #expect(model?.plainResults == [])
-        #expect(model?.showsLoadMore == false)
     }
 
-    @Test("one result is shown and there is no next page")
+    @Test("one result is shown")
     func oneResult() async {
         await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) }
 
@@ -67,7 +64,6 @@ struct ResultsModelTests {
 
         #expect(model?.view == .results)
         #expect(model?.plainResults == [Fixture.track("t1")])
-        #expect(model?.showsLoadMore == false)
     }
 
     @Test("a page with sections or a top result lists none of its results as plain results")
@@ -116,82 +112,6 @@ struct ResultsModelTests {
         await model?.reload()
 
         #expect(model?.view == .results)
-    }
-
-    @Test("a first page with more behind it offers the next one, which continues the same search")
-    func loadsMore() async throws {
-        let first = Fixture.page([Fixture.track("t1"), Fixture.track("t2")]) {
-            $0.hasMore = true
-            $0.searchID = "s-1"
-        }
-        let second = Fixture.page([Fixture.track("t3")]) {
-            $0.offset = 2
-            $0.hasMore = false
-            $0.searchID = "s-1"
-        }
-        await rig.search.onSearch { $0.offset == 0 ? first : second }
-        let model = await results()
-        try #require(model?.showsLoadMore == true)
-
-        await model?.loadMore()
-        model?.select(.track)
-
-        #expect(model?.filteredHits.map(\.title) == ["Song t1", "Song t2", "Song t3"])
-        #expect(model?.showsLoadMore == false)
-        let requests = await rig.search.log.calls.filter(\.isSearch)
-        #expect(
-            requests.last
-                == .search(
-                    SearchRequest(query: "daft", limit: 20) {
-                        $0.offset = 2
-                        $0.searchID = "s-1"
-                    }))
-    }
-
-    @Test("a page that cannot be loaded keeps the results and can be loaded again")
-    func loadMoreFails() async throws {
-        let first = Fixture.page([Fixture.track("t1")]) { $0.hasMore = true }
-        let second = Fixture.page([Fixture.track("t2")]) { $0.offset = 1 }
-        await rig.search.onSearch { $0.offset == 0 ? first : second }
-        let model = await results()
-        await rig.search.onSearch { request in
-            if request.offset == 0 { return .success(first) }
-            return .failure(.refused(.server))
-        }
-
-        await model?.loadMore()
-        model?.select(.track)
-
-        try #require(model?.filteredHits == [Fixture.track("t1")])
-        try #require(
-            model?.morePages
-                == .failed("Couldn't load more results. The server had a problem. Try again."))
-        await rig.search.onSearch { $0.offset == 0 ? first : second }
-
-        await model?.loadMore()
-
-        #expect(model?.filteredHits == [Fixture.track("t1"), Fixture.track("t2")])
-        #expect(model?.morePages == .idle)
-    }
-
-    @Test("a second load of the next page while one is running sends nothing")
-    func loadMoreOnce() async throws {
-        let first = Fixture.page([Fixture.track("t1")]) { $0.hasMore = true }
-        await rig.search.onSearch { _ in first }
-        let model = await results()
-        let gate = Gate()
-        await rig.search.onSearch { request in
-            if request.offset > 0 { await gate.pass() }
-            return Fixture.page([Fixture.track("t2")]) { $0.offset = 1 }
-        }
-
-        let loading = Task { await model?.loadMore() }
-        try await rig.search.log.waitForCalls(2, matching: { $0.isSearch })
-        await ended { await model?.loadMore() }
-        await gate.open()
-        await loading.finished()
-
-        #expect(await rig.search.log.calls.filter(\.isSearch).count == 2)
     }
 
     @Test(
@@ -243,31 +163,6 @@ extension ResultsModelTests {
         #expect(model?.view == .results)
     }
 
-    @Test("a correction is offered with the original query")
-    func correction() async {
-        let page = SearchPage(query: "daft punk") {
-            $0.correctedQuery = "daft punk"
-            $0.originalQuery = "dafft punk"
-            $0.results = [Fixture.track("t1")]
-        }
-        await rig.search.onSearch { _ in page }
-
-        let model = await results(for: "dafft punk")
-
-        #expect(model?.correction?.corrected == "daft punk")
-        #expect(model?.correction?.original == "dafft punk")
-    }
-
-    @Test("a partial answer is announced as possibly missing results")
-    func partial() async {
-        await rig.search.onSearch { _ in Fixture.page([Fixture.track("t1")]) { $0.isPartial = true }
-        }
-
-        let model = await results()
-
-        #expect(model?.announcement == "1 result. Some results may be missing")
-    }
-
     @Test(
         "a search announces nothing while idle, loading or failed, and says no matches or its count",
         arguments: [
@@ -281,7 +176,7 @@ extension ResultsModelTests {
         ]
     )
     func announcement(view: SearchView, count: Int, text: String) {
-        #expect(view.announcement(count: count, isPartial: false) == text)
+        #expect(view.announcement(count: count) == text)
     }
 
     @Test("results that are still downloading are looked at again every five seconds until done")

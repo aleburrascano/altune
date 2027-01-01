@@ -51,7 +51,7 @@ func TestAPIErrorRatio_FiresWhenEnoughRecentAPIRequestsFailWith5xx(t *testing.T)
 
 	clk.Advance(30 * time.Second)
 	tr.serve("/v1/tracks/{id}", 80, 2)
-	tr.serve("/v1/discovery/search", 10, 8)
+	tr.serve("/v1/search", 10, 8)
 	alert := cond.Eval(t.Context())
 
 	if alert == nil || alert.Severity != core.SeverityWatch {

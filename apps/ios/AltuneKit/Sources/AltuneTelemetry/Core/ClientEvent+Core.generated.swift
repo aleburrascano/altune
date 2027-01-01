@@ -42,7 +42,6 @@ public enum EventWrongAlbumKind: String, EventValue, Sendable {
 public enum EventSearchFailedSource: String, EventValue, Sendable {
     case search
     case unreleasedSearch = "unreleased_search"
-    case suggest
     case history
     case recordHistory = "record_history"
     case clearHistory = "clear_history"

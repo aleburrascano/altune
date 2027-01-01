@@ -58,6 +58,102 @@ struct EnumFallbackTests {
         #expect(track["kind"] as? String == "album")
     }
 
+    @Test("a rule scoped to a parent wins there over the key's rule for every other parent")
+    func scopedRuleWinsUnderItsParent() throws {
+        let section = EnumRule(
+            key: "kind", known: ["albums"], fallback: .dropObject, parentKey: "sections")
+
+        let fixed = try apply(
+            [kind, section],
+            to: """
+                {"sections":[{"kind":"mixtapes","items":[]},{"kind":"albums","items":[]}]}
+                """)
+
+        let sections = try #require(fixed["sections"] as? [[String: Any]])
+        #expect(sections.count == 1)
+        #expect(sections.first?["kind"] as? String == "albums")
+    }
+
+    @Test("the key's rule still reads a value under any parent the scoped rule does not name")
+    func keyRuleReadsOtherParents() throws {
+        let section = EnumRule(
+            key: "kind", known: ["albums"], fallback: .dropObject, parentKey: "sections")
+
+        let fixed = try apply(
+            [section, kind],
+            to: """
+                {"sections":[{"kind":"albums","items":[{"kind":"podcast","title":"x"}]}]}
+                """)
+
+        let sections = try #require(fixed["sections"] as? [[String: Any]])
+        let items = try #require(sections.first?["items"] as? [[String: Any]])
+        #expect(sections.first?["kind"] as? String == "albums")
+        #expect(items.first?["kind"] as? String == "unknown")
+        #expect(items.first?["title"] as? String == "x")
+    }
+
+    @Test("a value the rule drops is left out of a list of values, and the known ones stay")
+    func dropsValueInList() throws {
+        let partial = EnumRule(key: "partial", known: ["albums", "eps"], fallback: .drop)
+
+        let fixed = try apply([partial], to: "{\"partial\":[\"eps\",\"mixtapes\",\"albums\"]}")
+
+        #expect(fixed["partial"] as? [String] == ["eps", "albums"])
+    }
+
+    @Test("a value the rule replaces is replaced inside a list of values, in its place")
+    func replacesValueInList() throws {
+        let fixed = try apply([kind], to: "{\"kind\":[\"album\",\"podcast\",\"track\"]}")
+
+        #expect(fixed["kind"] as? [String] == ["album", "unknown", "track"])
+    }
+
+    @Test("the objects in a list under a ruled key are still read by their own rules")
+    func readsObjectsInRuledList() throws {
+        let fixed = try apply(
+            [kind, status],
+            to: "{\"kind\":[\"podcast\",{\"status\":\"gone\",\"id\":\"a\"}]}")
+
+        let list = try #require(fixed["kind"] as? [Any])
+        #expect(list.first as? String == "unknown")
+        let object = try #require(list.last as? [String: Any])
+        #expect(object["status"] == nil)
+        #expect(object["id"] as? String == "a")
+    }
+
+    @Test("an object whose list of values holds one the rule cannot read is removed")
+    func dropsObjectForValueInList() throws {
+        let tags = EnumRule(key: "tags", known: ["live"], fallback: .dropObject)
+
+        let fixed = try apply(
+            [tags],
+            to: """
+                {"items":[{"tags":["live","bootleg"],"id":"a"},{"tags":["live"],"id":"b"}]}
+                """)
+
+        let items = try #require(fixed["items"] as? [[String: Any]])
+        #expect(items.map { $0["id"] as? String } == ["b"])
+    }
+
+    @Test("the rule picked for a key is the one scoped to its parent, else the unscoped one")
+    func picksRuleByParent() {
+        let section = EnumRule(
+            key: "kind", known: ["albums"], fallback: .dropObject, parentKey: "sections")
+        let rules = [kind, section, status]
+
+        let underSections = EnumFallback.rule(for: "kind", under: "sections", in: rules)
+        let underItems = EnumFallback.rule(for: "kind", under: "items", in: rules)
+        let atTop = EnumFallback.rule(for: "kind", under: nil, in: rules)
+
+        #expect(underSections?.known == ["albums"])
+        #expect(underSections?.parentKey == "sections")
+        #expect(underItems?.known == ["track", "album"])
+        #expect(underItems?.parentKey == nil)
+        #expect(atTop?.known == ["track", "album"])
+        #expect(EnumFallback.rule(for: "kind", under: "items", in: [section]) == nil)
+        #expect(EnumFallback.rule(for: "title", under: nil, in: rules) == nil)
+    }
+
     @Test("known values, numbers and nulls are left alone")
     func leavesKnownValues() throws {
         let json = "{\"kind\":\"track\",\"status\":null,\"count\":3,\"flag\":true}"

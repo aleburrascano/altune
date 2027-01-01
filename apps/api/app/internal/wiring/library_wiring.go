@@ -86,8 +86,8 @@ func (a *libraryWiring) wireLibrary(
 }
 
 func featuredBridge(disc *search.Module) library.FeaturedArtistResolver {
-	if disc.FeaturedArtists == nil {
+	if disc.Tracks == nil {
 		return nil
 	}
-	return library.NewFeaturedArtistResolver(libraryfromsearch.NewFeaturedArtistCredits(disc.FeaturedArtists))
+	return library.NewFeaturedArtistResolver(libraryfromsearch.NewFeaturedArtistCredits(disc.Tracks))
 }

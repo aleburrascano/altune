@@ -29,7 +29,7 @@
   ],
   "routes": [
     {
-      "id": "DELETE /v1/discovery/search-history"
+      "id": "DELETE /v1/search/history"
     }
   ],
   "strings": [

@@ -9,31 +9,10 @@ import Testing
 struct SaveRefreshTests {
     let rig = Rig()
 
-    private let firstPage = FakeSearchServer.Call.search(SearchRequest(query: "daft", limit: 20))
+    private let find = FakeSearchServer.Call.search(SearchRequest(query: "daft"))
 
     private var searches: [FakeSearchServer.Call] {
         get async { await rig.search.log.calls.filter(\.isSearch) }
-    }
-
-    @Test("a save asks again only for the results page that holds the saved hit")
-    func saveRefreshesItsPage() async throws {
-        let first = Fixture.page([Fixture.track("t1")]) { $0.hasMore = true }
-        let second = Fixture.page([Fixture.track("t2")]) { $0.offset = 1 }
-        await rig.search.onSearch { $0.offset == 0 ? first : second }
-        let model = rig.searchModel()
-        await model.submit("daft")
-        let results = try #require(model.results)
-        await results.loadMore()
-
-        await model.rows.save(Fixture.track("t2"))
-        model.disappear()
-
-        let secondPage = FakeSearchServer.Call.search(
-            SearchRequest(query: "daft", limit: 20) {
-                $0.offset = 1
-                $0.searchID = "search-1"
-            })
-        #expect(await searches == [firstPage, secondPage, secondPage])
     }
 
     @Test("a save that ends while a look again runs is shown once that look ends")
@@ -58,7 +37,7 @@ struct SaveRefreshTests {
         await saving.finished()
         model.disappear()
 
-        #expect(await searches == [firstPage, firstPage, firstPage])
+        #expect(await searches == [find, find, find])
         #expect(results.plainResults == [saved])
     }
 
@@ -123,7 +102,7 @@ struct SaveRefreshTests {
         await model.rows.save(second)
         model.disappear()
 
-        #expect(results.firstPage?.sections.first?.previewItems == [saved])
+        #expect(results.page?.sections.first?.previewItems == [saved])
         #expect(!model.rows.isSaving(second))
     }
 }

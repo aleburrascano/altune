@@ -1,6 +1,5 @@
 import { providerName } from '@features/search/core/providers';
 import type { UnreleasedHit, UnreleasedVersion } from '@features/search/core/unreleased';
-import { versionLine } from '@features/search/core/unreleased';
 import { strings } from '@generated/strings';
 import { ActionButton } from '@shared/actions';
 import { Dialog } from '@shared/ui';
@@ -52,9 +51,6 @@ export function VersionsSheet({ hit, onClose }: VersionsSheetProps) {
             <div>
               <span className="ver-name">{version.label ?? version.title}</span>
               {version.label !== null && <span className="ver-sub">{version.title}</span>}
-              {versionLine(version) !== null && (
-                <span className="ver-sub">{versionLine(version)}</span>
-              )}
               <VersionLinks version={version} />
             </div>
             {version.quality !== null && <span className="pill">{version.quality}</span>}

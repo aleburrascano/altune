@@ -5,13 +5,12 @@ import type { QueryFailureSource, RankedResult, Telemetry } from '@shared/teleme
 import {
   beginDetailShown,
   beginResultTapped,
-  beginScrolledToEndOfPage,
   buildResultPicked,
+  buildScrolledToEndOfPage,
   continueDetailShown,
   DETAIL_SHOWN_KIND,
   endDetailLeft,
   endDetailSettled,
-  endNextPageShown,
   endSearchEnded,
   enumOf,
   holdCopy,
@@ -115,29 +114,17 @@ export function useResultTap(page: SearchPage | undefined): ResultTap {
   };
 }
 
-const NEXT_PAGE_SUBJECT = 'search-next-page';
-
 export interface NextPageEvents {
   readonly begin: () => void;
 }
 
-export function useNextPageEvents(pageCount: number, searchId: string | null): NextPageEvents {
+export function useNextPageEvents(searchId: string | null): NextPageEvents {
   const telemetry = useTelemetry();
-  const askedAt = useRef<number | null>(null);
-  useEffect(() => {
-    if (askedAt.current === null || pageCount <= askedAt.current) return;
-    askedAt.current = null;
-    const asked = telemetry.journeys.take('scrolled_to_end_of_page', NEXT_PAGE_SUBJECT);
-    if (asked !== undefined) recordEnded(telemetry, endNextPageShown(asked));
-  }, [pageCount, telemetry]);
   return {
     begin: () => {
-      askedAt.current = pageCount;
-      const started =
-        searchId === null
-          ? beginScrolledToEndOfPage(telemetry.journeyEnv)
-          : beginScrolledToEndOfPage(telemetry.journeyEnv, searchId);
-      recordStarted(telemetry, started, NEXT_PAGE_SUBJECT);
+      telemetry.record(
+        searchId === null ? buildScrolledToEndOfPage() : buildScrolledToEndOfPage(searchId),
+      );
     },
   };
 }
@@ -177,7 +164,7 @@ function settledSubject(subject: string): string {
 }
 
 export interface SettledContent {
-  readonly kind: 'album_tracks' | 'artist_content' | 'related_tracks';
+  readonly kind: 'album_tracks' | 'artist_content';
   readonly status: 'pending' | 'error' | 'success';
   readonly count: number;
 }

@@ -28,10 +28,10 @@ import (
 	"time"
 )
 
-var everyName = []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.SpellingHintsRefresh, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.StreamRecovery, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.UnreleasedRefresh, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.SLOLive, jobs.SLORollup, jobs.RouteOutcomeFlush, jobs.TelemetryRefusalFlush, jobs.TrainingCapture}
+var everyName = []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.StreamRecovery, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.SLOLive, jobs.SLORollup, jobs.RouteOutcomeFlush, jobs.TelemetryRefusalFlush, jobs.SearchStoreFill, jobs.SearchCatalogFeed, jobs.SearchUnreleasedBuild}
 
 func TestNames_WireIdentifiersUnchanged(t *testing.T) {
-	want := map[jobs.Name]string{jobs.AlertMonitor: "alert monitor", jobs.OrphanedAudioReconcile: "orphaned audio reconcile", jobs.DiscographyEventPrune: "discography event prune", jobs.SpellingHintsRefresh: "vocabulary refresh", jobs.DeletedUserDataErasure: "deleted identity erasure", jobs.AcquisitionSourceCanary: "acquisition source canary", jobs.StreamRecovery: "stream recovery", jobs.AcquisitionPrune: "acquisition prune", jobs.AcquisitionUpgrade: "acquisition upgrade", jobs.UnreleasedRefresh: "unreleased refresh", jobs.AcquisitionRequeue: "acquisition requeue", jobs.PipelineEventRelay: "pipeline event relay", jobs.SLOLive: "slo live eval", jobs.SLORollup: "slo rollup", jobs.RouteOutcomeFlush: "route outcome flush", jobs.TelemetryRefusalFlush: "telemetry refusal flush", jobs.TrainingCapture: "training capture"}
+	want := map[jobs.Name]string{jobs.AlertMonitor: "alert monitor", jobs.OrphanedAudioReconcile: "orphaned audio reconcile", jobs.DiscographyEventPrune: "discography event prune", jobs.DeletedUserDataErasure: "deleted identity erasure", jobs.AcquisitionSourceCanary: "acquisition source canary", jobs.StreamRecovery: "stream recovery", jobs.AcquisitionPrune: "acquisition prune", jobs.AcquisitionUpgrade: "acquisition upgrade", jobs.AcquisitionRequeue: "acquisition requeue", jobs.PipelineEventRelay: "pipeline event relay", jobs.SLOLive: "slo live eval", jobs.SLORollup: "slo rollup", jobs.RouteOutcomeFlush: "route outcome flush", jobs.TelemetryRefusalFlush: "telemetry refusal flush", jobs.SearchStoreFill: "search store fill", jobs.SearchCatalogFeed: "search catalog feed", jobs.SearchUnreleasedBuild: "search unreleased build"}
 	for name, wire := range want {
 		if string(name) != wire {
 			t.Errorf("job %q goes on the wire as %q, want %q", wire, name, wire)
@@ -56,14 +56,14 @@ func TestDisableAtStartup_AcceptsEveryJobButTheAlwaysOnErasure(t *testing.T) {
 }
 
 func TestAlertable_PinnedInOrder(t *testing.T) {
-	want := []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.SpellingHintsRefresh, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.UnreleasedRefresh, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.TelemetryRefusalFlush}
+	want := []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.TelemetryRefusalFlush}
 	if got := jobs.AlertableJobs(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("Alertable() = %v, want %v", got, want)
 	}
 }
 
 func TestAlertable_StreamRecoveryAndTheSLOJobsAreExcluded(t *testing.T) {
-	excludedJobs := map[jobs.Name]bool{jobs.StreamRecovery: true, jobs.SLOLive: true, jobs.SLORollup: true, jobs.RouteOutcomeFlush: true, jobs.TrainingCapture: true}
+	excludedJobs := map[jobs.Name]bool{jobs.StreamRecovery: true, jobs.SLOLive: true, jobs.SLORollup: true, jobs.RouteOutcomeFlush: true, jobs.SearchStoreFill: true, jobs.SearchCatalogFeed: true, jobs.SearchUnreleasedBuild: true}
 	alertable := map[jobs.Name]bool{}
 	for _, name := range jobs.AlertableJobs() {
 		alertable[name] = true
@@ -805,7 +805,7 @@ func TestRunner_RefusesToRegisterAJobWithoutATicker(t *testing.T) {
 }
 
 func TestEveryInstance_RefusesEveryLeaderOnlyJob(t *testing.T) {
-	leaderOnly := []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.SpellingHintsRefresh, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.StreamRecovery, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.UnreleasedRefresh, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.SLOLive, jobs.SLORollup, jobs.TrainingCapture, jobs.AlertMonitor}
+	leaderOnly := []jobs.Name{jobs.OrphanedAudioReconcile, jobs.DiscographyEventPrune, jobs.DeletedUserDataErasure, jobs.AcquisitionSourceCanary, jobs.StreamRecovery, jobs.AcquisitionPrune, jobs.AcquisitionUpgrade, jobs.AcquisitionRequeue, jobs.PipelineEventRelay, jobs.SLOLive, jobs.SLORollup, jobs.SearchStoreFill, jobs.SearchUnreleasedBuild, jobs.AlertMonitor}
 	for _, name := range leaderOnly {
 		t.Run(string(name), func(t *testing.T) {
 			r := jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker}
@@ -833,7 +833,7 @@ func TestStartTicker_LogsThatTheJobStartedWithItsAttributes(t *testing.T) {
 		want  string
 	}{
 		{jobs.OrphanedAudioReconcile, []any{"interval", "10m0s"}, `level=INFO msg="orphaned audio reconcile started" interval=10m0s` + "\n"},
-		{jobs.SpellingHintsRefresh, nil, `level=INFO msg="vocabulary refresh started"` + "\n"},
+		{jobs.SearchStoreFill, nil, `level=INFO msg="search store fill started"` + "\n"},
 	}
 	for _, tc := range cases {
 		t.Run(string(tc.name), func(t *testing.T) {
@@ -854,12 +854,12 @@ func TestWarnOnFailure_LogsTheFailureAndReturnsIt(t *testing.T) {
 	logs := captureLogs(t)
 	boom := errors.New("boom")
 
-	err := jobs.WarnOnFailure(jobs.SpellingHintsRefresh, func(context.Context) error { return boom })(t.Context())
+	err := jobs.WarnOnFailure(jobs.SearchStoreFill, func(context.Context) error { return boom })(t.Context())
 
 	if !errors.Is(err, boom) {
 		t.Errorf("err = %v, want the run's failure so the runner counts it", err)
 	}
-	if want := `level=WARN msg="vocabulary refresh failed" error=boom` + "\n"; !strings.Contains(logs.String(), want) {
+	if want := `level=WARN msg="search store fill failed" error=boom` + "\n"; !strings.Contains(logs.String(), want) {
 		t.Errorf("want %q in\n%s", want, logs.String())
 	}
 }
@@ -867,7 +867,7 @@ func TestWarnOnFailure_LogsTheFailureAndReturnsIt(t *testing.T) {
 func TestWarnOnFailure_ASuccessLogsNothing(t *testing.T) {
 	logs := captureLogs(t)
 
-	err := jobs.WarnOnFailure(jobs.SpellingHintsRefresh, func(context.Context) error { return nil })(t.Context())
+	err := jobs.WarnOnFailure(jobs.SearchStoreFill, func(context.Context) error { return nil })(t.Context())
 
 	if err != nil || logs.Len() != 0 {
 		t.Errorf("err = %v, logs = %q, want nil and nothing logged", err, logs.String())

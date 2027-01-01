@@ -64,13 +64,6 @@ struct ScreenRulesTests {
         #expect(four.unreleasedList == .rows(leaks(4)))
     }
 
-    @Test("load more says load more while no next page is loading")
-    func loadMore() async throws {
-        let last = try #require(await results(Fixture.page([Fixture.track("t1")])))
-
-        #expect(last.loadMoreTitle == Strings.Library.LoadMore.action)
-    }
-
     @Test("a pick names its place in the list, whether it is the top result, and the search")
     func pick() async throws {
         let top = Hit(kind: .track, title: "Top") { $0.resultSignature = "sig-top" }
@@ -88,19 +81,6 @@ struct ScreenRulesTests {
         #expect(picked.searchID == "search-9")
         #expect(picked.among == [other, top])
         #expect(!model.pick(other).wasTopResult)
-    }
-
-    @Test("the featuring fact carries the guests as links, the other facts carry none")
-    func featuringLinks() {
-        let hit = Hit(kind: .track, title: "Song") {
-            $0.album = "Discovery"
-            $0.featuredArtists = ["Romanthony", "Todd Edwards"]
-        }
-
-        let facts = hit.facts(enrichment: Enrichment(releaseYear: nil, lookedUpGuests: []))
-
-        #expect(facts.first { !$0.links.isEmpty }?.links == ["Romanthony", "Todd Edwards"])
-        #expect(facts.filter { !$0.links.isEmpty }.count == 1)
     }
 
     @Test("a row's save value names its state and what that state means")
@@ -142,12 +122,13 @@ struct ScreenRulesTests {
     @Test("the album's play and save-all words count the playable and unsaved tracks")
     func albumTitles() async throws {
         let album = Fixture.album("a1")
-        await rig.search.onSearch { _ in Fixture.page([album]) }
         await rig.detail.set(
-            albumTracks: .success(
-                HitList(items: [
-                    Fixture.track("t1", owned: Fixture.owned(.ready)), Fixture.track("t2"),
-                ])))
+            albumPage: .success(
+                AlbumPage(
+                    album: album,
+                    tracks: [
+                        Fixture.track("t1", owned: Fixture.owned(.ready)), Fixture.track("t2"),
+                    ])))
         let model = rig.feature.makeAlbumDetail(try #require(DetailTarget(hit: album)))
 
         await model.load()

@@ -9,7 +9,7 @@ struct AllResultsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.xl) {
-            if let page = model.firstPage {
+            if let page = model.page {
                 if let top = page.topResult {
                     VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
                         SectionLabel(Strings.Search.Results.Top.title)

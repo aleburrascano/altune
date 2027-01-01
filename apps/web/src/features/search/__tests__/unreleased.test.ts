@@ -6,7 +6,6 @@ import {
   pollBudgetSpent,
   unreleasedAsHit,
   unreleasedCardState,
-  versionLine,
 } from '@features/search/core/unreleased';
 import { strings } from '@generated/strings';
 import type { Fields } from '@shared/apiClient';
@@ -18,12 +17,11 @@ import { describe, expect, it } from 'vitest';
 
 const OWNED: readonly AcquisitionStatus[] = ['pending', 'ready', 'failed', 'unknown'];
 
-const PENDING = { items: [], pending: true };
-const DONE = { items: [], pending: false };
+const PENDING = { items: [], count: 0, pending: true };
+const DONE = { items: [], count: 0, pending: false };
 const POLL_MS = 10_000;
 const LAST_POLL = 18;
 const OVER_BUDGET = 19;
-const SECONDS = 215;
 
 describe('asking again for a pending unreleased list', () => {
   it('polls every ten seconds while pending, for three minutes', () => {
@@ -102,15 +100,6 @@ describe('an unreleased track', () => {
 });
 
 describe('the lines under an unreleased track', () => {
-  it('shows a version length and date, either alone, or nothing', () => {
-    expect(versionLine(versionOf({ durationSeconds: SECONDS, releaseDate: '2026-01-02' }))).toBe(
-      '3:35 · 2026-01-02',
-    );
-    expect(versionLine(versionOf({ releaseDate: '2026-01-02' }))).toBe('2026-01-02');
-    expect(versionLine(versionOf({ durationSeconds: SECONDS, releaseDate: '' }))).toBe('3:35');
-    expect(versionLine(versionOf())).toBeNull();
-  });
-
   it('joins the artist, date, quality and off-streaming mark, skipping the empty ones', () => {
     const full = unreleasedHitOf({
       artistName: 'Ada',

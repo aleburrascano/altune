@@ -3,7 +3,7 @@ package persistence_test
 import (
 	"altune/api/search/internal/adapters/memory"
 	"altune/api/search/internal/adapters/persistence"
-	"altune/api/search/internal/core"
+	"altune/api/search/internal/core/event"
 	"altune/api/shared/clock"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
@@ -11,12 +11,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -77,9 +75,9 @@ func TestSearchEvents_TheTelemetryRenameMigrationMovesStoredHistoryToTheNewNames
 
 func performSearch(t *testing.T, store *persistence.PostgresEventStore, userId ids.UserId, queryNorm, searchID string) {
 	t.Helper()
-	appendOrFatal(t.Context(), t, store, core.InteractionEvent{
-		UserId: userId, Type: core.InteractionTypeSearchPerformed,
-		QueryNorm: queryNorm, SearchId: core.SearchID(searchID),
+	appendOrFatal(t.Context(), t, store, event.InteractionEvent{
+		UserId: userId, Type: event.InteractionTypeSearchPerformed,
+		QueryNorm: queryNorm, SearchId: event.SearchID(searchID),
 		Payload: memory.Payload(map[string]any{"zero_result": false}),
 	})
 }
@@ -122,9 +120,9 @@ func TestPostgresEventStore_Append_ResolvesClientQueryNormFromSearch(t *testing.
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			eventID := ids.Real().String()
-			appendOrFatal(t.Context(), t, store, core.InteractionEvent{
-				UserId: tc.userId, Type: core.InteractionTypePlay,
-				SearchId: core.SearchID(tc.searchID), EventId: core.EventID(eventID), QueryNorm: "forged " + suffix,
+			appendOrFatal(t.Context(), t, store, event.InteractionEvent{
+				UserId: tc.userId, Type: event.InteractionTypePlay,
+				SearchId: event.SearchID(tc.searchID), EventId: event.EventID(eventID), QueryNorm: "forged " + suffix,
 			})
 			got := storedQueryNorm(t, pool, tc.userId, eventID)
 			if (got == nil) != (tc.want == nil) || (got != nil && *got != *tc.want) {
@@ -141,7 +139,7 @@ func deref(s *string) string {
 	return *s
 }
 
-func appendOrFatal(ctx context.Context, t *testing.T, store *persistence.PostgresEventStore, ev core.InteractionEvent) {
+func appendOrFatal(ctx context.Context, t *testing.T, store *persistence.PostgresEventStore, ev event.InteractionEvent) {
 	t.Helper()
 	if err := store.Append(ctx, ev); err != nil {
 		t.Fatalf("Append(%s): %v", ev.Type.String(), err)
@@ -156,11 +154,11 @@ func TestPostgresEventStore_Append_KeepsTheClientAndLeavesTheOriginFlagOff(t *te
 	userId := newEventTestUser(ctx, t, pool)
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	for i, client := range []struct{ platform, version string }{{"ios", "1.4.2"}, {"", ""}} {
-		appendOrFatal(ctx, t, store, core.InteractionEvent{
-			UserId: userId, Type: core.InteractionTypeSkip, OccurredAt: at,
-			EventId:  core.EventID(fmt.Sprintf("00000000-0000-4000-8000-%012d", i+1)),
+		appendOrFatal(ctx, t, store, event.InteractionEvent{
+			UserId: userId, Type: event.InteractionTypeSkip, OccurredAt: at,
+			EventId:  event.EventID(fmt.Sprintf("00000000-0000-4000-8000-%012d", i+1)),
 			Platform: client.platform, AppVersion: client.version,
-			Payload: core.EventPayload{"n": json.RawMessage(strconv.Itoa(i))},
+			Payload: event.EventPayload{"n": json.RawMessage(strconv.Itoa(i))},
 		})
 	}
 
@@ -198,183 +196,6 @@ func newEventTestUser(ctx context.Context, t *testing.T, pool *pgxpool.Pool) ids
 	return userId
 }
 
-type signalSearch struct {
-	t     *testing.T
-	store *persistence.PostgresEventStore
-	user  ids.UserId
-	id    core.SearchID
-	query string
-	at    time.Time
-}
-
-func startSearch(ctx context.Context, t *testing.T, store *persistence.PostgresEventStore, user ids.UserId, query string, at time.Time, shown ...string) *signalSearch {
-	t.Helper()
-	s := &signalSearch{t: t, store: store, user: user, id: core.SearchID(ids.Real().String()), query: query, at: at}
-	payload, err := core.NewEventPayload(core.Field(core.PayloadKeyShownSignatures, shown))
-	if err != nil {
-		t.Fatal(err)
-	}
-	appendOrFatal(ctx, t, store, core.InteractionEvent{UserId: user, Type: core.InteractionTypeSearchPerformed, SearchId: s.id, QueryNorm: query, OccurredAt: at, Payload: payload})
-	return s
-}
-
-func (s *signalSearch) then(kind core.InteractionType, after time.Duration, fields ...core.PayloadField) {
-	s.t.Helper()
-	payload, err := core.NewEventPayload(fields...)
-	if err != nil {
-		s.t.Fatal(err)
-	}
-	appendOrFatal(s.t.Context(), s.t, s.store, core.InteractionEvent{UserId: s.user, Type: kind, SearchId: s.id, QueryNorm: s.query, Payload: payload, OccurredAt: s.at.Add(after)})
-}
-
-func (s *signalSearch) click(signature string, position int, after time.Duration) {
-	s.t.Helper()
-	s.then(core.InteractionTypeResultClicked, after,
-		core.Field(core.PayloadKeyResultSignature, signature), core.Field("kind", "track"), core.Field("position", position))
-}
-
-func (s *signalSearch) pick(signature string, position int, via string, after time.Duration) {
-	s.t.Helper()
-	s.then(core.InteractionTypeResultPicked, after,
-		core.Field(core.PayloadKeyResultSignature, signature), core.Field("position", position), core.Field("kind", "track"), core.Field("via", via))
-}
-
-func (s *signalSearch) pickWithoutSignature(position int, after time.Duration) {
-	s.t.Helper()
-	s.then(core.InteractionTypeResultPicked, after, core.Field("position", position), core.Field("kind", "track"), core.Field("via", "click"))
-}
-
-func (s *signalSearch) end(refinedMs int, noPick bool, after time.Duration) {
-	s.t.Helper()
-	s.then(core.InteractionTypeSearchEnded, after, core.Field("refined_ms", refinedMs), core.Field("no_pick", noPick))
-}
-
-func signalsOf(ctx context.Context, t *testing.T, store *persistence.PostgresEventStore, tag string) core.Signals {
-	t.Helper()
-	all, err := store.Signals(ctx)
-	if err != nil {
-		t.Fatalf("Signals: %v", err)
-	}
-	var mine core.Signals
-	for _, tap := range all.Taps {
-		if strings.HasPrefix(tap.QueryNorm, tag) {
-			mine.Taps = append(mine.Taps, tap)
-		}
-	}
-	for _, refusal := range all.Refusals {
-		if strings.HasPrefix(refusal.QueryNorm, tag) {
-			mine.Refusals = append(mine.Refusals, refusal)
-		}
-	}
-	return mine
-}
-
-func TestPostgresEventStore_Signals_ClickAndPickOfOneResultInOneSearchAreOneTapAndTwoSearchesAreTwo(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	ctx := t.Context()
-	user := newEventTestUser(ctx, t, pool)
-	tag := "tap-" + ids.Real().String() + " "
-	base := time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC)
-	first := startSearch(ctx, t, store, user, tag+"a", base, "track|a|x", "track|a|y")
-	first.click("track|a|y", 1, time.Second)
-	first.pick("track|a|y", 1, "click", 2*time.Second)
-	second := startSearch(ctx, t, store, user, tag+"a", base.Add(time.Hour), "track|a|x", "track|a|y")
-	second.click("track|a|y", 1, time.Second)
-
-	got := signalsOf(ctx, t, store, tag)
-
-	if len(got.Taps) != 2 {
-		t.Fatalf("taps = %+v, want one per search and result", got.Taps)
-	}
-	if !got.Taps[0].At.Equal(base.Add(time.Second)) && !got.Taps[1].At.Equal(base.Add(time.Second)) {
-		t.Errorf("taps = %+v, want the earliest event of the click and pick kept", got.Taps)
-	}
-}
-
-func TestPostgresEventStore_Signals_APickIsNamedByItsSignatureNeverByItsPosition(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	ctx := t.Context()
-	user := newEventTestUser(ctx, t, pool)
-	tag := "pick-" + ids.Real().String() + " "
-	base := time.Date(2099, 2, 1, 0, 0, 0, 0, time.UTC)
-	sectionRelative := startSearch(ctx, t, store, user, tag+"section", base, "track|p|x", "track|p|y", "track|p|z")
-	sectionRelative.pick("track|p|z", 0, "click", time.Second)
-	added := startSearch(ctx, t, store, user, tag+"added", base.Add(time.Hour), "track|q|x", "track|q|y")
-	added.pick("track|q|y", 0, "library_add", time.Second)
-	noSignature := startSearch(ctx, t, store, user, tag+"nosig", base.Add(2*time.Hour), "track|r|x", "track|r|y")
-	noSignature.pickWithoutSignature(0, time.Second)
-	unknown := startSearch(ctx, t, store, user, tag+"unknown via", base.Add(3*time.Hour), "track|s|x")
-	unknown.pick("track|s|x", 0, "swipe", time.Second)
-
-	got := signalsOf(ctx, t, store, tag)
-
-	signatures := map[string]string{}
-	for _, tap := range got.Taps {
-		signatures[tap.QueryNorm] = tap.Signature
-	}
-	want := map[string]string{tag + "section": "track|p|z", tag + "added": "track|q|y"}
-	if !maps.Equal(signatures, want) {
-		t.Errorf("taps by query = %v, want %v: a section-relative position, a missing signature and an unknown via name nothing but the signature a pick carries", signatures, want)
-	}
-}
-
-func TestPostgresEventStore_Signals_ARefineWithoutAPickRefusesTheTopShownResult(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	ctx := t.Context()
-	user := newEventTestUser(ctx, t, pool)
-	tag := "refine-" + ids.Real().String() + " "
-	base := time.Date(2099, 3, 1, 0, 0, 0, 0, time.UTC)
-	refined := startSearch(ctx, t, store, user, tag+"refined", base, "track|top|x", "track|next|x")
-	refined.end(4200, true, 5*time.Second)
-	left := startSearch(ctx, t, store, user, tag+"left", base.Add(time.Hour), "track|left|x")
-	left.then(core.InteractionTypeSearchEnded, time.Second, core.Field("no_pick", true))
-	picked := startSearch(ctx, t, store, user, tag+"picked", base.Add(2*time.Hour), "track|picked|x")
-	picked.pick("track|picked|x", 0, "click", time.Second)
-	picked.end(900, false, 2*time.Second)
-	clickedThenRefined := startSearch(ctx, t, store, user, tag+"clicked", base.Add(3*time.Hour), "track|c|x")
-	clickedThenRefined.click("track|c|x", 0, time.Second)
-	clickedThenRefined.end(900, true, 2*time.Second)
-
-	got := signalsOf(ctx, t, store, tag)
-
-	if len(got.Refusals) != 1 {
-		t.Fatalf("refusals = %+v, want only the search that was refined with no pick", got.Refusals)
-	}
-	refusal := got.Refusals[0]
-	if refusal.QueryNorm != tag+"refined" || refusal.Signature != "track|top|x" || !refusal.At.Equal(base.Add(5*time.Second)) || refusal.SearchID != refined.id {
-		t.Errorf("refusal = %+v, want the top shown result of the refined search at the time it ended", refusal)
-	}
-}
-
-func TestPostgresEventStore_Signals_SkipsAClickWhoseQueryTextIsGone(t *testing.T) {
-	dbtest.RequireIntegration(t)
-	pool := dbtest.Pool(t)
-	store := persistence.NewPostgresEventStore(pool, clock.Now)
-	ctx := t.Context()
-	user := newEventTestUser(ctx, t, pool)
-	tag := "erased-" + ids.Real().String() + " "
-	base := time.Date(2099, 6, 1, 0, 0, 0, 0, time.UTC)
-	kept := startSearch(ctx, t, store, user, tag+"kept", base, "track|k|x")
-	kept.click("track|k|x", 0, time.Second)
-	erased := startSearch(ctx, t, store, user, tag+"erased", base.Add(time.Hour), "track|e|x")
-	erased.click("track|e|x", 0, time.Second)
-	if _, err := pool.Exec(ctx, `UPDATE search_events SET query_norm = NULL WHERE user_id = $1 AND query_norm = $2`, user.UUID(), tag+"erased"); err != nil {
-		t.Fatal(err)
-	}
-
-	taps := signalsOf(ctx, t, store, tag).Taps
-
-	if len(taps) != 1 || taps[0].QueryNorm != tag+"kept" {
-		t.Errorf("taps = %+v, want the erased query skipped", taps)
-	}
-}
-
 func TestPostgresEventStore_ZeroResultQueries(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
@@ -389,8 +210,8 @@ func TestPostgresEventStore_ZeroResultQueries(t *testing.T) {
 	qFalse := "qa zero false " + suffix
 
 	search := func(queryNorm string, payload map[string]any) {
-		appendOrFatal(t.Context(), t, store, core.InteractionEvent{
-			UserId: userId, Type: core.InteractionTypeSearchPerformed,
+		appendOrFatal(t.Context(), t, store, event.InteractionEvent{
+			UserId: userId, Type: event.InteractionTypeSearchPerformed,
 			QueryNorm: queryNorm, Payload: memory.Payload(payload),
 		})
 	}
@@ -429,8 +250,8 @@ func TestPostgresEventStore_ZeroResultTotal(t *testing.T) {
 	since := clock.Now().UTC().Add(-time.Minute)
 
 	search := func(queryNorm string, payload map[string]any) {
-		appendOrFatal(t.Context(), t, store, core.InteractionEvent{
-			UserId: userId, Type: core.InteractionTypeSearchPerformed,
+		appendOrFatal(t.Context(), t, store, event.InteractionEvent{
+			UserId: userId, Type: event.InteractionTypeSearchPerformed,
 			QueryNorm: queryNorm, Payload: memory.Payload(payload),
 		})
 	}
@@ -483,8 +304,8 @@ func TestPostgresEventStore_Append_EventIDDedup(t *testing.T) {
 	t.Run("valid event_id dedups the retry", func(t *testing.T) {
 		userId := newEventTestUser(t.Context(), t, pool)
 		eventID := ids.Real().String()
-		ev := core.InteractionEvent{
-			UserId: userId, Type: core.InteractionTypeLibraryAdd, EventId: core.EventID(eventID),
+		ev := event.InteractionEvent{
+			UserId: userId, Type: event.InteractionTypeLibraryAdd, EventId: event.EventID(eventID),
 			Payload: memory.Payload(map[string]any{"result_signature": "sig-dedup"}),
 		}
 		appendOrFatal(t.Context(), t, store, ev)
@@ -499,12 +320,12 @@ func TestPostgresEventStore_Append_EventIDDedup(t *testing.T) {
 		victim := newEventTestUser(t.Context(), t, pool)
 		eventID := ids.Real().String()
 
-		appendOrFatal(t.Context(), t, store, core.InteractionEvent{
-			UserId: replayer, Type: core.InteractionTypeLibraryAdd, EventId: core.EventID(eventID),
+		appendOrFatal(t.Context(), t, store, event.InteractionEvent{
+			UserId: replayer, Type: event.InteractionTypeLibraryAdd, EventId: event.EventID(eventID),
 			Payload: memory.Payload(map[string]any{"result_signature": "sig-replayed"}),
 		})
-		appendOrFatal(t.Context(), t, store, core.InteractionEvent{
-			UserId: victim, Type: core.InteractionTypeLibraryAdd, EventId: core.EventID(eventID),
+		appendOrFatal(t.Context(), t, store, event.InteractionEvent{
+			UserId: victim, Type: event.InteractionTypeLibraryAdd, EventId: event.EventID(eventID),
 			Payload: memory.Payload(map[string]any{"result_signature": "sig-own"}),
 		})
 
@@ -522,8 +343,8 @@ func TestPostgresEventStore_Append_MalformedIDs(t *testing.T) {
 
 	t.Run("malformed event_id inserts without dedup", func(t *testing.T) {
 		userId := newEventTestUser(ctx, t, pool)
-		ev := core.InteractionEvent{
-			UserId: userId, Type: core.InteractionTypeLibraryAdd, EventId: "not-a-uuid",
+		ev := event.InteractionEvent{
+			UserId: userId, Type: event.InteractionTypeLibraryAdd, EventId: "not-a-uuid",
 		}
 		appendOrFatal(ctx, t, store, ev)
 		appendOrFatal(ctx, t, store, ev)
@@ -544,8 +365,8 @@ func TestPostgresEventStore_Append_MalformedIDs(t *testing.T) {
 
 	t.Run("malformed search_id persists as NULL", func(t *testing.T) {
 		userId := newEventTestUser(ctx, t, pool)
-		appendOrFatal(ctx, t, store, core.InteractionEvent{
-			UserId: userId, Type: core.InteractionTypePlay, SearchId: "bogus-not-a-uuid",
+		appendOrFatal(ctx, t, store, event.InteractionEvent{
+			UserId: userId, Type: event.InteractionTypePlay, SearchId: "bogus-not-a-uuid",
 		})
 		var searchID *uuid.UUID
 		if err := pool.QueryRow(ctx,
