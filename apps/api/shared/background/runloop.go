@@ -51,14 +51,20 @@ func (b *Background) claim(cancel context.CancelFunc) *run {
 }
 
 func (b *Background) Shutdown(ctx context.Context) {
+	b.ShutdownWithin(ctx)
+}
+
+func (b *Background) ShutdownWithin(ctx context.Context) (exited bool) {
 	current := b.stop()
 	if current == nil {
-		return
+		return true
 	}
 	current.cancel()
 	select {
 	case <-current.done:
+		return true
 	case <-ctx.Done():
+		return false
 	}
 }
 

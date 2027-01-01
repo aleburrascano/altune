@@ -6,31 +6,30 @@ import (
 	"sync"
 )
 
+type contextID uint64
+
 type term struct {
 	mu      sync.Mutex
-	ended   bool
-	nextID  uint64
-	cancels map[uint64]context.CancelCauseFunc
+	nextID  contextID
+	cancels map[contextID]context.CancelCauseFunc
 }
 
 func newTerm() *term {
-	return &term{cancels: make(map[uint64]context.CancelCauseFunc)}
+	return &term{cancels: make(map[contextID]context.CancelCauseFunc)}
 }
 
 func (t *term) issue(parent context.Context) (ctx context.Context, release context.CancelFunc, ok bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.ended {
-		return nil, nil, false
-	}
 	ctx, cancel := context.WithCancelCause(parent)
 	id := t.nextID
 	t.nextID++
 	t.cancels[id] = cancel
-	return ctx, func() { t.forget(id); cancel(context.Canceled) }, true
+	stopForgetting := context.AfterFunc(ctx, func() { t.forget(id) })
+	return ctx, func() { stopForgetting(); cancel(context.Canceled); t.forget(id) }, true
 }
 
-func (t *term) forget(id uint64) {
+func (t *term) forget(id contextID) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	delete(t.cancels, id)
@@ -39,9 +38,14 @@ func (t *term) forget(id uint64) {
 func (t *term) end() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.ended = true
 	for _, cancel := range t.cancels {
 		cancel(core.ErrLeadershipLost)
 	}
 	t.cancels = nil
+}
+
+func refused(parent context.Context) (ctx context.Context, release context.CancelFunc, ok bool) {
+	ctx, cancel := context.WithCancelCause(parent)
+	cancel(core.ErrNotLeader)
+	return ctx, func() { cancel(context.Canceled) }, false
 }

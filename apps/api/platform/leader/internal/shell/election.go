@@ -6,68 +6,85 @@ import (
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
+	"altune/api/shared/telemetry"
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"sync"
 	"time"
 )
 
 const (
-	settleIntervals = 2.5
-
 	shutdownReleaseBudget = 5 * time.Second
 
 	shutdownLoopBudget = 2 * time.Second
+
+	ShutdownBudget = shutdownLoopBudget + shutdownReleaseBudget
 )
 
 type Election struct {
-	db        ports.LockStore
-	key       int64
-	interval  time.Duration
+	locks     ports.LockStore
+	key       core.LockKey
+	interval  core.Interval
 	now       clock.Func
-	newTimer  clock.TimerFunc
 	newTicker clock.TickerFunc
+	timeout   clock.TimeoutFunc
+	logger    *slog.Logger
 
-	mu        sync.RWMutex
-	conn      ports.LockSession
-	heldSince time.Time
-	term      *term
+	mu         sync.RWMutex
+	standing   standing
+	termBegins chan struct{}
 
 	counters electionCounters
 
-	won  chan struct{}
-	once sync.Once
-
-	loopDone chan struct{}
-	background.Background
+	runner background.Background
 }
 
-var (
-	errClockRequired  = errors.New("leader: an election needs a clock")
-	errTimerRequired  = errors.New("leader: an election needs a timer")
-	errTickerRequired = errors.New("leader: an election needs a ticker")
-)
+type Deps struct {
+	Locks     ports.LockStore
+	Key       core.LockKey
+	Interval  time.Duration
+	Now       clock.Func
+	NewTicker clock.TickerFunc
+	Timeout   clock.TimeoutFunc
+	Logger    *slog.Logger
+	Metrics   *telemetry.Registry
+}
 
-func NewElection(locks ports.LockStore, key int64, interval time.Duration, now clock.Func, newTimer clock.TimerFunc, newTicker clock.TickerFunc) (*Election, error) {
-	if now == nil {
-		return nil, fmt.Errorf("NewElection: %w", errClockRequired)
+func NewElection(d Deps) (*Election, error) {
+	if d.Locks == nil {
+		return nil, core.ErrLocksRequired
 	}
-	if newTimer == nil {
-		return nil, fmt.Errorf("NewElection: %w", errTimerRequired)
+	interval, err := core.NewInterval(d.Interval)
+	if err != nil {
+		return nil, err
 	}
-	if newTicker == nil {
-		return nil, fmt.Errorf("NewElection: %w", errTickerRequired)
+	if d.Now == nil {
+		return nil, core.ErrClockRequired
+	}
+	if d.NewTicker == nil {
+		return nil, core.ErrTickerRequired
+	}
+	if d.Timeout == nil {
+		return nil, core.ErrTimeoutRequired
+	}
+	if d.Logger == nil {
+		return nil, core.ErrLoggerRequired
+	}
+	if d.Metrics == nil {
+		return nil, core.ErrMetricsRequired
 	}
 	return &Election{
-		db:        locks,
-		key:       key,
-		interval:  interval,
-		now:       now,
-		newTimer:  newTimer,
-		newTicker: newTicker,
-		won:       make(chan struct{}),
+		locks:      measuredLocks{store: d.Locks, metrics: newLockMetrics(d.Metrics, d.Now)},
+		key:        d.Key,
+		interval:   interval,
+		now:        d.Now,
+		newTicker:  d.NewTicker,
+		timeout:    d.Timeout,
+		logger:     d.Logger,
+		counters:   newElectionCounters(d.Metrics),
+		standing:   standby{},
+		termBegins: make(chan struct{}),
 	}, nil
 }
 
@@ -77,17 +94,23 @@ func (e *Election) Counters() core.Counters {
 
 func (e *Election) LeaderContext(parent context.Context) (ctx context.Context, release context.CancelFunc, ok bool) {
 	e.mu.RLock()
-	current := e.term
-	e.mu.RUnlock()
-	if current == nil {
-		return nil, nil, false
+	defer e.mu.RUnlock()
+	if l, leads := e.standing.(leading); leads {
+		return l.term.issue(parent)
 	}
-	return current.issue(parent)
+	return refused(parent)
 }
 
 func (e *Election) Await(ctx context.Context) bool {
+	e.mu.RLock()
+	_, leads := e.standing.(leading)
+	termBegins := e.termBegins
+	e.mu.RUnlock()
+	if leads {
+		return true
+	}
 	select {
-	case <-e.won:
+	case <-termBegins:
 		return true
 	case <-ctx.Done():
 		return false
@@ -95,17 +118,13 @@ func (e *Election) Await(ctx context.Context) bool {
 }
 
 func (e *Election) Start(ctx context.Context) {
-	done := make(chan struct{})
-	e.loopDone = done
-	e.Spawn(ctx, func(loopCtx context.Context) {
-		defer close(done)
-		e.loop(loopCtx)
-	})
+	e.runner.Spawn(ctx, e.loop)
 }
 
 func (e *Election) loop(ctx context.Context) {
+	defer e.move(core.Halted, nil)
 	e.tick(ctx)
-	ticks, stop := e.newTicker(e.interval)
+	ticks, stop := e.newTicker(e.interval.Duration())
 	defer stop()
 	for {
 		select {
@@ -119,92 +138,114 @@ func (e *Election) loop(ctx context.Context) {
 
 func (e *Election) tick(ctx context.Context) {
 	if e.holding() {
-		e.verify(ctx)
+		e.inStage(ctx, "leader.verify", e.verify)
 		return
 	}
-	e.acquire(ctx)
+	e.inStage(ctx, "leader.acquire", e.acquire)
+}
+
+func (e *Election) inStage(ctx context.Context, name string, step func(context.Context)) {
+	ctx, stage := telemetry.StartStage(ctx, e.now, name)
+	defer stage.End(nil)
+	step(ctx)
 }
 
 func (e *Election) holding() bool {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
-	return e.conn != nil
+	return e.standing.leadership().Holding()
 }
 
-func (e *Election) opCtx(base context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(base, e.interval)
+func (e *Election) operationContext(base context.Context) (context.Context, context.CancelFunc) {
+	return e.timeout(base, e.interval.Duration(), nil)
 }
 
 func (e *Election) acquire(base context.Context) {
-	ctx, cancel := e.opCtx(base)
+	ctx, cancel := e.operationContext(base)
 	defer cancel()
 	e.counters.attempts.Add(1)
-	conn, won := e.lockedConn(ctx)
+	session, won := e.lockedSession(base, ctx)
 	if !won {
 		return
 	}
-	e.hold(conn)
+	e.move(core.Won, session)
 	e.counters.wins.Add(1)
-	slog.InfoContext(ctx, "leader.lock_won", "key", e.key, "settle", e.settleWindow().String())
+	e.logger.InfoContext(ctx, "leader.lock_won", "lock_key", e.key, "settle_ms", e.interval.Settle().Milliseconds())
 }
 
-func (e *Election) lockedConn(ctx context.Context) (ports.LockSession, bool) {
-	conn, err := e.db.Acquire(ctx)
+func (e *Election) lockedSession(base, ctx context.Context) (ports.LockSession, bool) {
+	session, err := e.locks.Acquire(ctx, e.key)
 	if err != nil {
-		e.acquireFailed(ctx, "pool_acquire", err)
+		e.reportAcquireError(base, "pool_acquire", err)
 		return nil, false
 	}
-	switch won, err := conn.TryAdvisoryLock(ctx, e.key); {
+	switch won, err := session.TryLock(ctx); {
 	case err != nil:
-		e.acquireFailed(ctx, "advisory_lock", err)
+		e.reportAcquireError(base, "advisory_lock", err)
 	case !won:
 		e.counters.contended.Add(1)
-		slog.DebugContext(ctx, "leader.lock_contended", "key", e.key)
+		e.logger.DebugContext(ctx, "leader.lock_contended", "lock_key", e.key)
 	default:
-		return conn, true
+		return session, true
 	}
-	conn.Release()
+	session.Release()
 	return nil, false
 }
 
-func (e *Election) acquireFailed(ctx context.Context, stage string, err error) {
+func (e *Election) reportAcquireError(base context.Context, stage string, err error) {
+	if base.Err() != nil {
+		return
+	}
 	e.counters.failures.Add(1)
-	slog.WarnContext(ctx, "leader.acquire_failed", "key", e.key, "stage", stage, logging.KeyError, err)
+	e.logger.WarnContext(base, "leader.acquire_failed", "lock_key", e.key, "stage", stage, logging.KeyError, err)
 }
 
-func (e *Election) hold(conn ports.LockSession) {
+func (e *Election) move(ev core.Event, won ports.LockSession) moved {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	e.conn = conn
-	e.heldSince = e.now()
+	m, _ := e.moveLocked(ev, won)
+	return m
 }
 
-func (e *Election) settleWindow() time.Duration {
-	return time.Duration(settleIntervals * float64(e.interval))
+func (e *Election) loseHold() ports.LockSession {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	m, before := e.moveLocked(core.Lost, nil)
+	if !m.lostHold() {
+		return nil
+	}
+	return before.heldSession()
+}
+
+func (e *Election) moveLocked(ev core.Event, won ports.LockSession) (moved, standing) {
+	before := e.standing
+	to := before.leadership().Next(ev, e.now(), e.interval)
+	next, m := before.next(to, won)
+	if m.began() {
+		close(e.termBegins)
+		e.termBegins = make(chan struct{})
+	}
+	if m.ended() {
+		e.counters.termEnds.Add(1)
+	}
+	e.standing = next
+	return m, before
 }
 
 func (e *Election) settle(ctx context.Context) {
-	e.mu.Lock()
-	if e.conn == nil || e.term != nil || e.now().Sub(e.heldSince) < e.settleWindow() {
-		e.mu.Unlock()
+	if !e.move(core.Verified, nil).began() {
 		return
 	}
-	e.term = newTerm()
-	e.mu.Unlock()
-	e.once.Do(func() { close(e.won) })
-	slog.InfoContext(ctx, "leader.acquired", "key", e.key)
+	e.logger.InfoContext(ctx, "leader.term_started", "lock_key", e.key)
 }
 
 func (e *Election) verify(base context.Context) {
 	e.mu.RLock()
-	conn := e.conn
+	session := e.standing.heldSession()
 	e.mu.RUnlock()
-	if conn == nil {
-		return
-	}
-	ctx, cancel := e.opCtx(base)
+	ctx, cancel := e.operationContext(base)
 	defer cancel()
-	err := conn.Ping(ctx)
+	err := session.CheckHeld(ctx)
 	if err == nil {
 		e.settle(base)
 		return
@@ -212,58 +253,39 @@ func (e *Election) verify(base context.Context) {
 	if base.Err() != nil {
 		return
 	}
-	slog.WarnContext(base, "leader.lost", "key", e.key, logging.KeyError, err)
+	e.logger.WarnContext(base, "leader.lost", "lock_key", e.key, logging.KeyError, err)
 	e.counters.holdsLost.Add(1)
 	e.release(base)
 }
 
 func (e *Election) release(base context.Context) {
-	conn := e.detach()
-	if conn == nil {
+	session := e.loseHold()
+	if session == nil {
 		return
 	}
-	ctx, cancel := e.opCtx(base)
+	ctx, cancel := e.operationContext(base)
 	defer cancel()
-	if err := conn.AdvisoryUnlock(ctx, e.key); err != nil {
-		slog.WarnContext(ctx, "leader.unlock_failed", "key", e.key, logging.KeyError, err)
-	}
-	conn.Release()
-}
-
-func (e *Election) detach() ports.LockSession {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	conn := e.conn
-	e.conn = nil
-	if e.term != nil {
-		e.term.end()
-		e.counters.termEnds.Add(1)
-	}
-	e.term = nil
-	return conn
-}
-
-func (e *Election) Shutdown(ctx context.Context) {
-	e.Background.Shutdown(ctx)
-	if !e.loopExited(shutdownLoopBudget) {
-		slog.WarnContext(ctx, "leader.release_skipped", "key", e.key, "waited", shutdownLoopBudget.String())
+	if err := session.Unlock(ctx); err != nil {
+		err = errors.Join(err, session.Discard(ctx))
+		e.logger.WarnContext(ctx, "leader.unlock_failed", "lock_key", e.key, logging.KeyError, err)
 		return
 	}
-	releaseCtx, cancel := background.Detach(ctx, shutdownReleaseBudget)
-	defer cancel()
-	e.release(releaseCtx)
+	session.Release()
 }
 
-func (e *Election) loopExited(within time.Duration) bool {
-	if e.loopDone == nil {
-		return true
+func (e *Election) Shutdown(ctx context.Context) core.ShutdownResult {
+	if !e.stopLoop(ctx) {
+		e.logger.WarnContext(ctx, "leader.release_skipped", "lock_key", e.key, logging.KeyDurationMS, shutdownLoopBudget.Milliseconds())
+		return core.LockKept
 	}
-	expired, stop := e.newTimer(within)
-	defer stop()
-	select {
-	case <-e.loopDone:
-		return true
-	case <-expired:
-		return false
-	}
+	releaseCtx, cancel := background.DetachWith(ctx, e.timeout, shutdownReleaseBudget)
+	defer cancel()
+	e.inStage(releaseCtx, "leader.release", e.release)
+	return core.LockReleased
+}
+
+func (e *Election) stopLoop(ctx context.Context) (exited bool) {
+	waitCtx, cancel := background.DetachWith(ctx, e.timeout, shutdownLoopBudget)
+	defer cancel()
+	return e.runner.ShutdownWithin(waitCtx)
 }

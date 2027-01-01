@@ -1,6 +1,7 @@
 package jobs_test
 
 import (
+	"altune/api/app/internal/adapters/leaderfromdatabase"
 	"altune/api/app/internal/jobs"
 	"altune/api/library/librarytest"
 	"altune/api/platform/leader"
@@ -14,6 +15,7 @@ import (
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"altune/api/shared/music"
+	"altune/api/shared/telemetry"
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
@@ -153,7 +155,10 @@ func (f *fakeElection) lose() {
 	f.cancels = nil
 }
 
-func (f *fakeElection) Shutdown(context.Context) { f.lose() }
+func (f *fakeElection) Shutdown(context.Context) leader.ShutdownResult {
+	f.lose()
+	return leader.LockReleased
+}
 
 func leading() *fakeElection {
 	e := &fakeElection{}
@@ -695,14 +700,18 @@ func (c lockWonRecords) WithAttrs([]slog.Attr) slog.Handler { return c }
 
 func (c lockWonRecords) WithGroup(string) slog.Handler { return c }
 
-func TestNewElection_WinsTheBackgroundLockAndAnnouncesATwentyFiveSecondSettle(t *testing.T) {
+func TestNewElection_WinsTheKeyItIsGivenAndAnnouncesATwentyFiveSecondSettle(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	pool := dbtest.Pool(t)
 	won := make(lockWonRecords, 1)
-	logging.UseHandler(t, won)
 
 	r := jobs.Runner{Now: clock.Now, NewTicker: clock.NewTicker}
-	election, err := jobs.NewElection(leader.AdaptLocks(database.NewAdvisoryLocks(pool).Acquire))
+	election, err := jobs.NewElection(jobs.ElectionDeps{
+		Locks:   leaderfromdatabase.NewLockStore(database.NewAdvisoryLocks(pool)),
+		Key:     leader.LockKey(dbtest.LockKey(t)),
+		Logger:  slog.New(won),
+		Metrics: telemetry.NewRegistry(),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -716,15 +725,15 @@ func TestNewElection_WinsTheBackgroundLockAndAnnouncesATwentyFiveSecondSettle(t 
 
 	select {
 	case rec := <-won:
-		settle := ""
+		var settle slog.Value
 		rec.Attrs(func(attr slog.Attr) bool {
-			if attr.Key == "settle" {
-				settle = attr.Value.String()
+			if attr.Key == "settle_ms" {
+				settle = attr.Value
 			}
 			return true
 		})
-		if want := (25 * time.Second).String(); settle != want {
-			t.Fatalf("leader.lock_won settle = %q, want %q", settle, want)
+		if settle.Kind() != slog.KindInt64 || settle.Int64() != (25*time.Second).Milliseconds() {
+			t.Fatalf("leader.lock_won settle_ms = %v, want the number 25000", settle)
 		}
 	case <-timingtest.After(10 * time.Second):
 		t.Fatal("the background election never won its lock")

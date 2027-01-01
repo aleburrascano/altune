@@ -1,6 +1,7 @@
 package shutdown
 
 import (
+	"altune/api/platform/leader"
 	"altune/api/shared/background"
 	"altune/api/shared/logging"
 	"context"
@@ -26,7 +27,6 @@ const (
 	backgroundDrainCap   = 15 * time.Second
 	detachedDrainCap     = 10 * time.Second
 	observerDrainTimeout = 2 * time.Second
-	leaderReleaseTimeout = 3 * time.Second
 	schedulerDrainCap    = 35 * time.Second
 )
 
@@ -54,14 +54,17 @@ type Step struct {
 	Stop       func(context.Context)
 	requires   string
 	blockedMsg string
+	release    func(context.Context) Status
 }
 
 type Components struct {
 	EventFeed      func(context.Context)
 	Scheduler      func(context.Context)
 	Background     func(context.Context)
-	LeaderElection func(context.Context)
-	DetachedTasks  func(context.Context)
+	LeaderElection interface {
+		Shutdown(ctx context.Context) leader.ShutdownResult
+	}
+	DetachedTasks func(context.Context)
 }
 
 type stopper interface {
@@ -88,9 +91,37 @@ func Plan(c Components, b Budgets) []Step {
 		{Component: EventFeed, Timeout: observerDrainTimeout, Stop: c.EventFeed},
 		{Component: Scheduler, Timeout: cappedDrain(b.SchedulerSeconds, schedulerDrainCap), Stop: c.Scheduler},
 		{Component: Background, Timeout: cappedDrain(b.BackgroundSeconds, backgroundDrainCap), Stop: c.Background},
-		{Component: LeaderElection, Timeout: leaderReleaseTimeout, Stop: c.LeaderElection, requires: Background, blockedMsg: leaderLockKeptMessage},
+		{Component: LeaderElection, Timeout: leader.ShutdownBudget, release: leaderRelease(c), requires: Background, blockedMsg: leaderLockKeptMessage},
 		{Component: DetachedTasks, Timeout: cappedDrain(b.DetachedSeconds, detachedDrainCap), Stop: c.DetachedTasks},
 	}
+}
+
+func leaderRelease(c Components) func(context.Context) Status {
+	if c.LeaderElection == nil {
+		return nil
+	}
+	return func(ctx context.Context) Status {
+		switch c.LeaderElection.Shutdown(ctx) {
+		case leader.LockKept:
+			return Skipped
+		case leader.LockReleased:
+			return Completed
+		}
+		return Skipped
+	}
+}
+
+func (s Step) stopWithStatus() func(context.Context) Status {
+	switch {
+	case s.release != nil:
+		return s.release
+	case s.Stop != nil:
+		return func(ctx context.Context) Status {
+			s.Stop(ctx)
+			return Completed
+		}
+	}
+	return nil
 }
 
 func cappedDrain(budgetSeconds int, limit time.Duration) time.Duration {
@@ -116,21 +147,23 @@ func runStep(ctx context.Context, step Step, completed map[string]bool) Outcome 
 		slog.ErrorContext(ctx, step.blockedMsg, "component", step.Component, "requires", step.requires)
 		return Outcome{Component: step.Component, Status: Skipped, Budget: step.Timeout}
 	}
-	if step.Stop == nil {
+	stop := step.stopWithStatus()
+	if stop == nil {
 		return Outcome{Component: step.Component, Status: Completed, Budget: step.Timeout}
 	}
-	return stopWithin(ctx, step.Component, step.Timeout, step.Stop)
+	return stopWithin(ctx, step, stop)
 }
 
-func stopWithin(parent context.Context, component string, timeout time.Duration, stop func(context.Context)) Outcome {
-	ctx, cancel := context.WithTimeout(parent, timeout)
+func stopWithin(parent context.Context, step Step, stop func(context.Context) Status) Outcome {
+	ctx, cancel := context.WithTimeout(parent, step.Timeout)
 	defer cancel()
-	if background.WaitWithin(ctx, func() { stop(ctx) }) {
-		return Outcome{Component: component, Status: Completed, Budget: timeout}
+	var status Status
+	if background.WaitWithin(ctx, func() { status = stop(ctx) }) {
+		return Outcome{Component: step.Component, Status: status, Budget: step.Timeout}
 	}
 	slog.WarnContext(ctx, "component shutdown exceeded its budget",
-		"component", component, "timeout", timeout.String())
-	return Outcome{Component: component, Status: TimedOut, Budget: timeout}
+		"component", step.Component, "timeout", step.Timeout.String())
+	return Outcome{Component: step.Component, Status: TimedOut, Budget: step.Timeout}
 }
 
 func unfinished(outcomes []Outcome) []string {

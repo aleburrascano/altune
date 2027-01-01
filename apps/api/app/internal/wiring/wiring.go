@@ -1,12 +1,12 @@
 package wiring
 
 import (
+	"altune/api/app/internal/adapters/leaderfromdatabase"
 	"altune/api/app/internal/jobs"
 	"altune/api/app/internal/server"
 	"altune/api/app/internal/shutdown"
 	"altune/api/download"
 	platformauth "altune/api/platform/auth"
-	"altune/api/platform/leader"
 	"altune/api/platform/monitoring"
 	"altune/api/platform/requestmetrics"
 	"altune/api/playback"
@@ -279,7 +279,12 @@ func (a *Module) backgroundElection() (jobs.Election, error) {
 	if a.election != nil {
 		return a.election, nil
 	}
-	election, err := jobs.NewElection(leader.AdaptLocks(database.NewAdvisoryLocks(a.pool).Acquire))
+	election, err := jobs.NewElection(jobs.ElectionDeps{
+		Locks:   leaderfromdatabase.NewLockStore(database.NewAdvisoryLocks(a.pool)),
+		Key:     jobs.BackgroundLockKey,
+		Logger:  slog.Default(),
+		Metrics: a.metrics,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("background election: %w", err)
 	}

@@ -5,6 +5,7 @@ import (
 	"altune/api/shared/background"
 	"altune/api/shared/clock"
 	"altune/api/shared/logging"
+	"altune/api/shared/telemetry"
 	"context"
 	"fmt"
 	"log/slog"
@@ -90,26 +91,35 @@ func isSwitchable(name Name) bool {
 }
 
 const (
-	backgroundLockKey      int64 = 8_246_113_907_441_002
-	backgroundLockInterval       = 10 * time.Second
+	BackgroundLockKey      leader.LockKey = 8_246_113_907_441_002
+	backgroundLockInterval                = 10 * time.Second
 )
 
 type Election interface {
 	Start(context.Context)
 	Await(context.Context) bool
 	LeaderContext(parent context.Context) (ctx context.Context, release context.CancelFunc, ok bool)
-	Shutdown(context.Context)
+	Shutdown(context.Context) leader.ShutdownResult
 	Counters() leader.Counters
 }
 
-func NewElection(locks leader.LockStore) (*leader.Election, error) {
+type ElectionDeps struct {
+	Locks   leader.LockStore
+	Key     leader.LockKey
+	Logger  *slog.Logger
+	Metrics *telemetry.Registry
+}
+
+func NewElection(d ElectionDeps) (*leader.Election, error) {
 	r0, err := leader.New(leader.Deps{
-		Locks:     locks,
-		Key:       backgroundLockKey,
+		Locks:     d.Locks,
+		Key:       d.Key,
 		Interval:  backgroundLockInterval,
 		Now:       clock.Now,
-		NewTimer:  clock.NewTimer,
 		NewTicker: clock.NewTicker,
+		Timeout:   clock.NewTimeout,
+		Logger:    d.Logger,
+		Metrics:   d.Metrics,
 	})
 	if err != nil {
 		return r0, fmt.Errorf("new election: %w", err)

@@ -1,29 +1,29 @@
 package shell_test
 
 import (
-	"altune/api/platform/leader/internal/core"
-	"altune/api/platform/leader/internal/ports"
-	"altune/api/platform/leader/internal/shell"
+	"altune/api/platform/leader"
+	"altune/api/platform/leader/leadertest"
 	"altune/api/shared/clock"
+	"altune/api/shared/clock/clocktest"
 	"altune/api/shared/database"
 	"altune/api/shared/dbtest"
 	"altune/api/shared/logging"
+	"altune/api/shared/redact"
 	"altune/api/shared/timingtest"
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
-	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
-
-const testKey int64 = 8_246_113_907_441_099
 
 const (
 	fastInterval = 20 * time.Millisecond
@@ -37,14 +37,14 @@ const (
 	predecessorDetectionIntervals = 2
 )
 
-func awaitLeader(t *testing.T, e *shell.Election, within time.Duration) bool {
+func awaitLeader(t *testing.T, e *leader.Election, within time.Duration) bool {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), within)
 	defer cancel()
 	return e.Await(ctx)
 }
 
-func isLeader(t *testing.T, e *shell.Election) bool {
+func isLeader(t *testing.T, e *leader.Election) bool {
 	t.Helper()
 	_, release, ok := e.LeaderContext(t.Context())
 	if ok {
@@ -53,50 +53,164 @@ func isLeader(t *testing.T, e *shell.Election) bool {
 	return ok
 }
 
-func newElection(t *testing.T, locks ports.LockStore, key int64, interval time.Duration) *shell.Election {
+func every(interval time.Duration) func(*leader.Deps) {
+	return func(d *leader.Deps) { d.Interval = interval }
+}
+
+func onClock(manual *clocktest.Manual) func(*leader.Deps) {
+	return func(d *leader.Deps) {
+		d.Now, d.NewTicker, d.Timeout = manual.Func(), manual.Ticker(), manual.Timeout()
+	}
+}
+
+func newElection(t *testing.T, d leader.Deps) *leader.Election {
 	t.Helper()
-	e, err := shell.NewElection(locks, key, interval, clock.Now, clock.NewTimer, clock.NewTicker)
+	e, err := leader.New(d)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return e
 }
 
-func TestNewElection_RefusesAMissingTicker(t *testing.T) {
-	e, err := shell.NewElection((&store{}).locks(), testKey, singleTick, clock.Now, clock.NewTimer, nil)
-
-	if e != nil || err == nil || !strings.Contains(err.Error(), "NewElection") || !strings.Contains(err.Error(), "an election needs a ticker") {
-		t.Fatalf("got (%v, %v), want a nil election and an error naming NewElection wrapping the missing-ticker error", e, err)
-	}
-}
-
-func TestNewElection_RefusesAMissingClock(t *testing.T) {
-	e, err := shell.NewElection((&store{}).locks(), testKey, singleTick, nil, clock.NewTimer, clock.NewTicker)
-
-	if e != nil || err == nil || !strings.Contains(err.Error(), "NewElection") || !strings.Contains(err.Error(), "an election needs a clock") {
-		t.Fatalf("got (%v, %v), want a nil election and an error naming NewElection wrapping the missing-clock error", e, err)
-	}
-}
-
-func TestNewElection_RefusesAMissingTimer(t *testing.T) {
-	e, err := shell.NewElection((&store{}).locks(), testKey, singleTick, clock.Now, nil, clock.NewTicker)
-
-	if e != nil || err == nil || !strings.Contains(err.Error(), "NewElection") || !strings.Contains(err.Error(), "an election needs a timer") {
-		t.Fatalf("got (%v, %v), want a nil election and an error naming NewElection wrapping the missing-timer error", e, err)
-	}
-}
-
-func startElection(t *testing.T, locks ports.LockStore, interval time.Duration) *shell.Election {
+func startElection(t *testing.T, d leader.Deps) *leader.Election {
 	t.Helper()
-	e := newElection(t, locks, testKey, interval)
+	e := newElection(t, d)
 	e.Start(t.Context())
 	t.Cleanup(func() { e.Shutdown(timingtest.CleanupContext(t)) })
 	return e
 }
 
-func fastElection(t *testing.T, pool *pgxpool.Pool, interval time.Duration) *shell.Election {
+func startLeader(t *testing.T, d leader.Deps) *leader.Election {
 	t.Helper()
-	return startElection(t, shell.AdaptLocks(database.NewAdvisoryLocks(pool).Acquire), interval)
+	e := startElection(t, d)
+	if !awaitLeader(t, e, 5*time.Second) {
+		t.Fatal("election never settled into leadership")
+	}
+	return e
+}
+
+func databaseKey(t *testing.T) leader.LockKey {
+	return leader.LockKey(dbtest.LockKey(t))
+}
+
+func ownKey(t *testing.T) func(*leader.Deps) {
+	return func(d *leader.Deps) { d.Key = databaseKey(t) }
+}
+
+const manualInterval = time.Hour
+
+type liveDeadlines struct {
+	mu   sync.Mutex
+	live int
+	idle chan struct{}
+}
+
+func newLiveDeadlines() *liveDeadlines { return &liveDeadlines{idle: make(chan struct{})} }
+
+func (l *liveDeadlines) nextIdle() <-chan struct{} {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.idle
+}
+
+func (l *liveDeadlines) counted(inner clock.TimeoutFunc) clock.TimeoutFunc {
+	return func(ctx context.Context, d time.Duration, cause error) (context.Context, context.CancelFunc) {
+		l.mu.Lock()
+		l.live++
+		l.mu.Unlock()
+		ctx, cancel := inner(ctx, d, cause)
+		var once sync.Once
+		return ctx, func() { cancel(); once.Do(l.released) }
+	}
+}
+
+func (l *liveDeadlines) released() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.live--
+	if l.live == 0 {
+		close(l.idle)
+		l.idle = make(chan struct{})
+	}
+}
+
+type handTicked struct {
+	manual    *clocktest.Manual
+	ticks     chan time.Time
+	deadlines *liveDeadlines
+}
+
+func (h handTicked) tickAfter(t *testing.T, d time.Duration) {
+	t.Helper()
+	h.manual.Advance(d)
+	done := h.deadlines.nextIdle()
+	expired, stop := clock.NewTimer(waitLimit)
+	defer stop()
+	select {
+	case h.ticks <- h.manual.Now():
+	case <-expired:
+		t.Fatalf("the loop took no tick within %v", waitLimit)
+	}
+	select {
+	case <-done:
+	case <-expired:
+		t.Fatalf("the operation of a tick kept its deadline for %v", waitLimit)
+	}
+}
+
+func (h handTicked) settle(t *testing.T) {
+	t.Helper()
+	h.tickAfter(t, 3*manualInterval)
+}
+
+func (h handTicked) shutdown(t *testing.T, e *leader.Election, ctx context.Context) {
+	t.Helper()
+	returned := make(chan struct{})
+	go func() {
+		defer close(returned)
+		e.Shutdown(ctx)
+	}()
+	expired, stop := clock.NewTimer(waitLimit)
+	defer stop()
+	select {
+	case <-returned:
+	case <-expired:
+		h.manual.Advance(shutdownLoopBudget)
+		<-returned
+		t.Errorf("Shutdown was still waiting for the loop after %v, so the loop kept running after it was told to stop", waitLimit)
+	}
+}
+
+func startOnAManualClock(t *testing.T, locks leader.LockStore, changes ...func(*leader.Deps)) (*leader.Election, handTicked) {
+	t.Helper()
+	hand := handTicked{manual: clocktest.NewManual(manualStart), ticks: make(chan time.Time), deadlines: newLiveDeadlines()}
+	onHand := func(d *leader.Deps) {
+		d.NewTicker = func(time.Duration) (<-chan time.Time, func()) { return hand.ticks, func() {} }
+		d.Timeout = hand.deadlines.counted(hand.manual.Timeout())
+	}
+	e := newElection(t, leadertest.Deps(locks, append([]func(*leader.Deps){every(manualInterval), onClock(hand.manual), onHand}, changes...)...))
+	firstTick := hand.deadlines.nextIdle()
+	e.Start(t.Context())
+	t.Cleanup(func() { hand.shutdown(t, e, timingtest.CleanupContext(t)) })
+	waitFor(t, firstTick, "the first lock attempt")
+	return e, hand
+}
+
+type acquireFunc func(ctx context.Context, key leader.LockKey) (leader.LockSession, error)
+
+func (f acquireFunc) Acquire(ctx context.Context, key leader.LockKey) (leader.LockSession, error) {
+	return f(ctx, key)
+}
+
+func databaseLocks(pool *pgxpool.Pool) acquireFunc {
+	locks := database.NewAdvisoryLocks(pool)
+	return func(ctx context.Context, key leader.LockKey) (leader.LockSession, error) {
+		session, err := locks.Acquire(ctx, database.LockKey(key))
+		if err != nil {
+			return nil, fmt.Errorf("database locks: %w", err)
+		}
+		return session, nil
+	}
 }
 
 type signal struct {
@@ -108,428 +222,844 @@ func newSignal() *signal { return &signal{ch: make(chan struct{})} }
 
 func (s *signal) fire() { s.once.Do(func() { close(s.ch) }) }
 
-func (s *signal) wait(t *testing.T, within time.Duration, what string) {
+func (s *signal) wait(t *testing.T, what string) {
 	t.Helper()
+	waitFor(t, s.ch, what)
+}
+
+const waitLimit = 10 * time.Second
+
+func waitFor(t *testing.T, done <-chan struct{}, what string) {
+	t.Helper()
+	expired, stop := clock.NewTimer(waitLimit)
+	defer stop()
 	select {
-	case <-s.ch:
-	case <-timingtest.After(within):
-		t.Fatalf("%s did not happen within %v", what, within)
+	case <-done:
+	case <-expired:
+		t.Fatalf("%s did not happen within %v", what, waitLimit)
 	}
 }
 
-type lockConn interface {
-	TryAdvisoryLock(ctx context.Context, key int64) (bool, error)
-	Ping(ctx context.Context) error
-	AdvisoryUnlock(ctx context.Context, key int64) error
-	Release()
-}
-
 type store struct {
-	session  lockConn
+	session  leader.LockSession
 	err      error
+	hangs    bool
+	heldBack <-chan struct{}
 	acquired *signal
 }
 
-func storeOf(session lockConn) *store {
+func storeOf(session leader.LockSession) *store {
 	return &store{session: session, acquired: newSignal()}
 }
 
-func (s *store) acquire(context.Context) (lockConn, error) {
-	defer s.acquired.fire()
-	if s.err != nil {
+func failingStore(err error) *store {
+	return &store{err: err, acquired: newSignal()}
+}
+
+func hungStore() *store {
+	return &store{hangs: true, acquired: newSignal()}
+}
+
+func heldBackStore(session leader.LockSession, until <-chan struct{}) *store {
+	return &store{session: session, heldBack: until, acquired: newSignal()}
+}
+
+func (s *store) acquire(ctx context.Context, _ leader.LockKey) (leader.LockSession, error) {
+	s.acquired.fire()
+	switch {
+	case s.hangs:
+		<-ctx.Done()
+		return nil, ctx.Err()
+	case s.err != nil:
 		return nil, s.err
+	case s.heldBack != nil:
+		<-s.heldBack
 	}
 	return s.session, nil
 }
 
-func (s *store) locks() ports.LockStore { return shell.AdaptLocks(s.acquire) }
+func (s *store) locks() leader.LockStore { return acquireFunc(s.acquire) }
 
-type session struct {
-	mu                   sync.Mutex
-	lockLost             bool
-	lockErr              error
-	pingErr              error
-	pingWaitsForDeadline bool
-	unlockCtxErr         error
-	unlockBudget         time.Duration
-	unlockValue          any
-	unlockAttempted      bool
-	unlocked             bool
-	released             bool
+type sessionCalls struct{ unlocks, releases, discards int }
+
+type fakeSession struct {
+	mu                     sync.Mutex
+	lockLost               bool
+	lockErr                error
+	checkErr               error
+	checkWaitsForDeadline  bool
+	checkHeldUntil         chan struct{}
+	lockWaitsForDeadline   bool
+	unlockWaitsForDeadline bool
+	unlockCtxErr           error
+	unlockErr              error
+	unlockDeadline         time.Time
+	unlockValue            any
+	calls                  sessionCalls
+	unlocked               bool
+	held                   bool
+	endedBy                error
+	table                  *lockTable
+	atGiveBack             func()
 
 	locked     *signal
-	pinged     *signal
+	checked    *signal
 	releasedAt *signal
 }
 
-func newSession() *session {
-	return &session{locked: newSignal(), pinged: newSignal(), releasedAt: newSignal()}
+func newSession() *fakeSession {
+	return &fakeSession{locked: newSignal(), checked: newSignal(), releasedAt: newSignal()}
 }
 
-func (s *session) TryAdvisoryLock(context.Context, int64) (bool, error) {
+func (s *fakeSession) TryLock(ctx context.Context) (bool, error) {
+	s.mu.Lock()
+	waits := s.lockWaitsForDeadline
+	s.mu.Unlock()
+	if waits {
+		s.locked.fire()
+		<-ctx.Done()
+		return false, ctx.Err()
+	}
 	defer s.locked.fire()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return !s.lockLost && s.lockErr == nil, s.lockErr
+	if s.lockErr != nil {
+		return false, s.lockErr
+	}
+	won := !s.lockLost && (s.table == nil || s.table.try(s))
+	s.held = s.held || won
+	return won, nil
 }
 
-func (s *session) Ping(ctx context.Context) error {
-	s.pinged.fire()
+func (s *fakeSession) CheckHeld(ctx context.Context) error {
+	s.checked.fire()
 	s.mu.Lock()
-	waits, err := s.pingWaitsForDeadline, s.pingErr
+	waits, heldUntil, err, held := s.checkWaitsForDeadline, s.checkHeldUntil, s.checkErr, s.held
 	s.mu.Unlock()
-	if waits {
+	if heldUntil != nil {
+		<-heldUntil
+	}
+	switch {
+	case waits:
 		<-ctx.Done()
 		return ctx.Err()
+	case err != nil:
+		return err
+	case !held:
+		return errKeyNotHeld
 	}
-	return err
+	return nil
 }
 
-func (s *session) AdvisoryUnlock(ctx context.Context, _ int64) error {
+func (s *fakeSession) Unlock(ctx context.Context) error {
+	s.mu.Lock()
+	waits, atGiveBack := s.unlockWaitsForDeadline, s.atGiveBack
+	s.mu.Unlock()
+	if atGiveBack != nil {
+		atGiveBack()
+	}
+	if waits {
+		<-ctx.Done()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.unlockAttempted = true
+	s.calls.unlocks++
 	if deadline, ok := ctx.Deadline(); ok {
-		s.unlockBudget = deadline.Sub(clock.Now())
+		s.unlockDeadline = deadline
 	}
 	s.unlockValue = ctx.Value(budgetKey{})
+	if s.unlockErr != nil {
+		return s.unlockErr
+	}
 	if err := ctx.Err(); err != nil {
 		s.unlockCtxErr = err
 		return err
 	}
+	if s.endedBy != nil {
+		return fmt.Errorf("unlock on an ended session: %w", s.endedBy)
+	}
+	if !s.held {
+		return errKeyNotHeld
+	}
+	s.letGo()
 	s.unlocked = true
 	return nil
 }
 
-func (s *session) Release() {
+func (s *fakeSession) letGo() {
+	s.held = false
+	if s.table != nil {
+		s.table.free(s)
+	}
+}
+
+func (s *fakeSession) Release() {
 	s.mu.Lock()
-	s.released = true
+	s.calls.releases++
 	s.mu.Unlock()
 	s.releasedAt.fire()
 }
 
-func (s *session) fail(err error) {
+func (s *fakeSession) Discard(context.Context) error {
+	s.mu.Lock()
+	atGiveBack := s.atGiveBack
+	s.mu.Unlock()
+	if atGiveBack != nil {
+		atGiveBack()
+	}
+	s.mu.Lock()
+	s.calls.discards++
+	s.letGo()
+	s.mu.Unlock()
+	s.releasedAt.fire()
+	return nil
+}
+
+func (s *fakeSession) whenGivenBack(run func()) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.pingErr = err
+	s.atGiveBack = run
+}
+
+func (s *fakeSession) wasReleased() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.calls.releases > 0
+}
+
+func (s *fakeSession) wasDiscarded() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.calls.discards > 0
+}
+
+func (s *fakeSession) fail(err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.checkErr = err
+	s.lockLost = true
+	s.endedBy = err
+	s.letGo()
+}
+
+func (s *fakeSession) hang() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.checkWaitsForDeadline = true
 	s.lockLost = true
 }
 
-func (s *session) hang() {
+func (s *fakeSession) heal() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.pingWaitsForDeadline = true
-	s.lockLost = true
+	s.checkErr = nil
+	s.lockLost = false
+	s.endedBy = nil
 }
 
-func (s *session) state() (unlockAttempted, unlocked, released bool, unlockCtxErr error) {
+func (s *fakeSession) state() (unlockAttempted, unlocked, released bool, unlockCtxErr error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.unlockAttempted, s.unlocked, s.released, s.unlockCtxErr
+	return s.calls.unlocks > 0, s.unlocked, s.calls.releases > 0, s.unlockCtxErr
 }
 
-func captureWarnings(t *testing.T) *logging.Capture {
-	t.Helper()
-	return captureLogs(t, slog.LevelWarn)
+func (s *fakeSession) callsMade() sessionCalls {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.calls
 }
 
-func captureLogs(t *testing.T, level slog.Level) *logging.Capture {
-	t.Helper()
-	return logging.CaptureText(t, level)
+var (
+	errSessionEnded = errors.New("the session ended")
+	errKeyNotHeld   = errors.New("the session does not hold the key")
+)
+
+type lockTable struct {
+	mu     sync.Mutex
+	holder *fakeSession
 }
 
-func runOneTick(t *testing.T, s *store) *shell.Election {
+func (l *lockTable) Acquire(context.Context, leader.LockKey) (leader.LockSession, error) {
+	session := newSession()
+	session.table = l
+	return session, nil
+}
+
+func (l *lockTable) try(s *fakeSession) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.holder != nil && l.holder != s {
+		return false
+	}
+	l.holder = s
+	return true
+}
+
+func (l *lockTable) free(s *fakeSession) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.holder == s {
+		l.holder = nil
+	}
+}
+
+func (l *lockTable) endHolder(t *testing.T) {
 	t.Helper()
-	e := newElection(t, s.locks(), testKey, singleTick)
+	l.mu.Lock()
+	holder := l.holder
+	l.mu.Unlock()
+	if holder == nil {
+		t.Fatal("no session holds the key, so none can be ended")
+	}
+	holder.fail(errSessionEnded)
+}
+
+func TestFakeLocks_KeepTheLockStoreContract(t *testing.T) {
+	leadertest.LockStoreContract(t, func(*testing.T) leadertest.LockStoreUnderTest {
+		table := &lockTable{}
+		return leadertest.LockStoreUnderTest{Locks: table, Key: leadertest.Key, EndSession: table.endHolder}
+	})
+}
+
+func captureWarnings() (*logging.Capture, func(*leader.Deps)) {
+	return captureLogs(slog.LevelWarn)
+}
+
+func captureLogs(level slog.Level) (*logging.Capture, func(*leader.Deps)) {
+	logged := &logging.Capture{}
+	logger := slog.New(slog.NewTextHandler(logged, &slog.HandlerOptions{Level: level}))
+	return logged, func(d *leader.Deps) { d.Logger = logger }
+}
+
+func runOneTick(t *testing.T, s *store, changes ...func(*leader.Deps)) *leader.Election {
+	t.Helper()
+	d := leadertest.Deps(s.locks(), changes...)
+	d.Interval = singleTick
+	e := newElection(t, d)
 	e.Start(t.Context())
-	s.acquired.wait(t, 2*time.Second, "the first lock attempt")
+	s.acquired.wait(t, "the first lock attempt")
+	synctest.Wait()
 	e.Shutdown(t.Context())
 	return e
 }
 
+type acquireCase struct {
+	name    string
+	session *fakeSession
+	store   *store
+	event   string
+	stage   string
+	cause   string
+	failed  string
+	calls   map[string]int64
+}
+
+func acquireCases() []acquireCase {
+	won, lost, refused := newSession(), newSession(), newSession()
+	lost.lockLost = true
+	refused.lockErr = errors.New("connection reset by peer")
+	return []acquireCase{
+		{name: "a win held until shutdown", session: won, store: storeOf(won), event: "leader.lock_won", calls: map[string]int64{"acquire.ok": 1, "try_lock.ok": 1, "unlock.ok": 1}},
+		{name: "a lost race", session: lost, store: storeOf(lost), event: "leader.lock_contended", calls: map[string]int64{"acquire.ok": 1, "try_lock.contended": 1}},
+		{name: "a failed lock query", session: refused, store: storeOf(refused), event: "leader.acquire_failed", stage: "advisory_lock", cause: "connection reset by peer", failed: "try_lock", calls: map[string]int64{"acquire.ok": 1, "try_lock.error": 1}},
+		{name: "a failed pool acquire", store: failingStore(errors.New("pool exhausted")), event: "leader.acquire_failed", stage: "pool_acquire", cause: "pool exhausted", failed: "acquire", calls: map[string]int64{"acquire.error": 1}},
+	}
+}
+
+func acquireErrors() []acquireCase {
+	var errs []acquireCase
+	for _, c := range acquireCases() {
+		if c.stage != "" {
+			errs = append(errs, c)
+		}
+	}
+	return errs
+}
+
 func TestElection_OnlyOneInstanceWins(t *testing.T) {
 	pool := dbtest.Pool(t)
-
-	first := fastElection(t, pool, databaseInterval)
-	if !awaitLeader(t, first, 5*time.Second) {
+	first, firstHand := startOnAManualClock(t, databaseLocks(pool), ownKey(t))
+	firstHand.settle(t)
+	if !isLeader(t, first) {
 		t.Fatal("first election never acquired the lock")
 	}
 
-	second := fastElection(t, pool, databaseInterval)
-	if awaitLeader(t, second, time.Second) {
+	second, secondHand := startOnAManualClock(t, databaseLocks(pool), ownKey(t))
+	secondHand.tickAfter(t, manualInterval)
+	secondHand.settle(t)
+
+	if isLeader(t, second) {
 		t.Fatal("second election acquired a lock the first already holds")
+	}
+	if got, want := second.Counters(), (leader.Counters{Attempts: 3, Contended: 3}); got != want {
+		t.Fatalf("second election counters = %+v over attempts that span the settle window, want %+v: every attempt lost to the holder", got, want)
 	}
 }
 
 func TestElection_SuccessorTakesOverAfterShutdown(t *testing.T) {
 	pool := dbtest.Pool(t)
-	ctx := t.Context()
-
-	outgoing := newElection(t, shell.AdaptLocks(database.NewAdvisoryLocks(pool).Acquire), testKey, databaseInterval)
-	outgoing.Start(ctx)
-	if !awaitLeader(t, outgoing, 5*time.Second) {
+	outgoing, outgoingHand := startOnAManualClock(t, databaseLocks(pool), ownKey(t))
+	outgoingHand.settle(t)
+	if !isLeader(t, outgoing) {
 		t.Fatal("outgoing election never acquired the lock")
 	}
-
-	incoming := fastElection(t, pool, databaseInterval)
+	incoming, incomingHand := startOnAManualClock(t, databaseLocks(pool), ownKey(t))
 	if isLeader(t, incoming) {
 		t.Fatal("incoming election is leader while the outgoing one still holds the lock")
 	}
 
-	outgoing.Shutdown(ctx)
+	outgoingHand.shutdown(t, outgoing, t.Context())
+	incomingHand.tickAfter(t, manualInterval)
+	incomingHand.settle(t)
 
-	if !awaitLeader(t, incoming, 5*time.Second) {
-		t.Fatal("incoming election never took over after the outgoing one released")
+	if !isLeader(t, incoming) {
+		t.Fatalf("incoming election never took over after the outgoing one released: counters %+v", incoming.Counters())
+	}
+}
+
+type failingLockQuery struct{ leader.LockSession }
+
+func (failingLockQuery) TryLock(context.Context) (bool, error) {
+	return false, errors.New("lock query failed")
+}
+
+func failFirstLockQueries(n int, acquire acquireFunc) acquireFunc {
+	var failed atomic.Int64
+	return func(ctx context.Context, key leader.LockKey) (leader.LockSession, error) {
+		session, err := acquire(ctx, key)
+		if err != nil {
+			return nil, err
+		}
+		if failed.Add(1) <= int64(n) {
+			return failingLockQuery{session}, nil
+		}
+		return session, nil
+	}
+}
+
+func closeWithin(t *testing.T, pool *pgxpool.Pool, within time.Duration) {
+	t.Helper()
+	closed := make(chan struct{})
+	go func() {
+		defer close(closed)
+		pool.Close()
+	}()
+	expired, stop := clock.NewTimer(within)
+	defer stop()
+	select {
+	case <-closed:
+	case <-expired:
+		t.Errorf("the pool could not close within %v: a connection taken from it was never handed back", within)
+	}
+}
+
+func TestElection_LosingAndFailingMoreTimesThanThePoolHoldsLeaksNoConnection(t *testing.T) {
+	const poolSize = 2
+	holder, holderHand := startOnAManualClock(t, databaseLocks(dbtest.Pool(t)), ownKey(t))
+	holderHand.settle(t)
+	if !isLeader(t, holder) {
+		t.Fatal("the holder never acquired the lock")
+	}
+	small, err := database.NewPool(t.Context(), dbtest.DatabaseURL(t), poolSize)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { closeWithin(t, small, 5*time.Second) })
+	contender, contenderHand := startOnAManualClock(t, failFirstLockQueries(poolSize+1, databaseLocks(small)), ownKey(t))
+	for range 2*(poolSize+1) - 1 {
+		contenderHand.tickAfter(t, manualInterval)
+	}
+	if got, want := contender.Counters(), (leader.Counters{Attempts: 2 * (poolSize + 1), Contended: poolSize + 1, Failures: poolSize + 1}); got != want {
+		t.Fatalf("contender counters = %+v, want %+v: more failed and lost attempts than its pool of %d holds", got, want, poolSize)
+	}
+
+	holderHand.shutdown(t, holder, t.Context())
+	contenderHand.tickAfter(t, manualInterval)
+	contenderHand.settle(t)
+
+	if !isLeader(t, contender) {
+		t.Fatalf("after %+v the contender never won the freed lock: its pool of %d ran out of connections", contender.Counters(), poolSize)
 	}
 }
 
 func TestElection_AwaitUnblocksOnAcquire(t *testing.T) {
-	e := fastElection(t, dbtest.Pool(t), databaseInterval)
+	synctest.Test(t, func(t *testing.T) {
+		e := startElection(t, leadertest.Deps(storeOf(newSession()).locks(), every(fastInterval)))
 
-	if !awaitLeader(t, e, 5*time.Second) {
-		t.Fatal("Await did not unblock after the lock was acquired")
-	}
+		if !awaitLeader(t, e, 5*time.Second) {
+			t.Fatal("Await did not unblock after the lock was acquired")
+		}
+	})
 }
 
 func TestElection_AwaitReturnsFalseWhenNeverLeader(t *testing.T) {
-	pool := dbtest.Pool(t)
+	synctest.Test(t, func(t *testing.T) {
+		standbySession := newSession()
+		standbySession.lockLost = true
+		standby := startElection(t, leadertest.Deps(storeOf(standbySession).locks(), every(fastInterval)))
 
-	holder := fastElection(t, pool, databaseInterval)
-	if !awaitLeader(t, holder, 5*time.Second) {
-		t.Fatal("holder never acquired the lock")
-	}
+		if awaitLeader(t, standby, 200*time.Millisecond) {
+			t.Fatal("Await reported leadership the standby never held")
+		}
+	})
+}
 
-	standby := fastElection(t, pool, databaseInterval)
-	if awaitLeader(t, standby, time.Second) {
-		t.Fatal("Await reported leadership the standby never held")
+func TestElection_ShutdownWithoutStartReturnsAtOnceWithoutWarning(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		logged, logTo := captureWarnings()
+		session := newSession()
+		s := storeOf(session)
+		e := newElection(t, leadertest.Deps(s.locks(), every(singleTick), logTo, func(d *leader.Deps) { d.Timeout = spentAtOnce }))
+
+		e.Shutdown(t.Context())
+
+		if strings.Contains(logged.String(), "leader.release_skipped") {
+			t.Errorf("Shutdown without Start warned, got: %q", logged.String())
+		}
+		if attempted, unlocked, released, _ := session.state(); attempted || unlocked || released || session.wasDiscarded() {
+			t.Error("Shutdown without Start touched a session")
+		}
+		if c := e.Counters(); c != (leader.Counters{}) {
+			t.Errorf("counters = %+v after Shutdown without Start, want all zero", c)
+		}
+	})
+}
+
+func TestElection_LogsTheLockKeyUnderANameTheSharedRedactionKeeps(t *testing.T) {
+	for _, tc := range acquireCases() {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				logged := &logging.Capture{}
+				logger := slog.New(slog.NewJSONHandler(logged, &slog.HandlerOptions{Level: slog.LevelDebug}))
+
+				runOneTick(t, tc.store, func(d *leader.Deps) { d.Logger = logger })
+
+				checkLockKeyKept(t, logged.String(), tc.event)
+			})
+		})
 	}
 }
 
-func TestElection_ShutdownWithoutStartIsSafe(t *testing.T) {
-	e := newElection(t, (&store{}).locks(), testKey, singleTick)
-	e.Shutdown(t.Context())
+func checkLockKeyKept(t *testing.T, lines, event string) {
+	t.Helper()
+	for line := range strings.Lines(lines) {
+		var record map[string]any
+		if err := json.Unmarshal([]byte(line), &record); err != nil || record[slog.MessageKey] != event {
+			continue
+		}
+		for name, value := range record {
+			if value == float64(leadertest.Key) && !redact.IsSecretKey(name) {
+				return
+			}
+		}
+		t.Fatalf("%s carries the lock key %d under no name the shared redaction keeps: %s", event, leadertest.Key, line)
+	}
+	t.Fatalf("no %s line was logged, got: %q", event, lines)
 }
 
-func TestElection_PoolFailureIsLoggedAndCounted(t *testing.T) {
-	logged := captureWarnings(t)
+func TestElection_LogsToTheLoggerItIsHandedAndNotToTheDefault(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		first, logToFirst := captureWarnings()
+		second, logToSecond := captureWarnings()
 
-	e := runOneTick(t, &store{err: errors.New("pool exhausted"), acquired: newSignal()})
+		runOneTick(t, failingStore(errors.New("first pool exhausted")), logToFirst)
+		runOneTick(t, failingStore(errors.New("second pool exhausted")), logToSecond)
 
-	if !strings.Contains(logged.String(), "leader.acquire_failed") {
-		t.Errorf("a failed pool acquire emitted no warning, got: %q", logged.String())
-	}
-	if !strings.Contains(logged.String(), "pool exhausted") {
-		t.Errorf("the acquire warning did not carry the cause, got: %q", logged.String())
-	}
-	if c := e.Counters(); c.Attempts != 1 || c.Failures != 1 || c.Contended != 0 || c.Wins != 0 {
-		t.Errorf("counters = %+v, want one attempt counted as a failure, not as contention", c)
+		if got := strings.Count(first.String(), "leader.acquire_failed"); got != 1 || !strings.Contains(first.String(), "first pool exhausted") {
+			t.Errorf("the first election's logger got %d acquire warnings, want its 1, got: %q", got, first.String())
+		}
+		if strings.Contains(second.String(), "first pool exhausted") || !strings.Contains(second.String(), "second pool exhausted") {
+			t.Errorf("the second election's logger did not get only its own warning, got: %q", second.String())
+		}
+	})
+}
+
+func TestElection_AFailedAcquireIsWarnedWithItsStageAndCauseAndCounted(t *testing.T) {
+	for _, tc := range acquireErrors() {
+		t.Run(tc.stage, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				logged, logTo := captureWarnings()
+
+				e := runOneTick(t, tc.store, logTo)
+
+				checkAcquireWarning(t, logged.String(), tc)
+				if got, want := e.Counters(), (leader.Counters{Attempts: 1, Failures: 1}); got != want {
+					t.Errorf("counters = %+v, want %+v: one attempt counted as a failure, not as contention", got, want)
+				}
+				if tc.session != nil && !tc.session.wasReleased() {
+					t.Error("the session was not handed back to the pool after the lock query failed")
+				}
+			})
+		})
 	}
 }
 
-func TestElection_LockQueryFailureIsLoggedAndCounted(t *testing.T) {
-	logged := captureWarnings(t)
-	conn := newSession()
-	conn.lockErr = errors.New("connection reset by peer")
-
-	e := runOneTick(t, storeOf(conn))
-
-	if !strings.Contains(logged.String(), "leader.acquire_failed") {
-		t.Errorf("a failed lock query emitted no warning, got: %q", logged.String())
+func checkAcquireWarning(t *testing.T, logged string, tc acquireCase) {
+	t.Helper()
+	for _, part := range []string{"leader.acquire_failed", "stage=" + tc.stage, tc.cause, "lock_key=8246113907441099"} {
+		if !strings.Contains(logged, part) {
+			t.Errorf("the acquire warning does not hold %q, got: %q", part, logged)
+		}
 	}
-	if c := e.Counters(); c.Attempts != 1 || c.Failures != 1 || c.Contended != 0 || c.Wins != 0 {
-		t.Errorf("counters = %+v, want the failed lock query counted as a failure", c)
+}
+
+type hungAcquire struct {
+	stage   string
+	locks   leader.LockStore
+	started *signal
+}
+
+func hungAcquires() []hungAcquire {
+	pool := hungStore()
+	session := newSession()
+	session.lockWaitsForDeadline = true
+	return []hungAcquire{
+		{stage: "pool_acquire", locks: pool.locks(), started: pool.acquired},
+		{stage: "advisory_lock", locks: storeOf(session).locks(), started: session.locked},
 	}
-	if _, _, released, _ := conn.state(); !released {
-		t.Error("the connection was not returned to the pool after the lock query failed")
+}
+
+func TestElection_ShutdownDuringAHungAcquireIsNeitherCountedNorWarned(t *testing.T) {
+	for _, hung := range hungAcquires() {
+		t.Run(hung.stage, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				logged, logTo := captureWarnings()
+				e := newElection(t, leadertest.Deps(hung.locks, every(singleTick), logTo))
+				e.Start(t.Context())
+				hung.started.wait(t, "the hung lock attempt")
+
+				e.Shutdown(t.Context())
+
+				if c := e.Counters(); c.Failures != 0 {
+					t.Errorf("counters = %+v, want Failures 0: shutting down is not a failed acquire", c)
+				}
+				if strings.Contains(logged.String(), "leader.acquire_failed") {
+					t.Errorf("a shutdown that cut the acquire short warned leader.acquire_failed, got: %q", logged.String())
+				}
+			})
+		})
+	}
+}
+
+func TestElection_AnAcquireCutByItsDeadlineIsCountedAndWarned(t *testing.T) {
+	for _, hung := range hungAcquires() {
+		t.Run(hung.stage, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				logged, logTo := captureWarnings()
+				e := startElection(t, leadertest.Deps(hung.locks, every(fastInterval), logTo))
+
+				time.Sleep(fastInterval)
+				synctest.Wait()
+				if !strings.Contains(logged.String(), "leader.acquire_failed") {
+					t.Fatalf("no warning one interval into an acquire that hangs, got: %q", logged.String())
+				}
+				if got := logged.String(); !strings.Contains(got, "stage="+hung.stage) || !strings.Contains(got, "deadline exceeded") {
+					t.Errorf("an acquire cut by its deadline was not warned with stage %s and the deadline, got: %q", hung.stage, got)
+				}
+				if c := e.Counters(); c.Failures != 1 {
+					t.Errorf("counters = %+v, want Failures 1: the acquire its deadline cut, counted once", c)
+				}
+			})
+		})
 	}
 }
 
 func TestElection_LostRaceIsCountedWithoutWarning(t *testing.T) {
-	logged := captureWarnings(t)
-	conn := newSession()
-	conn.lockLost = true
+	synctest.Test(t, func(t *testing.T) {
+		logged, logTo := captureWarnings()
+		session := newSession()
+		session.lockLost = true
 
-	e := runOneTick(t, storeOf(conn))
+		e := runOneTick(t, storeOf(session), logTo)
 
-	if logged.String() != "" {
-		t.Errorf("losing the race to another instance warned, got: %q", logged.String())
-	}
-	if c := e.Counters(); c.Attempts != 1 || c.Contended != 1 || c.Failures != 0 || c.Wins != 0 {
-		t.Errorf("counters = %+v, want the lost race counted as contention, not as a failure", c)
-	}
-	if _, _, released, _ := conn.state(); !released {
-		t.Error("the connection was not returned to the pool after losing the race")
-	}
-}
-
-func TestElection_WinningTheLockIsCountedAndHeldUntilShutdown(t *testing.T) {
-	conn := newSession()
-
-	e := runOneTick(t, storeOf(conn))
-
-	if c := e.Counters(); c.Attempts != 1 || c.Wins != 1 || c.Contended != 0 || c.Failures != 0 {
-		t.Errorf("counters = %+v, want one attempt counted as a win", c)
-	}
-	if _, unlocked, released, _ := conn.state(); !unlocked || !released {
-		t.Error("shutdown did not unlock and return the connection it won")
-	}
-}
-
-func TestElection_CountsWinsAndTermEnds(t *testing.T) {
-	conn := newSession()
-	e := startElection(t, storeOf(conn).locks(), fastInterval)
-	if !awaitLeader(t, e, 5*time.Second) {
-		t.Fatal("election never settled into leadership")
-	}
-
-	conn.fail(errors.New("session terminated"))
-	conn.releasedAt.wait(t, 2*time.Second, "releasing the dead session")
-	e.Shutdown(t.Context())
-
-	if c := e.Counters(); c.Wins != 1 || c.TermEnds != 1 || c.HoldsLost != 1 {
-		t.Errorf("counters = %+v, want one win followed by one lost hold that ended the term", c)
-	}
+		if logged.String() != "" {
+			t.Errorf("losing the race to another instance warned, got: %q", logged.String())
+		}
+		if c := e.Counters(); c.Attempts != 1 || c.Contended != 1 || c.Failures != 0 || c.Wins != 0 {
+			t.Errorf("counters = %+v, want the lost race counted as contention, not as a failure", c)
+		}
+		if _, _, released, _ := session.state(); !released {
+			t.Error("the session was not handed back to the pool after losing the race")
+		}
+	})
 }
 
 type budgetKey struct{}
 
-func TestElection_ShutdownReleaseKeepsItsFullBudgetAndTheCallersValues(t *testing.T) {
-	conn := newSession()
-	e := newElection(t, storeOf(conn).locks(), testKey, singleTick)
-	e.Start(t.Context())
-	conn.locked.wait(t, 2*time.Second, "winning the lock")
-	parent, cancel := context.WithTimeout(context.WithValue(t.Context(), budgetKey{}, "caller"), time.Nanosecond)
-	defer cancel()
-
-	e.Shutdown(parent)
-
-	conn.mu.Lock()
-	budget, value, unlockErr := conn.unlockBudget, conn.unlockValue, conn.unlockCtxErr
-	conn.mu.Unlock()
-	if unlockErr != nil {
-		t.Fatalf("release ran on an expired context: %v", unlockErr)
-	}
-	if budget < 4*time.Second || budget > 5*time.Second {
-		t.Fatalf("release budget = %v, want about the full 5s shutdownReleaseBudget", budget)
-	}
-	if value != "caller" {
-		t.Fatalf("release context value = %v, want the caller's value", value)
-	}
-}
-
-func TestElection_ShutdownReleasesLockWithFreshDeadline(t *testing.T) {
-	conn := newSession()
-	s := storeOf(conn)
-	e := newElection(t, s.locks(), testKey, singleTick)
-	e.Start(t.Context())
-	conn.locked.wait(t, 2*time.Second, "winning the lock")
-
-	expired, cancel := context.WithCancel(t.Context())
+func TestElection_ShutdownReleasesOnAFreshDeadlineThatKeepsTheCallersValuesThoughTheCallerGaveUp(t *testing.T) {
+	session := newSession()
+	e, hand := startOnAManualClock(t, storeOf(session).locks())
+	gaveUp, cancel := context.WithCancel(context.WithValue(t.Context(), budgetKey{}, "caller"))
 	cancel()
-	e.Shutdown(expired)
 
-	attempted, unlocked, released, unlockErr := conn.state()
+	hand.shutdown(t, e, gaveUp)
+
+	attempted, unlocked, released, unlockErr := session.state()
 	if !attempted {
 		t.Fatal("shutdown never attempted to release the advisory lock")
 	}
-	if unlockErr != nil {
-		t.Fatalf("unlock ran on an already-expired context: %v", unlockErr)
-	}
-	if !unlocked {
-		t.Fatal("advisory lock not released before the connection returned to the pool")
+	if unlockErr != nil || !unlocked {
+		t.Fatalf("unlock ran on the caller's cancelled context (unlocked %v, error %v), want a fresh deadline", unlocked, unlockErr)
 	}
 	if !released {
-		t.Fatal("connection was not returned to the pool")
+		t.Fatal("the session was not handed back to the pool after the unlock")
+	}
+	session.mu.Lock()
+	value := session.unlockValue
+	session.mu.Unlock()
+	if value != "caller" {
+		t.Fatalf("release context value = %v, want the caller's value %q", value, "caller")
 	}
 }
 
-func TestElection_VerifyDoesNotFreezeOnStuckPing(t *testing.T) {
-	conn := newSession()
-	e := startElection(t, storeOf(conn).locks(), fastInterval)
-	if !awaitLeader(t, e, 5*time.Second) {
-		t.Fatal("election never settled into leadership")
-	}
+var manualStart = time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
 
-	conn.hang()
+func TestElection_AnOperationDeadlineRunsOnTheClockItIsHanded(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		manual := clocktest.NewManual(manualStart)
+		logged, logTo := captureWarnings()
+		e := startElection(t, leadertest.Deps(hungStore().locks(), every(time.Hour), logTo, onClock(manual)))
+		synctest.Wait()
 
-	conn.releasedAt.wait(t, 2*time.Second, "giving up on the unresponsive connection")
-	if isLeader(t, e) {
-		t.Fatal("the election kept leadership despite an unresponsive connection")
-	}
-	if got := e.Counters().HoldsLost; got != 1 {
-		t.Fatalf("HoldsLost = %d, want 1", got)
-	}
+		manual.Advance(time.Hour)
+		synctest.Wait()
+
+		if c := e.Counters(); c.Failures != 1 || !strings.Contains(logged.String(), "deadline exceeded") {
+			t.Fatalf("after the handed clock moved one interval: counters %+v, log %q, want the hung acquire cut and warned", c, logged.String())
+		}
+	})
 }
 
-type blockingPingConn struct {
-	pinging *signal
-	unblock chan struct{}
+func TestElection_ShutdownReleaseBudgetRunsOnTheClockItIsHanded(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		manual := clocktest.NewManual(manualStart)
+		session := newSession()
+		e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(time.Hour), onClock(manual)))
+		e.Start(t.Context())
+		session.locked.wait(t, "winning the lock")
 
-	mu             sync.Mutex
-	midPing        bool
-	touchedMidPing bool
-	unlocked       bool
-	released       bool
+		e.Shutdown(t.Context())
+
+		session.mu.Lock()
+		deadline := session.unlockDeadline
+		session.mu.Unlock()
+		if want := manualStart.Add(5 * time.Second); !deadline.Equal(want) {
+			t.Fatalf("release deadline on the handed clock = %v, want %v: exactly the 5s shutdownReleaseBudget after shutdown began", deadline, want)
+		}
+	})
 }
 
-func newBlockingPingConn() *blockingPingConn {
-	return &blockingPingConn{pinging: newSignal(), unblock: make(chan struct{})}
+func TestElection_VerifyDoesNotFreezeOnAStuckCheckOfTheHold(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		session := newSession()
+		e := startLeader(t, leadertest.Deps(storeOf(session).locks(), every(fastInterval)))
+
+		session.hang()
+
+		session.releasedAt.wait(t, "giving up on the unresponsive session")
+		if isLeader(t, e) {
+			t.Fatal("the election kept leadership despite an unresponsive session")
+		}
+		if got := e.Counters().HoldsLost; got != 1 {
+			t.Fatalf("HoldsLost = %d, want 1", got)
+		}
+	})
 }
 
-func (c *blockingPingConn) TryAdvisoryLock(context.Context, int64) (bool, error) { return true, nil }
+func TestElection_AHungUnlockAfterALostHoldDoesNotFreezeTheLoop(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		session := newSession()
+		session.unlockWaitsForDeadline = true
+		e := startLeader(t, leadertest.Deps(storeOf(session).locks(), every(databaseInterval)))
+		attemptsWhileLeading := e.Counters().Attempts
 
-func (c *blockingPingConn) Ping(context.Context) error {
-	c.setMidPing(true)
-	defer c.setMidPing(false)
-	c.pinging.fire()
-	<-c.unblock
+		session.fail(errors.New("session terminated"))
+
+		time.Sleep(3 * databaseInterval)
+		synctest.Wait()
+		if got := e.Counters().Attempts; got <= attemptsWhileLeading {
+			t.Fatalf("attempts = %d three intervals after the unlock hung, want more than the %d made while leading", got, attemptsWhileLeading)
+		}
+		if !session.wasDiscarded() {
+			t.Error("the session whose unlock ran out of time was not closed")
+		}
+	})
+}
+
+type blockingCheckSession struct {
+	checking *signal
+	unblock  chan struct{}
+
+	mu              sync.Mutex
+	midCheck        bool
+	touchedMidCheck bool
+	unlocked        bool
+	released        bool
+}
+
+func newBlockingCheckSession() *blockingCheckSession {
+	return &blockingCheckSession{checking: newSignal(), unblock: make(chan struct{})}
+}
+
+func (s *blockingCheckSession) TryLock(context.Context) (bool, error) { return true, nil }
+
+func (s *blockingCheckSession) CheckHeld(context.Context) error {
+	s.setMidCheck(true)
+	defer s.setMidCheck(false)
+	s.checking.fire()
+	<-s.unblock
 	return nil
 }
 
-func (c *blockingPingConn) AdvisoryUnlock(context.Context, int64) error {
-	c.touch(&c.unlocked)
+func (s *blockingCheckSession) Unlock(context.Context) error {
+	s.touch(&s.unlocked)
 	return nil
 }
 
-func (c *blockingPingConn) Release() { c.touch(&c.released) }
+func (s *blockingCheckSession) Release() { s.touch(&s.released) }
 
-func (c *blockingPingConn) setMidPing(inFlight bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.midPing = inFlight
+func (s *blockingCheckSession) Discard(context.Context) error {
+	s.touch(&s.released)
+	return nil
 }
 
-func (c *blockingPingConn) touch(call *bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+func (s *blockingCheckSession) setMidCheck(inFlight bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.midCheck = inFlight
+}
+
+func (s *blockingCheckSession) touch(call *bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	*call = true
-	c.touchedMidPing = c.touchedMidPing || c.midPing
+	s.touchedMidCheck = s.touchedMidCheck || s.midCheck
 }
 
-func (c *blockingPingConn) usedWhilePinging() bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.touchedMidPing
+func (s *blockingCheckSession) usedWhileChecking() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.touchedMidCheck
 }
 
-func (c *blockingPingConn) releasedLock() bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.unlocked && c.released
+func (s *blockingCheckSession) releasedLock() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.unlocked && s.released
 }
 
-func (c *blockingPingConn) touchedAtAll() bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.unlocked || c.released
+func (s *blockingCheckSession) touchedAtAll() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.unlocked || s.released
 }
 
 func TestElection_ShutdownReleasesOnlyAfterInFlightVerifyFinishes(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		conn := newBlockingPingConn()
-		e := newElection(t, storeOf(conn).locks(), testKey, fastInterval)
+		session := newBlockingCheckSession()
+		e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(fastInterval)))
 		e.Start(t.Context())
-		conn.pinging.wait(t, 2*time.Second, "the first verify ping")
+		session.checking.wait(t, "the first check of the hold")
 
 		budget, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 		defer cancel()
@@ -543,262 +1073,151 @@ func TestElection_ShutdownReleasesOnlyAfterInFlightVerifyFinishes(t *testing.T) 
 			t.Fatal("Shutdown returned on a budget the in-flight verify outlasted")
 		default:
 		}
-		if conn.usedWhilePinging() {
-			t.Fatal("the held connection went back to the pool while verify's Ping still owned it")
+		if session.usedWhileChecking() {
+			t.Fatal("the held session went back to the pool while verify's check still owned it")
 		}
 
-		close(conn.unblock)
+		close(session.unblock)
 
-		select {
-		case <-returned:
-		case <-timingtest.After(shutdownLoopBudget):
-			t.Fatal("Shutdown never returned after the in-flight verify finished")
+		waitFor(t, returned, "Shutdown returning after the in-flight verify finished")
+		if session.usedWhileChecking() {
+			t.Fatal("the held session went back to the pool while verify's check still owned it")
 		}
-		if conn.usedWhilePinging() {
-			t.Fatal("the held connection went back to the pool while verify's Ping still owned it")
-		}
-		if !conn.releasedLock() {
+		if !session.releasedLock() {
 			t.Fatal("shutdown left the advisory lock held although the loop had finished")
 		}
 	})
 }
 
-type lateStore struct {
-	conn      lockConn
-	acquiring *signal
-	unblock   chan struct{}
-}
-
-func (s *lateStore) acquire(context.Context) (lockConn, error) {
-	s.acquiring.fire()
-	<-s.unblock
-	return s.conn, nil
-}
-
-func (s *lateStore) locks() ports.LockStore { return shell.AdaptLocks(s.acquire) }
-
 func TestElection_ShutdownReleasesALockWonWhileItWasRunning(t *testing.T) {
-	conn := newSession()
-	db := &lateStore{conn: conn, acquiring: newSignal(), unblock: make(chan struct{})}
-	e := newElection(t, db.locks(), testKey, fastInterval)
-	e.Start(t.Context())
-	db.acquiring.wait(t, 2*time.Second, "the first lock attempt")
+	synctest.Test(t, func(t *testing.T) {
+		session := newSession()
+		unblock := make(chan struct{})
+		late := heldBackStore(session, unblock)
+		e := newElection(t, leadertest.Deps(late.locks(), every(fastInterval)))
+		e.Start(t.Context())
+		late.acquired.wait(t, "the first lock attempt")
 
-	budget, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
-	defer cancel()
-	go func() { <-budget.Done(); close(db.unblock) }()
-	e.Shutdown(budget)
+		budget, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+		defer cancel()
+		go func() { <-budget.Done(); close(unblock) }()
+		result := e.Shutdown(budget)
 
-	if _, unlocked, released, _ := conn.state(); !unlocked || !released {
-		t.Fatal("a lock won while shutdown was under way was left held, with no loop left to release it")
-	}
+		if _, unlocked, released, _ := session.state(); !unlocked || !released {
+			t.Fatal("a lock won while shutdown was under way was left held, with no loop left to release it")
+		}
+		if result != leader.LockReleased {
+			t.Fatalf("Shutdown = %v after it released the lock, want LockReleased (%v)", result, leader.LockReleased)
+		}
+	})
 }
 
 func TestElection_ShutdownKeepsTheLockWhenTheLoopNeverStops(t *testing.T) {
-	logged := captureWarnings(t)
-	conn := newBlockingPingConn()
-	t.Cleanup(func() { close(conn.unblock) })
-	e := newElection(t, storeOf(conn).locks(), testKey, fastInterval)
-	e.Start(t.Context())
-	conn.pinging.wait(t, 2*time.Second, "the verify ping that wedges the loop")
+	synctest.Test(t, func(t *testing.T) {
+		logged, logTo := captureWarnings()
+		session := newBlockingCheckSession()
+		t.Cleanup(func() { close(session.unblock) })
+		e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(fastInterval), logTo))
+		e.Start(t.Context())
+		session.checking.wait(t, "the check of the hold that wedges the loop")
 
-	budget, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
-	defer cancel()
-	start := clock.Now()
-	e.Shutdown(budget)
+		budget, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+		defer cancel()
+		start := clock.Now()
+		result := e.Shutdown(budget)
 
-	if waited := clock.Now().Sub(start); waited < shutdownLoopBudget {
-		t.Fatalf("Shutdown gave up after %v, before the loop had its %v", waited, shutdownLoopBudget)
-	}
-	if conn.touchedAtAll() {
-		t.Fatal("shutdown released a connection the loop goroutine may still be using")
-	}
-	if !strings.Contains(logged.String(), "leader.release_skipped") {
-		t.Errorf("a retained lock was not reported to operators, got: %q", logged.String())
-	}
-}
-
-func TestElection_WonLockSettlesBeforeLeadership(t *testing.T) {
-	const interval = 200 * time.Millisecond
-	conn := newSession()
-	e := startElection(t, storeOf(conn).locks(), interval)
-	conn.locked.wait(t, 2*time.Second, "winning the lock")
-	won := clock.Now()
-
-	if _, _, ok := e.LeaderContext(t.Context()); ok {
-		t.Fatal("LeaderContext issued inside the settle window")
-	}
-	if !awaitLeader(t, e, 5*time.Second) {
-		t.Fatal("election never settled into leadership after winning the lock")
-	}
-
-	if settled := clock.Now().Sub(won); settled <= predecessorDetectionIntervals*interval {
-		t.Fatalf("leadership came %v after the lock, want longer than the predecessor's %v detection window", settled, predecessorDetectionIntervals*interval)
-	}
-	if !isLeader(t, e) {
-		t.Fatal("a settled leader was refused a LeaderContext")
-	}
-}
-
-var loggedSettle = regexp.MustCompile(`msg=leader\.lock_won .*settle=(\S+)`)
-
-func TestElection_SettleWindowOutlastsPredecessorDetection(t *testing.T) {
-	logged := captureLogs(t, slog.LevelInfo)
-	e := newElection(t, storeOf(newSession()).locks(), testKey, fastInterval)
-	e.Start(t.Context())
-	if !awaitLeader(t, e, 5*time.Second) {
-		t.Fatal("election never settled into leadership")
-	}
-	e.Shutdown(t.Context())
-
-	m := loggedSettle.FindStringSubmatch(logged.String())
-	if m == nil {
-		t.Fatalf("no leader.lock_won record with a settle window in %q", logged.String())
-	}
-	settle, err := time.ParseDuration(m[1])
-	if detection := predecessorDetectionIntervals * fastInterval; err != nil || settle <= detection {
-		t.Fatalf("settle window = %q (%v), want longer than the predecessor's %v detection window", m[1], err, detection)
-	}
-}
-
-func TestElection_SessionDeathCancelsInFlightLeaderContext(t *testing.T) {
-	conn := newSession()
-	e := startElection(t, storeOf(conn).locks(), fastInterval)
-	if !awaitLeader(t, e, 5*time.Second) {
-		t.Fatal("election never settled into leadership")
-	}
-	jobCtx, release, ok := e.LeaderContext(t.Context())
-	if !ok {
-		t.Fatal("settled leader was refused a LeaderContext")
-	}
-	defer release()
-
-	conn.fail(errors.New("session terminated"))
-
-	select {
-	case <-jobCtx.Done():
-	case <-timingtest.After(2 * time.Second):
-		t.Fatal("in-flight job context survived the loss of leadership")
-	}
-	if cause := context.Cause(jobCtx); !errors.Is(cause, core.ErrLeadershipLost) {
-		t.Fatalf("job context cause = %v, want ErrLeadershipLost", cause)
-	}
-	if _, _, ok := e.LeaderContext(t.Context()); ok {
-		t.Fatal("a LeaderContext was issued after the term ended")
-	}
-}
-
-func TestElection_ReleasedLeaderContextEndsOnlyThatJob(t *testing.T) {
-	e := startElection(t, storeOf(newSession()).locks(), fastInterval)
-	if !awaitLeader(t, e, 5*time.Second) {
-		t.Fatal("election never settled into leadership")
-	}
-
-	jobCtx, release, ok := e.LeaderContext(t.Context())
-	if !ok {
-		t.Fatal("settled leader was refused a LeaderContext")
-	}
-	otherCtx, releaseOther, ok := e.LeaderContext(t.Context())
-	if !ok {
-		t.Fatal("settled leader was refused a second LeaderContext")
-	}
-	defer releaseOther()
-	release()
-
-	if !errors.Is(context.Cause(jobCtx), context.Canceled) {
-		t.Fatalf("released context cause = %v, want context.Canceled", context.Cause(jobCtx))
-	}
-	if otherCtx.Err() != nil {
-		t.Fatalf("releasing one job context ended another: %v", context.Cause(otherCtx))
-	}
-	if !isLeader(t, e) {
-		t.Fatal("releasing one job context ended the whole term")
-	}
-}
-
-func TestElection_SessionKilledMidJob_StaleWriteNotApplied(t *testing.T) {
-	admin := dbtest.Pool(t)
-	ctx := t.Context()
-	mustExec(t, admin, "create table if not exists leader_fencing_1016 (writer text not null)")
-	mustExec(t, admin, "truncate leader_fencing_1016")
-	t.Cleanup(func() {
-		_, _ = admin.Exec(timingtest.CleanupContextOf(ctx, t), "drop table if exists leader_fencing_1016")
-	})
-
-	a := fastElection(t, dbtest.Pool(t), databaseInterval)
-	if !awaitLeader(t, a, 5*time.Second) {
-		t.Fatal("instance A never became leader")
-	}
-	staleCtx, releaseStale, ok := a.LeaderContext(ctx)
-	if !ok {
-		t.Fatal("leader A was refused a LeaderContext")
-	}
-	defer releaseStale()
-
-	terminateLockHolder(t, admin)
-
-	b := fastElection(t, dbtest.Pool(t), databaseInterval)
-	if !awaitLeader(t, b, 5*time.Second) {
-		t.Fatal("instance B never took over after A's session died")
-	}
-	if staleCtx.Err() == nil {
-		t.Fatal("B became leader while A's in-flight job context was still live")
-	}
-
-	freshCtx, releaseFresh, ok := b.LeaderContext(ctx)
-	if !ok {
-		t.Fatal("leader B was refused a LeaderContext")
-	}
-	defer releaseFresh()
-	if _, err := admin.Exec(freshCtx, "insert into leader_fencing_1016 values ('B')"); err != nil {
-		t.Fatalf("new leader's write failed: %v", err)
-	}
-
-	if _, err := admin.Exec(staleCtx, "insert into leader_fencing_1016 values ('A')"); err == nil {
-		t.Fatal("stale leader's write was accepted after the new leader took over")
-	}
-
-	rows, err := admin.Query(ctx, "select writer from leader_fencing_1016 order by writer")
-	if err != nil {
-		t.Fatal(err)
-	}
-	writers, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(writers) != 1 || writers[0] != "B" {
-		t.Fatalf("applied writes = %v, want only the new leader's [B]", writers)
-	}
-}
-
-func mustExec(t *testing.T, pool *pgxpool.Pool, sql string) {
-	t.Helper()
-	if _, err := pool.Exec(t.Context(), sql); err != nil {
-		t.Fatalf("%s: %v", sql, err)
-	}
-}
-
-func terminateLockHolder(t *testing.T, admin *pgxpool.Pool) {
-	t.Helper()
-	var killed bool
-	err := admin.QueryRow(t.Context(), `
-		select coalesce(bool_or(pg_terminate_backend(pid)), false) from pg_locks
-		where locktype = 'advisory' and granted and objsubid = 1
-		  and ((classid::bigint << 32) | objid::bigint) = $1`, testKey).Scan(&killed)
-	if err != nil || !killed {
-		t.Fatalf("could not terminate the lock-holding session (killed=%v): %v", killed, err)
-	}
-	timingtest.Until(t, 2*time.Second, "the advisory lock to be released after its session was terminated", func() bool {
-		var held bool
-		err := admin.QueryRow(t.Context(), `
-			select exists(select 1 from pg_locks
-			where locktype = 'advisory' and granted and objsubid = 1
-			  and ((classid::bigint << 32) | objid::bigint) = $1)`, testKey).Scan(&held)
-		return err == nil && !held
+		if result != leader.LockKept {
+			t.Fatalf("Shutdown = %v while the loop still runs, want LockKept (%v): the caller must not close the pool under the kept connection", result, leader.LockKept)
+		}
+		if waited := clock.Now().Sub(start); waited < shutdownLoopBudget {
+			t.Fatalf("Shutdown gave up after %v, before the loop had its %v", waited, shutdownLoopBudget)
+		}
+		if session.touchedAtAll() {
+			t.Fatal("shutdown released a session the loop goroutine may still be using")
+		}
+		if !strings.Contains(logged.String(), "leader.release_skipped") || !strings.Contains(logged.String(), "duration_ms=2000") {
+			t.Errorf("a retained lock was not reported to operators with the 2000ms it waited, got: %q", logged.String())
+		}
 	})
 }
 
-func TestElection_FailedPingIsLoggedWithCauseAndCounted(t *testing.T) {
+func TestElection_ShutdownEndsWithinItsShutdownBudgetOnItsSlowestPath(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		session := newSession()
+		held := make(chan struct{})
+		session.checkHeldUntil = held
+		session.unlockWaitsForDeadline = true
+		e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(5*time.Second)))
+		e.Start(t.Context())
+		session.checked.wait(t, "the check of the hold that holds the loop")
+		start := clock.Now()
+		go func() {
+			time.Sleep(shutdownLoopBudget - time.Nanosecond)
+			close(held)
+		}()
+
+		e.Shutdown(t.Context())
+
+		if took := clock.Now().Sub(start); took > leader.ShutdownBudget || session.callsMade().unlocks != 1 {
+			t.Fatalf("Shutdown waited out a loop that stopped at the end of its wait and an unlock that used its whole budget in %v (unlocks %d), want one unlock within the %v ShutdownBudget", took, session.callsMade().unlocks, leader.ShutdownBudget)
+		}
+	})
+}
+
+func TestElection_ShutdownGivesAStuckLoopOnlyItsOwnBudgetWhateverTheCallerAllows(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		session := newBlockingCheckSession()
+		defer close(session.unblock)
+		e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(fastInterval)))
+		e.Start(t.Context())
+		session.checking.wait(t, "the check of the hold that wedges the loop")
+
+		budget, cancel := context.WithTimeout(t.Context(), time.Minute)
+		defer cancel()
+		start := clock.Now()
+		e.Shutdown(budget)
+
+		if waited := clock.Now().Sub(start); waited > shutdownLoopBudget {
+			t.Fatalf("Shutdown waited %v for a loop that never stops, want at most its %v loop budget: the caller's longer budget was spent first", waited, shutdownLoopBudget)
+		}
+	})
+}
+
+func jsonRecord(t *testing.T, lines, event string) map[string]any {
+	t.Helper()
+	for line := range strings.Lines(lines) {
+		decoder := json.NewDecoder(strings.NewReader(line))
+		decoder.UseNumber()
+		var record map[string]any
+		if err := decoder.Decode(&record); err != nil {
+			t.Fatalf("a log line is not JSON (%v): %q", err, line)
+		}
+		if record["msg"] == event {
+			return record
+		}
+	}
+	t.Fatalf("no %s record in %q", event, lines)
+	return nil
+}
+
+func TestElection_LogsTheWinWithItsLockKeyAndItsSettleWindowInMilliseconds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		logged := &logging.Capture{}
+		logger := slog.New(slog.NewJSONHandler(logged, &slog.HandlerOptions{Level: slog.LevelInfo}))
+
+		runOneTick(t, storeOf(newSession()), func(d *leader.Deps) { d.Logger = logger })
+
+		won := jsonRecord(t, logged.String(), "leader.lock_won")
+		if won["lock_key"] != json.Number("8246113907441099") {
+			t.Errorf("the leader.lock_won record names lock_key %v, want the election's lock key 8246113907441099", won["lock_key"])
+		}
+		if won["settle_ms"] != json.Number("9000000") {
+			t.Errorf("the leader.lock_won record has settle_ms %#v, want the number 9000000: 2.5 intervals of one hour in milliseconds", won["settle_ms"])
+		}
+	})
+}
+
+func TestElection_AFailedCheckOfTheHoldIsLoggedWithItsCauseAndCounted(t *testing.T) {
 	cases := []struct {
 		name    string
 		settled bool
@@ -808,47 +1227,202 @@ func TestElection_FailedPingIsLoggedWithCauseAndCounted(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			logged := captureWarnings(t)
-			conn := newSession()
-			e := newElection(t, storeOf(conn).locks(), testKey, fastInterval)
-			e.Start(t.Context())
-			conn.locked.wait(t, 2*time.Second, "winning the lock")
-			if tc.settled && !awaitLeader(t, e, 5*time.Second) {
-				t.Fatal("election never settled into leadership")
-			}
+			synctest.Test(t, func(t *testing.T) {
+				logged, logTo := captureWarnings()
+				session := newSession()
+				e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(fastInterval), logTo))
+				e.Start(t.Context())
+				session.locked.wait(t, "winning the lock")
+				if tc.settled && !awaitLeader(t, e, 5*time.Second) {
+					t.Fatal("election never settled into leadership")
+				}
 
-			conn.fail(errors.New("connection reset by peer"))
-			conn.releasedAt.wait(t, 2*time.Second, "releasing the failed session")
-			e.Shutdown(t.Context())
+				session.fail(errors.New("connection reset by peer"))
+				session.releasedAt.wait(t, "releasing the failed session")
+				e.Shutdown(t.Context())
 
-			if got := e.Counters().HoldsLost; got != 1 {
-				t.Errorf("HoldsLost = %d, want 1", got)
-			}
-			if !strings.Contains(logged.String(), "leader.lost") || !strings.Contains(logged.String(), "connection reset by peer") {
-				t.Errorf("leader.lost warning did not carry the ping error, got: %q", logged.String())
-			}
+				if got := e.Counters().HoldsLost; got != 1 {
+					t.Errorf("HoldsLost = %d, want 1", got)
+				}
+				if !strings.Contains(logged.String(), "leader.lost") || !strings.Contains(logged.String(), "connection reset by peer") {
+					t.Errorf("leader.lost warning did not carry the error of the check, got: %q", logged.String())
+				}
+			})
 		})
 	}
 }
 
 func TestElection_ShutdownDuringVerifyReleasesLockWithoutLostWarning(t *testing.T) {
-	const interval = 500 * time.Millisecond
-	warnings := captureWarnings(t)
-	conn := newSession()
-	conn.pingWaitsForDeadline = true
-	e := newElection(t, storeOf(conn).locks(), testKey, interval)
-	e.Start(t.Context())
-	conn.pinged.wait(t, 2*time.Second, "the first verify ping")
+	synctest.Test(t, func(t *testing.T) {
+		const interval = 500 * time.Millisecond
+		warnings, logTo := captureWarnings()
+		session := newSession()
+		session.checkWaitsForDeadline = true
+		e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(interval), logTo))
+		e.Start(t.Context())
+		session.checked.wait(t, "the first check of the hold")
 
-	e.Shutdown(t.Context())
+		e.Shutdown(t.Context())
 
-	if _, unlocked, _, unlockErr := conn.state(); !unlocked {
-		t.Fatalf("advisory lock not unlocked on a live context (unlock error: %v)", unlockErr)
+		if _, unlocked, _, unlockErr := session.state(); !unlocked {
+			t.Fatalf("advisory lock not unlocked on a live context (unlock error: %v)", unlockErr)
+		}
+		if strings.Contains(warnings.String(), "leader.lost") {
+			t.Fatalf("shutdown was logged as a lost lease: %s", warnings.String())
+		}
+		if got := e.Counters().HoldsLost; got != 0 {
+			t.Fatalf("HoldsLost = %d, want 0: shutting down is not losing the lease", got)
+		}
+	})
+}
+
+func TestElection_FailedUnlockIsLogged(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		logged, logTo := captureWarnings()
+		session := newSession()
+		session.unlockErr = errors.New("unlock refused")
+
+		runOneTick(t, storeOf(session), logTo)
+
+		if !strings.Contains(logged.String(), "leader.unlock_failed") || !strings.Contains(logged.String(), "unlock refused") {
+			t.Errorf("a failed unlock at shutdown was not warned with its cause, got: %q", logged.String())
+		}
+	})
+}
+
+func TestElection_FailedUnlockKeepsTheConnectionOutOfThePool(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		session := newSession()
+		session.unlockErr = errors.New("unlock refused")
+
+		runOneTick(t, storeOf(session))
+
+		if _, _, released, _ := session.state(); released {
+			t.Fatal("a session whose unlock failed went back to the pool, where it may still hold the lock")
+		}
+		if !session.wasDiscarded() {
+			t.Fatal("a session whose unlock failed was not closed, so it may keep the lock")
+		}
+	})
+}
+
+type fakeTicker struct {
+	mu      sync.Mutex
+	stopped bool
+}
+
+func (f *fakeTicker) start(time.Duration) (<-chan time.Time, func()) {
+	return make(chan time.Time), func() {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.stopped = true
 	}
-	if strings.Contains(warnings.String(), "leader.lost") {
-		t.Fatalf("shutdown was logged as a lost lease: %s", warnings.String())
+}
+
+func (f *fakeTicker) wasStopped() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.stopped
+}
+
+func TestElection_ShutdownStopsTheTickerAndEveryDeadline(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ticker := &fakeTicker{}
+		session := newSession()
+		manual := clocktest.NewManual(manualStart)
+		e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(fastInterval), onClock(manual), func(d *leader.Deps) { d.NewTicker = ticker.start }))
+		e.Start(t.Context())
+		session.locked.wait(t, "the first lock attempt")
+
+		e.Shutdown(t.Context())
+
+		if !ticker.wasStopped() {
+			t.Error("shutdown left the election's ticker running")
+		}
+		if left := manual.Sleeping(); left != 0 {
+			t.Errorf("shutdown left %d deadlines running on the clock, want none", left)
+		}
+	})
+}
+
+func spentAtOnce(ctx context.Context, _ time.Duration, cause error) (context.Context, context.CancelFunc) {
+	if cause == nil {
+		cause = context.DeadlineExceeded
 	}
-	if got := e.Counters().HoldsLost; got != 0 {
-		t.Fatalf("HoldsLost = %d, want 0: shutting down is not losing the lease", got)
-	}
+	spent, cancel := context.WithCancelCause(ctx)
+	cancel(cause)
+	return spent, func() {}
+}
+
+func TestElection_StartTwiceStillReleasesTheLockAtShutdown(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		logged, logTo := captureWarnings()
+		session := newSession()
+		e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(singleTick), logTo))
+		e.Start(t.Context())
+		session.locked.wait(t, "winning the lock")
+
+		e.Start(t.Context())
+		e.Shutdown(t.Context())
+
+		if _, unlocked, released, _ := session.state(); !unlocked || !released {
+			t.Errorf("after a second Start, shutdown left the lock held: unlocked %v, released %v", unlocked, released)
+		}
+		if strings.Contains(logged.String(), "leader.release_skipped") {
+			t.Errorf("a second Start made shutdown skip the release, got: %q", logged.String())
+		}
+	})
+}
+
+func TestElection_ASecondShutdownMakesNoSecondUnlockReleaseOrDiscard(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		session := newSession()
+		e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(singleTick)))
+		e.Start(t.Context())
+		session.locked.wait(t, "winning the lock")
+		e.Shutdown(t.Context())
+
+		e.Shutdown(t.Context())
+
+		if got, want := session.callsMade(), (sessionCalls{unlocks: 1, releases: 1}); got != want {
+			t.Errorf("after two Shutdowns the session saw %+v, want %+v: the second Shutdown must touch it no more", got, want)
+		}
+	})
+}
+
+func TestElection_StartAfterShutdownStartsNoLoop(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		logged, logTo := captureWarnings()
+		session := newSession()
+		e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(singleTick), logTo))
+		e.Start(t.Context())
+		session.locked.wait(t, "winning the lock")
+		e.Shutdown(t.Context())
+
+		e.Start(t.Context())
+		e.Shutdown(t.Context())
+
+		if c := e.Counters(); c.Attempts != 1 {
+			t.Errorf("attempts = %d after Start following Shutdown, want 1: a shut-down election must not try again", c.Attempts)
+		}
+		if strings.Contains(logged.String(), "leader.release_skipped") {
+			t.Errorf("Start after Shutdown made the next shutdown warn, got: %q", logged.String())
+		}
+	})
+}
+
+func TestElection_LogsTheStartOfATermAsTermStartedNotAsAcquired(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		logged, logTo := captureLogs(slog.LevelInfo)
+		e := startElection(t, leadertest.Deps(storeOf(newSession()).locks(), every(fastInterval), logTo))
+		if !awaitLeader(t, e, 5*time.Second) {
+			t.Fatal("election never settled into leadership")
+		}
+
+		synctest.Wait()
+
+		if !strings.Contains(logged.String(), "msg=leader.term_started lock_key=8246113907441099") || strings.Contains(logged.String(), "msg=leader.acquired") {
+			t.Errorf("the start of the term was logged as %q, want leader.term_started with the key, since leader.lock_won already names the win", logged.String())
+		}
+	})
 }

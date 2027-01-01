@@ -2,13 +2,17 @@ package shutdown_test
 
 import (
 	"altune/api/app/internal/shutdown"
+	"altune/api/platform/leader"
+	"altune/api/platform/leader/leadertest"
 	"altune/api/search/searchtest"
 	"altune/api/shared/background"
+	"altune/api/shared/dbtest"
 	"altune/api/shared/ids"
 	"altune/api/shared/logging"
 	"altune/api/shared/timingtest"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +20,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
@@ -121,6 +126,19 @@ type countingStopper struct {
 
 func (c *countingStopper) Shutdown(context.Context) { c.stops.Add(1) }
 
+type countingElection struct {
+	stops atomic.Int32
+}
+
+func (c *countingElection) Shutdown(context.Context) leader.ShutdownResult {
+	c.stops.Add(1)
+	return leader.LockReleased
+}
+
+type electionFunc func(context.Context) leader.ShutdownResult
+
+func (f electionFunc) Shutdown(ctx context.Context) leader.ShutdownResult { return f(ctx) }
+
 func TestStop_CallsTheComponentsShutdownOrNothingWhenAbsent(t *testing.T) {
 	var absent *countingStopper
 	if stop := shutdown.Of(absent); stop != nil {
@@ -159,10 +177,10 @@ func TestRun_EveryOutcomeReportsItsStepsPlannedBudgetEvenWhenTheStepIsSkipped(t 
 	defer close(release)
 	outcomes := shutdown.Run(t.Context(), shutdown.Plan(shutdown.Components{
 		Background:     func(context.Context) { <-release },
-		LeaderElection: shutdown.Of(&countingStopper{}),
+		LeaderElection: &countingElection{},
 	}, shutdown.Budgets{SchedulerSeconds: 20, BackgroundSeconds: 1, DetachedSeconds: 3}))
 
-	want := map[string]time.Duration{shutdown.EventFeed: 2 * time.Second, shutdown.Scheduler: 20 * time.Second, shutdown.Background: 1 * time.Second, shutdown.LeaderElection: 3 * time.Second, shutdown.DetachedTasks: 3 * time.Second}
+	want := map[string]time.Duration{shutdown.EventFeed: 2 * time.Second, shutdown.Scheduler: 20 * time.Second, shutdown.Background: 1 * time.Second, shutdown.LeaderElection: 7 * time.Second, shutdown.DetachedTasks: 3 * time.Second}
 	if len(outcomes) != len(want) {
 		t.Fatalf("got %d outcomes, want %d", len(outcomes), len(want))
 	}
@@ -241,11 +259,15 @@ func TestPlan_RunsEachComponentsOwnStop(t *testing.T) {
 	stopper := func(name string) func(context.Context) {
 		return func(context.Context) { stopped = append(stopped, name) }
 	}
+	election := electionFunc(func(ctx context.Context) leader.ShutdownResult {
+		stopper("leader election")(ctx)
+		return leader.LockReleased
+	})
 	shutdown.Run(t.Context(), shutdown.Plan(shutdown.Components{
 		EventFeed:      stopper("event feed"),
 		Scheduler:      stopper("acquisition scheduler"),
 		Background:     stopper("background tasks"),
-		LeaderElection: stopper("leader election"),
+		LeaderElection: election,
 		DetachedTasks:  stopper("detached request tasks"),
 	}, shutdown.Budgets{}))
 
@@ -268,7 +290,7 @@ func TestPlan_TimeoutsPinned(t *testing.T) {
 		"event feed":             2 * time.Second,
 		"acquisition scheduler":  35 * time.Second,
 		"background tasks":       15 * time.Second,
-		"leader election":        3 * time.Second,
+		"leader election":        7 * time.Second,
 		"detached request tasks": 10 * time.Second,
 	}
 
@@ -351,14 +373,14 @@ func withBackgroundBudget(plan []shutdown.Step, budget time.Duration) []shutdown
 
 func TestRun_ABackgroundDrainTimeoutKeepsTheLeaderLock(t *testing.T) {
 	logged := captureLogsAt(t, slog.LevelInfo)
-	election := &countingStopper{}
+	election := &countingElection{}
 	release := make(chan struct{})
 	defer close(release)
 	blocked := func(context.Context) { <-release }
 
 	outcomes := shutdown.Run(t.Context(), withBackgroundBudget(shutdown.Plan(shutdown.Components{
 		Background:     blocked,
-		LeaderElection: shutdown.Of(election),
+		LeaderElection: election,
 	}, shutdown.Budgets{}), 20*time.Millisecond))
 
 	if n := election.stops.Load(); n != 0 {
@@ -374,11 +396,11 @@ func TestRun_ABackgroundDrainTimeoutKeepsTheLeaderLock(t *testing.T) {
 }
 
 func TestRun_ACleanBackgroundDrainReleasesTheLeaderLock(t *testing.T) {
-	election := &countingStopper{}
+	election := &countingElection{}
 
 	outcomes := shutdown.Run(t.Context(), shutdown.Plan(shutdown.Components{
 		Background:     func(context.Context) {},
-		LeaderElection: shutdown.Of(election),
+		LeaderElection: election,
 	}, shutdown.Budgets{}))
 
 	if n := election.stops.Load(); n != 1 {
@@ -548,5 +570,116 @@ func TestCloseDatastores_ARedisCloseErrorIsLogged(t *testing.T) {
 
 	if got := logged.String(); !strings.Contains(got, "redis client close error") {
 		t.Errorf("log = %q, want the redis close error", got)
+	}
+}
+
+type slowLockSession struct {
+	checkTakes time.Duration
+	checking   chan struct{}
+	testEnded  chan struct{}
+	once       sync.Once
+}
+
+func (s *slowLockSession) TryLock(context.Context) (bool, error) { return true, nil }
+
+func (s *slowLockSession) CheckHeld(context.Context) error {
+	s.once.Do(func() { close(s.checking) })
+	select {
+	case <-timingtest.After(s.checkTakes):
+	case <-s.testEnded:
+	}
+	return nil
+}
+
+func (s *slowLockSession) Unlock(ctx context.Context) error {
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func (s *slowLockSession) Release() {}
+
+func (s *slowLockSession) Discard(context.Context) error { return nil }
+
+type slowLockStore struct{ conn *slowLockSession }
+
+func (s slowLockStore) Acquire(context.Context, leader.LockKey) (leader.LockSession, error) {
+	return s.conn, nil
+}
+
+func TestPlan_TheLeaderStepOutlastsTheElectionsSlowestShutdown(t *testing.T) {
+	const wedged = 24 * time.Hour
+	for _, checkTakes := range []time.Duration{0, time.Second, 1900 * time.Millisecond, 1999 * time.Millisecond, wedged} {
+		t.Run(checkTakes.String(), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				conn := &slowLockSession{checkTakes: checkTakes, checking: make(chan struct{}), testEnded: make(chan struct{})}
+				defer close(conn.testEnded)
+				e, err := leader.New(leadertest.Deps(slowLockStore{conn}, func(d *leader.Deps) { d.Interval = 10 * time.Second }))
+				if err != nil {
+					t.Fatal(err)
+				}
+				e.Start(t.Context())
+				<-conn.checking
+
+				outcomes := shutdown.Run(t.Context(), shutdown.Plan(shutdown.Components{LeaderElection: e}, shutdown.Budgets{}))
+				time.Sleep(time.Minute)
+
+				want, wantName := shutdown.Completed, "Completed"
+				if checkTakes == wedged {
+					want, wantName = shutdown.Skipped, "Skipped, as the loop never stopped and the lock is kept"
+				}
+				if o := outcomeOf(t, outcomes, shutdown.LeaderElection); o.Status != want {
+					t.Fatalf("with a check of the hold of %v in flight and an unlock that uses its whole budget, the leader step has status %d, want %d (%s): the app must not close the pool while the election still holds a connection", checkTakes, o.Status, want, wantName)
+				}
+			})
+		})
+	}
+}
+
+type wedgedLockStore struct {
+	pool      *pgxpool.Pool
+	acquired  chan struct{}
+	testEnded chan struct{}
+}
+
+func (s *wedgedLockStore) Acquire(ctx context.Context, _ leader.LockKey) (leader.LockSession, error) {
+	conn, err := s.pool.Acquire(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("check out the wedged connection: %w", err)
+	}
+	defer conn.Release()
+	close(s.acquired)
+	<-s.testEnded
+	return nil, errors.New("the test ended")
+}
+
+func TestCloseDatastores_ReturnsWhenTheElectionLoopNeverStopsAndKeepsItsConnection(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	captureLogsAt(t, slog.LevelDebug)
+	pool := dbtest.Pool(t)
+	store := &wedgedLockStore{pool: pool, acquired: make(chan struct{}), testEnded: make(chan struct{})}
+	t.Cleanup(func() { close(store.testEnded) })
+	e, err := leader.New(leadertest.Deps(store, func(d *leader.Deps) { d.Key = leader.LockKey(dbtest.LockKey(t)) }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Start(t.Context())
+	select {
+	case <-store.acquired:
+	case <-timingtest.After(10 * time.Second):
+		t.Fatal("the election loop never took a pool connection")
+	}
+
+	returned := make(chan struct{})
+	go func() {
+		defer close(returned)
+		outcomes := shutdown.Run(t.Context(), shutdown.Plan(shutdown.Components{LeaderElection: e}, shutdown.Budgets{}))
+		shutdown.CloseDatastores(t.Context(), outcomes, shutdown.Datastores{Pool: pool})
+	}()
+
+	const patience = 15 * time.Second
+	select {
+	case <-returned:
+	case <-timingtest.After(patience):
+		t.Fatalf("shutdown still waits after %v for the pool to close, with the election loop wedged on a checked-out connection: the process never exits, so the lock never frees", patience)
 	}
 }
