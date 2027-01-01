@@ -38,7 +38,7 @@ func NewUnreleasedHandler(viewer UnreleasedViewer, limit RequestLimit, now clock
 		return nil, ErrUnreleasedViewerRequired
 	}
 	if now == nil {
-		return nil, core.ErrHandlerClockRequired
+		return nil, ErrHandlerClockRequired
 	}
 	if !limit.complete() {
 		return nil, ErrUnreleasedLimitRequired

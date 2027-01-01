@@ -35,7 +35,7 @@ func NewFavoriteHandler(svc *shellfavorite.Service, limit RequestLimit, now cloc
 		return nil, ErrFavoriteLimitRequired
 	}
 	if now == nil {
-		return nil, core.ErrHandlerClockRequired
+		return nil, ErrHandlerClockRequired
 	}
 	return &FavoriteHandler{svc: svc, limiter: newUserRateLimiter(limit, now), youTubeOnly: true}, nil
 }

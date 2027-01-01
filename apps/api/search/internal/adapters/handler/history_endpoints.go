@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/history"
 	shellhistory "altune/api/search/internal/shell/history"
 	apierror "altune/api/shared/apierror"
@@ -46,7 +45,7 @@ func NewHistoryHandler(svcs HistoryServices, limit RequestLimit, now clock.Func)
 		return nil, ErrHistoryLimitRequired
 	}
 	if now == nil {
-		return nil, core.ErrHandlerClockRequired
+		return nil, ErrHandlerClockRequired
 	}
 	return &HistoryHandler{svcs: svcs, limiter: newUserRateLimiter(limit, now)}, nil
 }

@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"altune/api/search/internal/core"
 	shellevent "altune/api/search/internal/shell/event"
 	apierror "altune/api/shared/apierror"
 	"altune/api/shared/apispec"
@@ -22,13 +21,13 @@ type AuthFailureHandler struct {
 
 func NewAuthFailureHandler(recorder *shellevent.Recorder, limit RequestLimit, now clock.Func) (*AuthFailureHandler, error) {
 	if recorder == nil {
-		return nil, fmt.Errorf("%w: event recorder", core.ErrHandlerServiceRequired)
+		return nil, fmt.Errorf("%w: event recorder", ErrHandlerServiceRequired)
 	}
 	if now == nil {
-		return nil, core.ErrHandlerClockRequired
+		return nil, ErrHandlerClockRequired
 	}
 	if !limit.complete() {
-		return nil, fmt.Errorf("%w: auth failure rate limit", core.ErrHandlerServiceRequired)
+		return nil, fmt.Errorf("%w: auth failure rate limit", ErrHandlerServiceRequired)
 	}
 	return &AuthFailureHandler{eventSvc: recorder, limit: limit, now: now}, nil
 }

@@ -39,7 +39,7 @@ func NewFindHandler(finder Finder, limit RequestLimit, now clock.Func) (*FindHan
 		return nil, ErrFinderRequired
 	}
 	if now == nil {
-		return nil, core.ErrHandlerClockRequired
+		return nil, ErrHandlerClockRequired
 	}
 	if !limit.complete() {
 		return nil, ErrFindLimitRequired

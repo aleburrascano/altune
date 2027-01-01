@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"altune/api/search/internal/core"
 	"altune/api/search/internal/core/artist"
 	"altune/api/shared/apispec"
 	"altune/api/shared/clock"
@@ -35,7 +34,7 @@ func NewArtistHandler(viewer ArtistViewer, limit RequestLimit, now clock.Func) (
 		return nil, ErrViewerRequired
 	}
 	if now == nil {
-		return nil, core.ErrHandlerClockRequired
+		return nil, ErrHandlerClockRequired
 	}
 	if !limit.complete() {
 		return nil, ErrArtistLimitRequired

@@ -1,12 +1,5 @@
 package core
 
-import (
-	"altune/api/shared/resilience"
-	"errors"
-)
+import "altune/api/shared/resilience"
 
-var (
-	ErrProviderRateLimitQueueTimeout = resilience.ErrQueueTimeout
-	ErrHandlerClockRequired          = errors.New("handler: the discovery handler requires a clock")
-	ErrHandlerServiceRequired        = errors.New("handler: the discovery handler requires every service")
-)
+var ErrProviderRateLimitQueueTimeout = resilience.ErrQueueTimeout

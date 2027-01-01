@@ -106,3 +106,8 @@ func findCode(err error) *apierror.CodedError {
 	}
 	return nil
 }
+
+var (
+	ErrHandlerClockRequired   = errors.New("handler: the discovery handler requires a clock")
+	ErrHandlerServiceRequired = errors.New("handler: the discovery handler requires every service")
+)

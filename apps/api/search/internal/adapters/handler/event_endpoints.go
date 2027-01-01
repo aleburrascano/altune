@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"altune/api/search/internal/core"
 	eventcore "altune/api/search/internal/core/event"
 	shellevent "altune/api/search/internal/shell/event"
 	apierror "altune/api/shared/apierror"
@@ -52,7 +51,7 @@ func NewEventHandler(recorder *shellevent.Recorder, clientEvents ClientEventSink
 		return nil, ErrEventLimitRequired
 	}
 	if now == nil {
-		return nil, core.ErrHandlerClockRequired
+		return nil, ErrHandlerClockRequired
 	}
 	return &EventHandler{recorder: recorder, clientEvents: clientEvents, limiter: newUserRateLimiter(limit, now)}, nil
 }

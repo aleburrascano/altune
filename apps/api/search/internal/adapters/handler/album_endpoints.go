@@ -36,7 +36,7 @@ func NewAlbumHandler(viewer AlbumViewer, limit RequestLimit, now clock.Func) (*A
 		return nil, ErrAlbumViewerRequired
 	}
 	if now == nil {
-		return nil, core.ErrHandlerClockRequired
+		return nil, ErrHandlerClockRequired
 	}
 	if !limit.complete() {
 		return nil, ErrAlbumLimitRequired
