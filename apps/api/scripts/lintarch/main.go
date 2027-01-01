@@ -320,13 +320,19 @@ func tableChanges(migration string) []tableChange {
 }
 
 func (l *linter) loadTables() error {
-	pattern := filepath.Join(l.root, "migrations", "*.sql")
-	files, err := filepath.Glob(pattern)
-	if err != nil {
-		return fmt.Errorf("glob %s: %w", pattern, err)
+	dir := filepath.Join(l.root, "migrations")
+	entries, err := os.ReadDir(dir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("read dir %s: %w", dir, err)
+	}
+	var files []string
+	for _, e := range entries {
+		if strings.HasSuffix(e.Name(), ".sql") {
+			files = append(files, filepath.Join(dir, e.Name()))
+		}
 	}
 	if len(files) == 0 {
-		return fmt.Errorf("no migration in %s: name the go-api folder", filepath.Dir(pattern))
+		return fmt.Errorf("no migration in %s: name the go-api folder", dir)
 	}
 	for _, f := range files {
 		body, err := os.ReadFile(f)

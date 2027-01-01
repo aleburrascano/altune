@@ -564,14 +564,18 @@ func TestAFolderWithNoMigrationsExitsTwo(t *testing.T) {
 	}
 }
 
-func TestARootFolderNamedLikeASkippedFolderIsStillRead(t *testing.T) {
-	dir := treeIn(t, filepath.Join(t.TempDir(), "testdata"))
-	writeFile(t, dir+"/other/s.go", "package other\n\nconst q = `UPDATE tracks SET x = 1`\n")
+func TestARootFolderNamedLikeASkippedFolderOrAPatternIsStillRead(t *testing.T) {
+	for _, name := range []string{"testdata", "w[1]"} {
+		t.Run(name, func(t *testing.T) {
+			dir := treeIn(t, filepath.Join(t.TempDir(), name))
+			writeFile(t, dir+"/other/s.go", "package other\n\nconst q = `UPDATE tracks SET x = 1`\n")
 
-	code, out, _ := lint(t, dir)
+			code, out, stderr := lint(t, dir)
 
-	if code != 1 || !strings.Contains(out, "other writes table tracks, which module feat owns") {
-		t.Fatalf("exit = %d, want 1 naming the write:\n%s", code, out)
+			if code != 1 || !strings.Contains(out, "other writes table tracks, which module feat owns") {
+				t.Fatalf("exit = %d, want 1 naming the write, stderr %q:\n%s", code, stderr, out)
+			}
+		})
 	}
 }
 
@@ -597,6 +601,7 @@ func TestAFolderItCannotListExitsTwoNamingIt(t *testing.T) {
 	cases := map[string]string{
 		"a top folder":                 "locked",
 		"a folder below a module root": "feat/internal/core",
+		"the migrations folder":        "migrations",
 	}
 	for name, folder := range cases {
 		t.Run(name, func(t *testing.T) {
