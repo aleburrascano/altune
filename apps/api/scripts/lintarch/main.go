@@ -18,7 +18,7 @@ import (
 	"strings"
 )
 
-const usage = "usage: go run ./scripts/lintarch [--summary | --tables | --owned <module>] [<go-api dir>]\n  checks Rule 6 of apps/api/README.md (see scripts/lintarch/README.md) and exits 0 when clean, 1 on a violation, 2 on a bad argument or a folder it cannot read\n  --summary  prints the count of violations per module\n  --tables   prints each table the migrations leave, a space and its one owner (empty when none or several)\n  --owned    prints the tables that module owns, one per line"
+const usage = "usage: go run ./scripts/lintarch [--summary | --tables | --owned <module>] [<go-api dir>]\n  checks Rule 6 of apps/api/README.md (see scripts/lintarch/README.md) and exits 0 when clean, 1 on a violation, 2 on a bad argument or a folder it cannot read\n  --summary  prints the count of violations per folder that answers for them: a module, a cmd folder, migrations or scripts\n  --tables   prints each table the migrations leave, a space and its one owner (empty when none or several)\n  --owned    prints the tables that module owns, one per line"
 
 const repoDir = "internal/adapters/persistence"
 
@@ -28,7 +28,7 @@ type violation struct {
 	file   string
 	line   int
 	rule   string
-	module string
+	folder string
 	msg    string
 }
 
@@ -154,7 +154,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		report = printSummary
 	}
 	report(stdout, shown)
-	say(stdout, "architecture violations: %d\n", len(shown))
+	say(stdout, "table ownership violations: %d\n", len(shown))
 	if len(shown) > 0 {
 		return 1
 	}
@@ -170,7 +170,7 @@ func printViolations(w io.Writer, shown []violation) {
 func printSummary(w io.Writer, shown []violation) {
 	counts := map[string]int{}
 	for _, v := range shown {
-		counts[v.module]++
+		counts[v.folder]++
 	}
 	for _, k := range sortedKeys(counts) {
 		say(w, "%6d  %s\n", counts[k], k)

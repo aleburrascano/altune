@@ -52,7 +52,7 @@ func lint(t *testing.T, args ...string) (int, string, string) {
 func TestACleanTreeExitsZero(t *testing.T) {
 	code, out, _ := lint(t, newTree(t))
 
-	if code != 0 || !strings.Contains(out, "architecture violations: 0") {
+	if code != 0 || out != "table ownership violations: 0\n" {
 		t.Fatalf("exit = %d:\n%s", code, out)
 	}
 }
@@ -281,7 +281,7 @@ func TestARetiringTableNoRepoWritesIsNotFlagged(t *testing.T) {
 
 	code, out, _ := lint(t, dir)
 
-	if code != 0 || !strings.Contains(out, "architecture violations: 0") {
+	if code != 0 || out != "table ownership violations: 0\n" {
 		t.Fatalf("exit = %d, want 0 for a listed table with no writer:\n%s", code, out)
 	}
 }
@@ -510,15 +510,16 @@ func TestAWriteToARenamedTableIsChecked(t *testing.T) {
 	}
 }
 
-func TestSummaryCountsPerModule(t *testing.T) {
+func TestSummaryCountsTheViolationsOfEachFolder(t *testing.T) {
 	dir := newTree(t)
+	writeFile(t, dir+"/migrations/004.sql", "CREATE TABLE orphans (id int);\n")
 	writeFile(t, dir+"/other/s.go", "package other\n\nconst q = `UPDATE tracks SET x = 1`\n")
 	writeFile(t, dir+"/other/s2.go", "package other\n\nconst q = `DELETE FROM tracks`\n")
 
-	_, out, _ := lint(t, "--summary", dir)
+	code, out, _ := lint(t, "--summary", dir)
 
-	if !strings.Contains(out, "2  other") {
-		t.Fatalf("summary missing the count for other:\n%s", out)
+	if want := "     1  migrations\n     2  other\ntable ownership violations: 3\n"; code != 1 || out != want {
+		t.Fatalf("exit = %d, summary %q, want %q", code, out, want)
 	}
 }
 
@@ -628,7 +629,7 @@ func TestAGoFileOutsideTheModulesAndCmdIsNotRead(t *testing.T) {
 
 	code, out, stderr := lint(t, dir)
 
-	if code != 0 || !strings.Contains(out, "architecture violations: 0") {
+	if code != 0 || out != "table ownership violations: 0\n" {
 		t.Fatalf("exit = %d, stderr %q:\n%s", code, stderr, out)
 	}
 }
