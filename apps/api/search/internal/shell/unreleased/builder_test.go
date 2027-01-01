@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	shellunreleased "altune/api/search/internal/shell/unreleased"
@@ -528,19 +529,24 @@ func (rig *buildRig) builderEndingAfterOneDetail(t *testing.T, end context.Cance
 	return builder
 }
 
+type outOfTimeDetails struct {
+	*memory.GeniusDetails
+}
+
+func (o outOfTimeDetails) SaveDetail(ctx context.Context, song core.GeniusID, detail unreleased.Detail, now time.Time) error {
+	if err := o.GeniusDetails.SaveDetail(ctx, song, detail, now); err != nil {
+		return fmt.Errorf("save the detail: %w", err)
+	}
+	<-ctx.Done()
+	return nil
+}
+
 func (rig *buildRig) builderOutOfTimeAfterOneDetail(t *testing.T, logs *bytes.Buffer) *shellunreleased.Builder {
 	t.Helper()
-	var end context.CancelCauseFunc
-	bound := func(ctx context.Context) (context.Context, context.CancelFunc) {
-		ctx, end = context.WithCancelCause(ctx)
-		return ctx, func() { end(nil) }
-	}
-	outOfTime := func() { end(shellunreleased.ErrBuildEnded) }
 	builder, err := shellunreleased.NewBuilder(shellunreleased.BuilderDeps{
 		Links: rig.facts, Released: rig.sources, Credited: rig.sources, Pages: rig.sources, Genius: rig.sources,
-		Details: endingDetails{GeniusDetails: rig.details, end: outOfTime}, Sheets: rig.sources, Lane: memory.Lane{},
+		Details: outOfTimeDetails{GeniusDetails: rig.details}, Sheets: rig.sources, Lane: memory.Lane{},
 		Now: func() time.Time { return buildStart }, Logger: slog.New(slog.NewTextHandler(logs, nil)),
-		Bound: bound,
 	})
 	if err != nil {
 		t.Fatalf("NewBuilder: %v", err)
@@ -549,18 +555,20 @@ func (rig *buildRig) builderOutOfTimeAfterOneDetail(t *testing.T, logs *bytes.Bu
 }
 
 func TestBuilder_TheDetailsStopAtTheBuildsEndAndLogItOnce(t *testing.T) {
-	rig := newBuildRig(t)
-	rig.linked(t, fullArtist())
-	var logs bytes.Buffer
+	synctest.Test(t, func(t *testing.T) {
+		rig := newBuildRig(t)
+		rig.linked(t, fullArtist())
+		var logs bytes.Buffer
 
-	built, err := rig.builderOutOfTimeAfterOneDetail(t, &logs).Build(t.Context(), radiohead)
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
+		built, err := rig.builderOutOfTimeAfterOneDetail(t, &logs).Build(t.Context(), radiohead)
+		if err != nil {
+			t.Fatalf("Build: %v; want the partial build its own deadline ended", err)
+		}
 
-	if got := strings.Count(logs.String(), "step=genius_detail"); got != 1 || built.Complete {
-		t.Errorf("genius_detail warnings = %d, complete %v; want the end logged once for the two details left, and the build partial", got, built.Complete)
-	}
+		if got := strings.Count(logs.String(), "step=genius_detail"); got != 1 || built.Complete {
+			t.Errorf("genius_detail warnings = %d, complete %v; want the end logged once for the two details left, and the build partial", got, built.Complete)
+		}
+	})
 }
 
 func TestBuilder_ABuildItsCallerStopsReturnsTheStopAndNoBuild(t *testing.T) {
@@ -573,6 +581,9 @@ func TestBuilder_ABuildItsCallerStopsReturnsTheStopAndNoBuild(t *testing.T) {
 
 	if !errors.Is(err, context.Canceled) || built.Name != "" || len(built.Songs) != 0 {
 		t.Errorf("Build = %q with %d songs, %v; want no build and the caller's stop", built.Name, len(built.Songs), err)
+	}
+	if got := rig.sources.Calls(memory.CallSheet); got != 0 {
+		t.Errorf("sheet calls = %d, want none after the caller stopped the build", got)
 	}
 }
 
