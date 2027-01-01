@@ -26,7 +26,7 @@ const (
 	backgroundDrainCap   = 15 * time.Second
 	detachedDrainCap     = 10 * time.Second
 	observerDrainTimeout = 2 * time.Second
-	leaderReleaseTimeout = 3 * time.Second
+	leaderReleaseTimeout = 7 * time.Second
 	schedulerDrainCap    = 35 * time.Second
 )
 

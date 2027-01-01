@@ -168,7 +168,7 @@ func TestRun_EveryOutcomeReportsItsStepsPlannedBudgetEvenWhenTheStepIsSkipped(t 
 		LeaderElection: shutdown.Of(&countingStopper{}),
 	}, shutdown.Budgets{SchedulerSeconds: 20, BackgroundSeconds: 1, DetachedSeconds: 3}))
 
-	want := map[string]time.Duration{shutdown.EventFeed: 2 * time.Second, shutdown.Scheduler: 20 * time.Second, shutdown.Background: 1 * time.Second, shutdown.LeaderElection: 3 * time.Second, shutdown.DetachedTasks: 3 * time.Second}
+	want := map[string]time.Duration{shutdown.EventFeed: 2 * time.Second, shutdown.Scheduler: 20 * time.Second, shutdown.Background: 1 * time.Second, shutdown.LeaderElection: 7 * time.Second, shutdown.DetachedTasks: 3 * time.Second}
 	if len(outcomes) != len(want) {
 		t.Fatalf("got %d outcomes, want %d", len(outcomes), len(want))
 	}
@@ -274,7 +274,7 @@ func TestPlan_TimeoutsPinned(t *testing.T) {
 		"event feed":             2 * time.Second,
 		"acquisition scheduler":  35 * time.Second,
 		"background tasks":       15 * time.Second,
-		"leader election":        3 * time.Second,
+		"leader election":        7 * time.Second,
 		"detached request tasks": 10 * time.Second,
 	}
 
