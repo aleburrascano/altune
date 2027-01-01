@@ -71,3 +71,20 @@ func TestAdvisoryLocks_DiscardEndsTheSessionSoItsLockFrees(t *testing.T) {
 		t.Fatalf("AdvisoryUnlock = %v", err)
 	}
 }
+
+func TestAdvisoryLocks_UnlockOfAKeyTheSessionDoesNotHoldIsAnError(t *testing.T) {
+	dbtest.RequireIntegration(t)
+	ctx := t.Context()
+	session, err := database.NewAdvisoryLocks(dbtest.Pool(t)).Acquire(ctx)
+	if err != nil {
+		t.Fatalf("Acquire = %v", err)
+	}
+	defer session.Release()
+	const key = int64(7_410_003)
+
+	err = session.AdvisoryUnlock(ctx, key)
+
+	if err == nil || !strings.Contains(err.Error(), "advisory unlock 7410003") || !strings.Contains(err.Error(), "did not hold") {
+		t.Fatalf("AdvisoryUnlock(%d) of a key the session never locked = %v, want an error naming the key and saying the session did not hold it", key, err)
+	}
+}
