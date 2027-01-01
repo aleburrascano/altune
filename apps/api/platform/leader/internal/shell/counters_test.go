@@ -10,28 +10,28 @@ import (
 )
 
 func TestElection_WinningTheLockIsCountedAndHeldUntilShutdown(t *testing.T) {
-	conn := newSession()
-	e := newElection(t, leadertest.Deps(storeOf(conn).locks(), every(singleTick)))
+	session := newSession()
+	e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(singleTick)))
 	e.Start(t.Context())
-	conn.locked.wait(t, "winning the lock")
+	session.locked.wait(t, "winning the lock")
 
 	e.Shutdown(t.Context())
 
 	if c := e.Counters(); c.Attempts != 1 || c.Wins != 1 || c.Contended != 0 || c.Failures != 0 {
 		t.Errorf("counters = %+v, want one attempt counted as a win", c)
 	}
-	if _, unlocked, released, _ := conn.state(); !unlocked || !released {
-		t.Error("shutdown did not unlock and return the connection it won")
+	if _, unlocked, released, _ := session.state(); !unlocked || !released {
+		t.Error("shutdown did not unlock and hand back the session it won")
 	}
 }
 
 func TestElection_CountsWinsAndTermEnds(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		conn := newSession()
-		e := startLeader(t, leadertest.Deps(storeOf(conn).locks(), every(fastInterval)))
+		session := newSession()
+		e := startLeader(t, leadertest.Deps(storeOf(session).locks(), every(fastInterval)))
 
-		conn.fail(errors.New("session terminated"))
-		conn.releasedAt.wait(t, "releasing the dead session")
+		session.fail(errors.New("session terminated"))
+		session.releasedAt.wait(t, "releasing the dead session")
 		e.Shutdown(t.Context())
 
 		if c := e.Counters(); c.Wins != 1 || c.TermEnds != 1 || c.HoldsLost != 1 {
@@ -43,10 +43,10 @@ func TestElection_CountsWinsAndTermEnds(t *testing.T) {
 func TestElection_CountsInTheRegistryItIsHanded(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		metrics := telemetry.NewRegistry()
-		conn := newSession()
-		conn.lockLost = true
+		session := newSession()
+		session.lockLost = true
 
-		e := runOneTick(t, storeOf(conn), func(d *leader.Deps) { d.Metrics = metrics })
+		e := runOneTick(t, storeOf(session), func(d *leader.Deps) { d.Metrics = metrics })
 
 		attempts, contended := metrics.Counter("leader_attempts_total").Value(), metrics.Counter("leader_contended_total").Value()
 		if attempts != 1 || contended != 1 {

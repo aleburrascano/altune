@@ -8,7 +8,7 @@ import (
 	"context"
 )
 
-const lockCallsVar = "leader_lock_calls_total"
+const lockCallsTotal = "leader_lock_calls_total"
 
 type lockMetrics struct {
 	now   clock.Func
@@ -18,7 +18,7 @@ type lockMetrics struct {
 
 func newLockMetrics(metrics *telemetry.Registry, now clock.Func) lockMetrics {
 	boundsMs := []int64{1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000}
-	m := lockMetrics{now: now, calls: metrics.LabeledCounter(lockCallsVar), ms: map[string]*telemetry.Histogram{}}
+	m := lockMetrics{now: now, calls: metrics.LabeledCounter(lockCallsTotal), ms: map[string]*telemetry.Histogram{}}
 	for _, call := range []string{"acquire", "try_lock", "ping", "unlock", "discard"} {
 		m.ms[call] = metrics.Histogram("leader_lock_"+call+"_ms", boundsMs)
 	}

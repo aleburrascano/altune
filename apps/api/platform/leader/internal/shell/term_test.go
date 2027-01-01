@@ -20,15 +20,15 @@ import (
 
 func TestElection_SessionDeathCancelsInFlightLeaderContext(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		conn := newSession()
-		e := startLeader(t, leadertest.Deps(storeOf(conn).locks(), every(fastInterval)))
+		session := newSession()
+		e := startLeader(t, leadertest.Deps(storeOf(session).locks(), every(fastInterval)))
 		jobCtx, release, ok := e.LeaderContext(t.Context())
 		if !ok {
 			t.Fatal("settled leader was refused a LeaderContext")
 		}
 		defer release()
 
-		conn.fail(errors.New("session terminated"))
+		session.fail(errors.New("session terminated"))
 
 		waitFor(t, jobCtx.Done(), "the end of the in-flight job context after the loss of leadership")
 		if cause := context.Cause(jobCtx); !errors.Is(cause, leadertest.ErrLeadershipLost) {
@@ -97,9 +97,9 @@ func TestElection_ReleasedLeaderContextsLeaveNothingHeldForTheTerm(t *testing.T)
 
 func TestElection_ARefusedLeaderContextIsAlreadyEndedAndSafeToRelease(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		standbyConn := newSession()
-		standbyConn.lockLost = true
-		standby := startElection(t, leadertest.Deps(storeOf(standbyConn).locks(), every(fastInterval)))
+		standbySession := newSession()
+		standbySession.lockLost = true
+		standby := startElection(t, leadertest.Deps(storeOf(standbySession).locks(), every(fastInterval)))
 
 		ctx, release, ok := standby.LeaderContext(t.Context())
 
@@ -168,8 +168,8 @@ func startOnAManualClock(t *testing.T, locks leader.LockStore) (*leader.Election
 
 func TestElection_LeaderContextsIssuedWhileTheTermEndsAreAllEnded(t *testing.T) {
 	const callers = 8
-	conn := newSession()
-	e, hand := startOnAManualClock(t, storeOf(conn).locks())
+	session := newSession()
+	e, hand := startOnAManualClock(t, storeOf(session).locks())
 	hand.tickAfter(3 * manualInterval)
 	hand.tickAfter(0)
 	if !isLeader(t, e) {
@@ -181,11 +181,11 @@ func TestElection_LeaderContextsIssuedWhileTheTermEndsAreAllEnded(t *testing.T) 
 		go func() { kept <- issueUntil(e, t.Context(), stop) }()
 	}
 
-	conn.fail(errors.New("session terminated"))
+	session.fail(errors.New("session terminated"))
 	hand.tickAfter(manualInterval)
 	hand.tickAfter(0)
 	close(stop)
-	if _, _, released, _ := conn.state(); !released && !conn.wasDiscarded() {
+	if _, _, released, _ := session.state(); !released && !session.wasDiscarded() {
 		t.Fatal("the dead session was not handed back after the verify that found it")
 	}
 
