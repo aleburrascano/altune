@@ -9,7 +9,7 @@ import (
 	"context"
 	"errors"
 	"runtime"
-	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -143,21 +143,32 @@ func issueUntil(e *leader.Election, parent context.Context, stop <-chan struct{}
 
 const manualInterval = time.Hour
 
-func startOnAManualClock(t *testing.T, locks leader.LockStore) (*leader.Election, *clocktest.Manual) {
+type handTicked struct {
+	manual *clocktest.Manual
+	ticks  chan time.Time
+}
+
+func (h handTicked) tickAfter(d time.Duration) {
+	h.manual.Advance(d)
+	h.ticks <- h.manual.Now()
+}
+
+func startOnAManualClock(t *testing.T, locks leader.LockStore) (*leader.Election, handTicked) {
 	t.Helper()
-	manual := clocktest.NewManual(manualStart)
-	e := newElection(t, locks, manualInterval, onClock(manual))
+	hand := handTicked{manual: clocktest.NewManual(manualStart), ticks: make(chan time.Time)}
+	handTicker := func(time.Duration) (<-chan time.Time, func()) { return hand.ticks, func() {} }
+	e := newElection(t, locks, manualInterval, onClock(hand.manual), func(d *leader.Deps) { d.NewTicker = handTicker })
 	e.Start(t.Context())
 	t.Cleanup(func() { e.Shutdown(timingtest.CleanupContext(t)) })
-	manual.BlockUntil(t, 1)
-	return e, manual
+	hand.tickAfter(0)
+	return e, hand
 }
 
 func TestElection_LeaderContextsIssuedWhileTheTermEndsAreAllEnded(t *testing.T) {
 	const callers, keptByEach = 8, 64
 	conn := newSession()
-	e, manual := startOnAManualClock(t, storeOf(conn).locks())
-	manual.Advance(3 * manualInterval)
+	e, hand := startOnAManualClock(t, storeOf(conn).locks())
+	hand.tickAfter(3 * manualInterval)
 	if !e.Await(t.Context()) {
 		t.Fatal("election never settled into leadership")
 	}
@@ -168,7 +179,7 @@ func TestElection_LeaderContextsIssuedWhileTheTermEndsAreAllEnded(t *testing.T) 
 	}
 
 	conn.fail(errors.New("session terminated"))
-	manual.Advance(manualInterval)
+	hand.tickAfter(manualInterval)
 	<-conn.releasedAt.ch
 	close(stop)
 
@@ -216,7 +227,7 @@ func TestElection_SessionKilledMidJob_StaleWriteNotApplied(t *testing.T) {
 		_, _ = admin.Exec(timingtest.CleanupContextOf(ctx, t), "drop table if exists leader_fencing_1016")
 	})
 
-	a := startLeader(t, firstAcquireOnly(databaseLocks(dbtest.Pool(t))), databaseInterval)
+	a := startLeader(t, winOnlyOnce(databaseLocks(dbtest.Pool(t))), databaseInterval)
 	staleCtx, releaseStale, ok := a.LeaderContext(ctx)
 	if !ok {
 		t.Fatal("leader A was refused a LeaderContext")
@@ -278,17 +289,17 @@ func terminateLockHolder(t *testing.T, admin *pgxpool.Pool) {
 	}
 }
 
-func firstAcquireOnly(acquire acquireFunc) acquireFunc {
-	var mu sync.Mutex
-	used := false
-	return func(ctx context.Context, key leader.LockKey) (leader.LockSession, error) {
-		mu.Lock()
-		again := used
-		used = true
-		mu.Unlock()
-		if again {
+func winOnlyOnce(acquire acquireFunc) acquireFunc {
+	var won atomic.Bool
+	refuseOnceWon := func(ctx context.Context, key leader.LockKey) (leader.LockSession, error) {
+		if won.Load() {
 			return nil, errors.New("this instance may win the lock only once")
 		}
 		return acquire(ctx, key)
 	}
+	return watchTries(refuseOnceWon, func(ok bool, err error) {
+		if ok && err == nil {
+			won.Store(true)
+		}
+	})
 }

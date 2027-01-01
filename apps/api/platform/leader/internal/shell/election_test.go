@@ -314,6 +314,7 @@ func runOneTick(t *testing.T, s *store, changes ...func(*leader.Deps)) *leader.E
 	e := newElection(t, s.locks(), singleTick, changes...)
 	e.Start(t.Context())
 	s.acquired.wait(t, 2*time.Second, "the first lock attempt")
+	synctest.Wait()
 	e.Shutdown(t.Context())
 	return e
 }
@@ -553,11 +554,13 @@ func TestElection_EachLockCallIsASpanWithItsDurationAndResult(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			spans := recordSpans(t)
-			metrics := telemetry.NewRegistry()
+			synctest.Test(t, func(t *testing.T) {
+				metrics := telemetry.NewRegistry()
 
-			runOneTick(t, tc.store, func(d *leader.Deps) { d.Metrics = metrics })
+				runOneTick(t, tc.store, func(d *leader.Deps) { d.Metrics = metrics })
 
-			checkLockCalls(t, spans, metrics, tc.calls)
+				checkLockCalls(t, spans, metrics, tc.calls)
+			})
 		})
 	}
 }
