@@ -96,17 +96,27 @@ func TestATableTwoModulesRepoFilesWriteIsFlaggedOnce(t *testing.T) {
 	}
 }
 
+func TestTheOwnerMayWriteItsTableOutsideItsRepoFile(t *testing.T) {
+	dir := newTree(t)
+	writeFile(t, dir+"/feat/s.go", "package feat\n\nconst q = `UPDATE tracks SET x = 1`\n")
+
+	code, out, _ := lint(t, dir)
+
+	if code != 0 {
+		t.Fatalf("exit = %d, want 0 for the owner's own write:\n%s", code, out)
+	}
+}
+
 func TestReadsProseCommentsAndTestFilesAreNotWrites(t *testing.T) {
 	cases := map[string]struct {
 		file, body string
 	}{
-		"the owner writes outside its repo": {"feat/s.go", "package feat\n\nconst q = `UPDATE tracks SET x = 1`\n"},
-		"another module reads":              {"other/s.go", "package other\n\nconst q = \"SELECT * FROM tracks WHERE id = 1\"\n"},
-		"prose that names a table":          {"other/s.go", "package other\n\nconst p = \"update the queue when tracks change\"\n"},
-		"a write in a Go comment":           {"other/c.go", "package other\n\n// UPDATE tracks SET x = 1\nconst z = 1\n"},
-		"a write in a test file":            {"other/s_test.go", "package other_test\n\nconst q = \"INSERT INTO tracks (id) VALUES (1)\"\n"},
-		"a write to a dropped table":        {"other/d.go", "package other\n\nconst z = \"DELETE FROM old_stuff\"\n"},
-		"a locking read in a repo":          {"other/internal/adapters/persistence/read_repo.go", "package persistence\n\nconst q = \"SELECT id FROM tracks FOR UPDATE\"\n"},
+		"another module reads":       {"other/s.go", "package other\n\nconst q = \"SELECT * FROM tracks WHERE id = 1\"\n"},
+		"prose that names a table":   {"other/s.go", "package other\n\nconst p = \"update the queue when tracks change\"\n"},
+		"a write in a Go comment":    {"other/c.go", "package other\n\n// UPDATE tracks SET x = 1\nconst z = 1\n"},
+		"a write in a test file":     {"other/s_test.go", "package other_test\n\nconst q = \"INSERT INTO tracks (id) VALUES (1)\"\n"},
+		"a write to a dropped table": {"other/d.go", "package other\n\nconst z = \"DELETE FROM old_stuff\"\n"},
+		"a locking read in a repo":   {"other/internal/adapters/persistence/read_repo.go", "package persistence\n\nconst q = \"SELECT id FROM tracks FOR UPDATE\"\n"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -324,14 +334,18 @@ func TestARetiringLineWithoutItsTicketIsFlagged(t *testing.T) {
 
 func TestOwnedListsTheTablesAModuleOwns(t *testing.T) {
 	cases := map[string]struct {
-		module, want string
+		module, otherRepo, want string
 	}{
-		"a module with repo files": {"feat", "plays\ntracks\n"},
-		"a module with none":       {"other", ""},
+		"a module with repo files":  {"feat", "", "plays\ntracks\n"},
+		"a module with none":        {"other", "", ""},
+		"a table two modules write": {"feat", "INSERT INTO tracks (id) VALUES (1)", "plays\n"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			dir := newTree(t)
+			if tc.otherRepo != "" {
+				writeFile(t, dir+"/other/internal/adapters/persistence/plays_repo.go", "package persistence\n\nconst q = \""+tc.otherRepo+"\"\n")
+			}
 
 			code, out, _ := lint(t, "--owned", tc.module, dir)
 
@@ -523,18 +537,26 @@ func TestAFolderItCannotListExitsTwoNamingIt(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root reads a folder whatever its mode")
 	}
-	dir := newTree(t)
-	locked := filepath.Join(dir, "locked")
-	writeFile(t, dir+"/locked/locked.go", "package locked\n")
-	if err := os.Chmod(locked, 0); err != nil {
-		t.Fatal(err)
+	cases := map[string]string{
+		"a top folder":                 "locked",
+		"a folder below a module root": "feat/internal/core",
 	}
-	t.Cleanup(func() { _ = os.Chmod(locked, 0o750) })
+	for name, folder := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := newTree(t)
+			locked := filepath.Join(dir, folder)
+			writeFile(t, locked+"/x.go", "package x\n")
+			if err := os.Chmod(locked, 0); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(locked, 0o750) })
 
-	code, _, stderr := lint(t, dir)
+			code, _, stderr := lint(t, dir)
 
-	if code != 2 || !strings.Contains(stderr, "lintarch: read dir "+locked) {
-		t.Fatalf("exit = %d, stderr %q", code, stderr)
+			if code != 2 || !strings.HasPrefix(stderr, "lintarch: ") || !strings.Contains(stderr, locked) {
+				t.Fatalf("exit = %d, want 2 naming %s, stderr %q", code, locked, stderr)
+			}
+		})
 	}
 }
 
