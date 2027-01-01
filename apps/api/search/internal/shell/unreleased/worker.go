@@ -88,7 +88,7 @@ func (w *Worker) settle(ctx context.Context, channel artist.Channel, build unrel
 		return nil
 	case errors.Is(err, store.ErrBusy):
 		return nil
-	case errors.Is(err, context.Canceled) && ctx.Err() != nil:
+	case errors.Is(err, context.Canceled) && errors.Is(context.Cause(ctx), context.Canceled):
 		w.d.Logger.InfoContext(ctx, "search.unreleased.build_stopped", slog.String(logging.KeyError, err.Error()))
 		return nil
 	case errors.As(err, &refused):
