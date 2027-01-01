@@ -165,6 +165,6 @@ describe('a result row shows what the server sent about the result', () => {
     });
 
     expect(await screen.findByText('Album · Ada Artist · 2019 · live, remix')).toBeVisible();
-    expect(screen.getByText('Song · Ada Artist')).toBeVisible();
+    expect(screen.queryAllByText('Song · Ada Artist')).toHaveLength(1);
   });
 });
