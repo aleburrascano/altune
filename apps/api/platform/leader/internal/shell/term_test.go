@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"runtime"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -282,6 +283,55 @@ func TestElection_SessionKilledMidJob_StaleWriteNotApplied(t *testing.T) {
 	}
 	if len(writers) != 1 || writers[0] != "B" {
 		t.Fatalf("applied writes = %v, want only the new leader's [B]", writers)
+	}
+}
+
+type keptSessions struct {
+	mu   sync.Mutex
+	last leader.LockSession
+}
+
+func (k *keptSessions) of(acquire acquireFunc) acquireFunc {
+	return func(ctx context.Context, key leader.LockKey) (leader.LockSession, error) {
+		session, err := acquire(ctx, key)
+		if err == nil {
+			k.mu.Lock()
+			k.last = session
+			k.mu.Unlock()
+		}
+		return session, err
+	}
+}
+
+func (k *keptSessions) lastOne() leader.LockSession {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.last
+}
+
+func TestElection_TheTermEndsWhenTheLockGoesAwayWhileItsConnectionLives(t *testing.T) {
+	sessions := &keptSessions{}
+	e, hand := startOnAManualClock(t, sessions.of(databaseLocks(dbtest.Pool(t))), ownKey(t))
+	hand.settle(t)
+	job, release, ok := e.LeaderContext(t.Context())
+	if !ok {
+		t.Fatal("the settled leader was refused a LeaderContext")
+	}
+	defer release()
+
+	if err := sessions.lastOne().Unlock(t.Context()); err != nil {
+		t.Fatalf("taking the lock away under the leader's live connection: %v", err)
+	}
+	hand.tickAfter(t, manualInterval)
+
+	if got := e.Counters().HoldsLost; got != 1 {
+		t.Fatalf("HoldsLost = %d after the lock went away under a live connection, want 1: the verify must see the key is no longer held", got)
+	}
+	if cause := context.Cause(job); !errors.Is(cause, leadertest.ErrLeadershipLost) {
+		t.Errorf("the job context's cause = %v after the lock went away, want ErrLeadershipLost", cause)
+	}
+	if isLeader(t, e) {
+		t.Error("LeaderContext is still granted after the lock went away")
 	}
 }
 
