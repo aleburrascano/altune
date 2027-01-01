@@ -165,6 +165,7 @@ func TestWritesThatShareATransactionAreNotFlagged(t *testing.T) {
 		"a closure taking a tx":      twoWrites + "func Save(pool pool) {\n\tlock(func(tx pgx.Tx) error {\n\t\ttx.Exec(first)\n\t\treturn tx.Exec(second)\n\t})\n}\n",
 		"one statement with a CTE":   twoWrites + "func Save(pool pool) {\n\tpool.Exec(\"WITH gone AS (DELETE FROM tracks WHERE id = 2) INSERT INTO tracks (id) VALUES (1)\")\n}\n",
 		"one write per function":     twoWrites + "func Add(pool pool) {\n\tpool.Exec(first)\n}\n\nfunc Change(pool pool) {\n\tpool.Exec(second)\n}\n",
+		"one write and a read":       twoWrites + "func Save(pool pool) {\n\tpool.Exec(first)\n\tpool.Query(\"SELECT id FROM tracks\")\n}\n",
 		"a field named like a const": twoWrites + "func Save(pool pool, cfg config) {\n\tpool.Exec(first)\n\tcfg.second = 1\n\t_ = config{second: 2}\n}\n",
 		"a local shadowing a const":  twoWrites + "func Save(pool pool) {\n\tpool.Exec(first)\n\tsecond := 3\n\tuse(second)\n}\n",
 		"a parameter named second":   twoWrites + "func Save(pool pool, second int) {\n\tpool.Exec(first)\n\tuse(second)\n}\n",
@@ -600,15 +601,17 @@ func TestAFolderItCannotListExitsTwoNamingIt(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root reads a folder whatever its mode")
 	}
-	cases := map[string]string{
-		"a top folder":                 "locked",
-		"a folder below a module root": "feat/internal/core",
-		"the migrations folder":        "migrations",
+	cases := map[string]struct {
+		folder, step string
+	}{
+		"a top folder":                 {"locked", "read dir"},
+		"a folder below a module root": {"feat/internal/core", "walk dir: open"},
+		"the migrations folder":        {"migrations", "read dir"},
 	}
-	for name, folder := range cases {
+	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			dir := newTree(t)
-			locked := filepath.Join(dir, folder)
+			locked := filepath.Join(dir, tc.folder)
 			writeFile(t, locked+"/x.go", "package x\n")
 			if err := os.Chmod(locked, 0); err != nil {
 				t.Fatal(err)
@@ -617,8 +620,8 @@ func TestAFolderItCannotListExitsTwoNamingIt(t *testing.T) {
 
 			code, _, stderr := lint(t, dir)
 
-			if code != 2 || !strings.HasPrefix(stderr, "lintarch: ") || !strings.Contains(stderr, locked) {
-				t.Fatalf("exit = %d, want 2 naming %s, stderr %q", code, locked, stderr)
+			if want := "lintarch: " + tc.step + " " + locked + ":"; code != 2 || !strings.HasPrefix(stderr, want) {
+				t.Fatalf("exit = %d, want 2 and %q, stderr %q", code, want, stderr)
 			}
 		})
 	}
