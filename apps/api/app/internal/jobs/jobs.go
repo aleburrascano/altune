@@ -103,7 +103,7 @@ type Election interface {
 	Counters() leader.Counters
 }
 
-func NewElection(locks leader.LockStore, metrics *telemetry.Registry) (*leader.Election, error) {
+func NewElection(locks leader.LockStore, logger *slog.Logger, metrics *telemetry.Registry) (*leader.Election, error) {
 	r0, err := leader.New(leader.Deps{
 		Locks:     locks,
 		Key:       backgroundLockKey,
@@ -111,7 +111,7 @@ func NewElection(locks leader.LockStore, metrics *telemetry.Registry) (*leader.E
 		Now:       clock.Now,
 		NewTicker: clock.NewTicker,
 		Timeout:   clock.NewTimeout,
-		Logger:    slog.Default(),
+		Logger:    logger,
 		Metrics:   metrics,
 	})
 	if err != nil {
