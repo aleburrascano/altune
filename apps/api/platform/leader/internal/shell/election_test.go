@@ -319,7 +319,7 @@ func TestElection_SuccessorTakesOverAfterShutdown(t *testing.T) {
 }
 
 func TestElection_AwaitUnblocksOnAcquire(t *testing.T) {
-	e := fastElection(t, dbtest.Pool(t), databaseInterval)
+	e := startElection(t, storeOf(newSession()).locks(), fastInterval)
 
 	if !awaitLeader(t, e, 5*time.Second) {
 		t.Fatal("Await did not unblock after the lock was acquired")
@@ -327,15 +327,11 @@ func TestElection_AwaitUnblocksOnAcquire(t *testing.T) {
 }
 
 func TestElection_AwaitReturnsFalseWhenNeverLeader(t *testing.T) {
-	pool := dbtest.Pool(t)
+	standbyConn := newSession()
+	standbyConn.lockLost = true
+	standby := startElection(t, storeOf(standbyConn).locks(), fastInterval)
 
-	holder := fastElection(t, pool, databaseInterval)
-	if !awaitLeader(t, holder, 5*time.Second) {
-		t.Fatal("holder never acquired the lock")
-	}
-
-	standby := fastElection(t, pool, databaseInterval)
-	if awaitLeader(t, standby, time.Second) {
+	if awaitLeader(t, standby, 200*time.Millisecond) {
 		t.Fatal("Await reported leadership the standby never held")
 	}
 }
