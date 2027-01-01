@@ -3,6 +3,7 @@ package core_test
 import (
 	"altune/api/platform/leader/internal/core"
 	"testing"
+	"testing/quick"
 	"time"
 )
 
@@ -36,24 +37,25 @@ func TestNext_AWonLockSettlesBeforeItLeads(t *testing.T) {
 	}
 }
 
-func TestNext_AVerifiedHoldLeadsOnlyOnceTheSettleWindowHasPassed(t *testing.T) {
-	cases := []struct {
-		name  string
-		after time.Duration
-		want  core.Phase
-	}{
-		{"just inside the window", interval.Settle() - time.Nanosecond, core.Settling},
-		{"at the window's end", interval.Settle(), core.Leading},
-		{"long after the window", 10 * interval.Settle(), core.Leading},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			got := settling().Next(core.Verified, wonAt.Add(tc.after), interval)
+func leadsExactlyOnceSettled(length, elapsed time.Duration) bool {
+	i := mustInterval(length)
+	got := settling().Next(core.Verified, wonAt.Add(elapsed), i).Phase()
+	return (got == core.Leading) == (elapsed >= i.Settle())
+}
 
-			if got.Phase() != tc.want {
-				t.Fatalf("phase after a verify %v after the win = %v, want %v", tc.after, got.Phase(), tc.want)
-			}
-		})
+func TestNext_AVerifiedHoldLeadsOnlyOnceTheSettleWindowHasPassed(t *testing.T) {
+	const year = 365 * 24 * time.Hour
+	nearTheWindowsEnd := func(n uint64, offset int8) bool {
+		length := time.Duration(n%uint64(year)) + 1
+		return leadsExactlyOnceSettled(length, mustInterval(length).Settle()+time.Duration(offset))
+	}
+	anyTime := func(n uint16, elapsed int64) bool {
+		return leadsExactlyOnceSettled(time.Duration(n)+1, time.Duration(elapsed))
+	}
+	for name, property := range map[string]any{"near the window's end": nearTheWindowsEnd, "at any time": anyTime} {
+		if err := quick.Check(property, &quick.Config{MaxCount: 10_000}); err != nil {
+			t.Errorf("a verify %s does not lead exactly when the time since the win has reached the settle window: %v", name, err)
+		}
 	}
 }
 
