@@ -181,6 +181,7 @@ type session struct {
 	lockErr              error
 	pingErr              error
 	pingWaitsForDeadline bool
+	lockWaitsForDeadline bool
 	unlockCtxErr         error
 	unlockErr            error
 	unlockBudget         time.Duration
@@ -199,7 +200,15 @@ func newSession() *session {
 	return &session{locked: newSignal(), pinged: newSignal(), releasedAt: newSignal()}
 }
 
-func (s *session) TryAdvisoryLock(context.Context, int64) (bool, error) {
+func (s *session) TryAdvisoryLock(ctx context.Context, _ int64) (bool, error) {
+	s.mu.Lock()
+	waits := s.lockWaitsForDeadline
+	s.mu.Unlock()
+	if waits {
+		s.locked.fire()
+		<-ctx.Done()
+		return false, ctx.Err()
+	}
 	defer s.locked.fire()
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -403,6 +412,68 @@ func TestElection_LockQueryFailureIsLoggedAndCounted(t *testing.T) {
 	}
 	if _, _, released, _ := conn.state(); !released {
 		t.Error("the connection was not returned to the pool after the lock query failed")
+	}
+}
+
+type hungStore struct{ acquiring *signal }
+
+func (s *hungStore) acquire(ctx context.Context) (lockConn, error) {
+	s.acquiring.fire()
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func (s *hungStore) locks() leader.LockStore { return leader.AdaptLocks(s.acquire) }
+
+type hungAcquire struct {
+	stage   string
+	locks   leader.LockStore
+	started *signal
+}
+
+func hungAcquires() []hungAcquire {
+	pool := &hungStore{acquiring: newSignal()}
+	conn := newSession()
+	conn.lockWaitsForDeadline = true
+	return []hungAcquire{
+		{stage: "pool_acquire", locks: pool.locks(), started: pool.acquiring},
+		{stage: "advisory_lock", locks: storeOf(conn).locks(), started: conn.locked},
+	}
+}
+
+func TestElection_ShutdownDuringAHungAcquireIsNeitherCountedNorWarned(t *testing.T) {
+	for _, hung := range hungAcquires() {
+		t.Run(hung.stage, func(t *testing.T) {
+			logged := captureWarnings(t)
+			e := newElection(t, hung.locks, singleTick)
+			e.Start(t.Context())
+			hung.started.wait(t, 2*time.Second, "the hung lock attempt")
+
+			e.Shutdown(t.Context())
+
+			if c := e.Counters(); c.Failures != 0 {
+				t.Errorf("counters = %+v, want Failures 0: shutting down is not a failed acquire", c)
+			}
+			if strings.Contains(logged.String(), "leader.acquire_failed") {
+				t.Errorf("a shutdown that cut the acquire short warned leader.acquire_failed, got: %q", logged.String())
+			}
+		})
+	}
+}
+
+func TestElection_AnAcquireCutByItsDeadlineIsCountedAndWarned(t *testing.T) {
+	for _, hung := range hungAcquires() {
+		t.Run(hung.stage, func(t *testing.T) {
+			logged := captureWarnings(t)
+			e := startElection(t, hung.locks, fastInterval)
+
+			timingtest.Until(t, 2*time.Second, "a failure counted for the acquire its deadline cut", func() bool {
+				return e.Counters().Failures >= 1
+			})
+			if got := logged.String(); !strings.Contains(got, "leader.acquire_failed") || !strings.Contains(got, "stage="+hung.stage) || !strings.Contains(got, "deadline exceeded") {
+				t.Errorf("an acquire cut by its deadline was not warned with stage %s and the deadline, got: %q", hung.stage, got)
+			}
+		})
 	}
 }
 
