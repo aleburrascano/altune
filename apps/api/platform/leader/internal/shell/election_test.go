@@ -1314,6 +1314,40 @@ func TestElection_ASecondShutdownMakesNoSecondUnlockReleaseOrDiscard(t *testing.
 	})
 }
 
+func TestElection_WhenItsStartContextEndsTheTermEndsAndTheLockWaitsForShutdown(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		session := newSession()
+		e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(fastInterval)))
+		startCtx, stopServing := context.WithCancel(t.Context())
+		e.Start(startCtx)
+		if !awaitLeader(t, e, time.Minute) {
+			t.Fatal("election never settled into leadership")
+		}
+		job, release, ok := e.LeaderContext(t.Context())
+		if !ok {
+			t.Fatal("the leader was refused a LeaderContext")
+		}
+		defer release()
+
+		stopServing()
+		synctest.Wait()
+
+		if job.Err() == nil || !errors.Is(context.Cause(job), leadertest.ErrLeadershipLost) {
+			t.Errorf("a job context still runs after the loop that verifies the lock stopped: err %v, cause %v", job.Err(), context.Cause(job))
+		}
+		if isLeader(t, e) {
+			t.Error("LeaderContext is still granted after the loop that verifies the lock stopped")
+		}
+		if calls := session.callsMade(); calls.unlocks != 0 {
+			t.Errorf("the lock was given back before Shutdown: %+v", calls)
+		}
+		e.Shutdown(t.Context())
+		if calls := session.callsMade(); calls.unlocks != 1 || calls.releases != 1 {
+			t.Errorf("Shutdown after the loop stopped made %+v, want one unlock and one release", calls)
+		}
+	})
+}
+
 func TestElection_StartAfterShutdownStartsNoLoop(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		logged, logTo := captureWarnings()
