@@ -1,6 +1,7 @@
 package main
 
 import (
+	"altune/api/shared/background"
 	"os"
 	"path/filepath"
 	"strings"
@@ -40,7 +41,10 @@ func treeIn(t *testing.T, dir string) string {
 func lint(t *testing.T, args ...string) (int, string, string) {
 	t.Helper()
 	var stdout, stderr strings.Builder
-	code := run(args, &stdout, &stderr)
+	var code int
+	if err := background.Try("lintarch run", func() { code = run(args, &stdout, &stderr) }); err != nil {
+		t.Fatalf("run %q: %v", args, err)
+	}
 	return code, stdout.String(), stderr.String()
 }
 
