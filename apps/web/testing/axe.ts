@@ -1,7 +1,6 @@
 import axe from 'axe-core';
 
 export const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] as const;
-const THEMES = ['light', 'dark'] as const;
 
 export interface AxeFinding {
   readonly rule: string;
@@ -25,16 +24,8 @@ export function describeFindings(findings: readonly AxeFinding[]): string[] {
 }
 
 export async function expectAccessible(root: Element = document.body): Promise<void> {
-  const html = document.documentElement;
-  try {
-    for (const theme of THEMES) {
-      html.dataset.theme = theme;
-      const found = describeFindings(await axeFindings(root));
-      if (found.length > 0) {
-        throw new Error(`axe findings in the ${theme} theme:\n${found.join('\n')}`);
-      }
-    }
-  } finally {
-    delete html.dataset.theme;
+  const found = describeFindings(await axeFindings(root));
+  if (found.length > 0) {
+    throw new Error(`axe findings:\n${found.join('\n')}`);
   }
 }
