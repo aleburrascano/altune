@@ -21,9 +21,6 @@ func newTerm() *term {
 func (t *term) issue(parent context.Context) (ctx context.Context, release context.CancelFunc, ok bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.cancels == nil {
-		return refused(parent)
-	}
 	ctx, cancel := context.WithCancelCause(parent)
 	id := t.nextID
 	t.nextID++
