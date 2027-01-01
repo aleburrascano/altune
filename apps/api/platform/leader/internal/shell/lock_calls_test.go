@@ -107,11 +107,11 @@ func loggedErrors() []loggedError {
 	for _, c := range acquireErrors() {
 		cases = append(cases, loggedError{name: c.name, store: c.store, event: c.event, failed: c.failed})
 	}
-	ping, unlock := newSession(), newSession()
-	ping.pingErr = errors.New("session terminated")
+	check, unlock := newSession(), newSession()
+	check.checkErr = errors.New("session terminated")
 	unlock.unlockErr = errors.New("unlock refused")
 	return append(cases,
-		loggedError{name: "a failed check of the hold", store: storeOf(ping), event: "leader.lost", failed: "check_held"},
+		loggedError{name: "a failed check of the hold", store: storeOf(check), event: "leader.lost", failed: "check_held"},
 		loggedError{name: "a failed unlock", store: storeOf(unlock), event: "leader.unlock_failed", failed: "unlock"},
 	)
 }

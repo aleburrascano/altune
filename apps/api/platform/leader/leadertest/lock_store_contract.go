@@ -17,10 +17,10 @@ func LockStoreContract(t *testing.T, newStore func(t *testing.T) LockStoreUnderT
 		name  string
 		check func(*testing.T, LockStoreUnderTest)
 	}{
-		{"a lone session wins the key, pings and unlocks it", contractALoneSessionWinsAndUnlocks},
+		{"a lone session wins the key, holds it until it unlocks it, and then no longer holds it", contractALoneSessionWinsAndUnlocks},
 		{"a second session loses while the key is held and wins once it is unlocked", contractASecondSessionWaitsForTheUnlock},
 		{"unlocking a key the session does not hold is an error", contractUnlockingAKeyNotHeldIsAnError},
-		{"once the session has ended, ping and unlock fail and the key is free", contractAnEndedSessionFailsAndFreesTheKey},
+		{"once the session has ended, the check of the hold and the unlock fail and the key is free", contractAnEndedSessionFailsAndFreesTheKey},
 	}
 	for _, c := range contracts {
 		t.Run(c.name, func(t *testing.T) { c.check(t, newStore(t)) })
@@ -55,10 +55,13 @@ func contractALoneSessionWinsAndUnlocks(t *testing.T, s LockStoreUnderTest) {
 	defer session.Release()
 
 	mustWin(t, session, "a lone session")
-	if err := session.Ping(t.Context()); err != nil {
-		t.Fatalf("Ping while holding the key = %v, want nil", err)
+	if err := session.CheckHeld(t.Context()); err != nil {
+		t.Fatalf("CheckHeld while holding the key = %v, want nil", err)
 	}
 	mustUnlock(t, session, "the holder")
+	if err := session.CheckHeld(t.Context()); err == nil {
+		t.Errorf("CheckHeld after the session unlocked %d = nil, want an error: the connection lives but the key is free", s.Key)
+	}
 }
 
 func contractASecondSessionWaitsForTheUnlock(t *testing.T, s LockStoreUnderTest) {
@@ -95,8 +98,8 @@ func contractAnEndedSessionFailsAndFreesTheKey(t *testing.T, s LockStoreUnderTes
 
 	s.EndSession(t)
 
-	if err := holder.Ping(t.Context()); err == nil {
-		t.Errorf("Ping after the session ended = nil, want an error")
+	if err := holder.CheckHeld(t.Context()); err == nil {
+		t.Errorf("CheckHeld after the session ended = nil, want an error")
 	}
 	if err := holder.Unlock(t.Context()); err == nil {
 		t.Errorf("Unlock(%d) after the session ended = nil, want an error", s.Key)

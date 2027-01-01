@@ -559,22 +559,18 @@ func TestCloseDatastores_ARedisCloseErrorIsLogged(t *testing.T) {
 }
 
 type slowLockSession struct {
-	pingTakes time.Duration
-	pinging   chan struct{}
-	testEnded chan struct{}
-	once      sync.Once
+	checkTakes time.Duration
+	checking   chan struct{}
+	testEnded  chan struct{}
+	once       sync.Once
 }
 
 func (s *slowLockSession) TryLock(context.Context) (bool, error) { return true, nil }
 
-func (s *slowLockSession) Ping(ctx context.Context) error {
-	return s.CheckHeld(ctx)
-}
-
 func (s *slowLockSession) CheckHeld(context.Context) error {
-	s.once.Do(func() { close(s.pinging) })
+	s.once.Do(func() { close(s.checking) })
 	select {
-	case <-timingtest.After(s.pingTakes):
+	case <-timingtest.After(s.checkTakes):
 	case <-s.testEnded:
 	}
 	return nil
@@ -597,23 +593,23 @@ func (s slowLockStore) Acquire(context.Context, leader.LockKey) (leader.LockSess
 
 func TestPlan_TheLeaderStepOutlastsTheElectionsSlowestShutdown(t *testing.T) {
 	const wedged = 24 * time.Hour
-	for _, pingTakes := range []time.Duration{0, time.Second, 1900 * time.Millisecond, 1999 * time.Millisecond, wedged} {
-		t.Run(pingTakes.String(), func(t *testing.T) {
+	for _, checkTakes := range []time.Duration{0, time.Second, 1900 * time.Millisecond, 1999 * time.Millisecond, wedged} {
+		t.Run(checkTakes.String(), func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				conn := &slowLockSession{pingTakes: pingTakes, pinging: make(chan struct{}), testEnded: make(chan struct{})}
+				conn := &slowLockSession{checkTakes: checkTakes, checking: make(chan struct{}), testEnded: make(chan struct{})}
 				defer close(conn.testEnded)
 				e, err := leader.New(leadertest.Deps(slowLockStore{conn}, func(d *leader.Deps) { d.Interval = 10 * time.Second }))
 				if err != nil {
 					t.Fatal(err)
 				}
 				e.Start(t.Context())
-				<-conn.pinging
+				<-conn.checking
 
 				outcomes := shutdown.Run(t.Context(), shutdown.Plan(shutdown.Components{LeaderElection: shutdown.Of(e)}, shutdown.Budgets{}))
 				time.Sleep(time.Minute)
 
 				if o := outcomeOf(t, outcomes, shutdown.LeaderElection); o.Status != shutdown.Completed {
-					t.Fatalf("with a verify ping of %v in flight and an unlock that uses its whole budget, the leader step = %+v, want Completed: the app closes the pool while the election still holds a connection", pingTakes, o)
+					t.Fatalf("with a check of the hold of %v in flight and an unlock that uses its whole budget, the leader step = %+v, want Completed: the app closes the pool while the election still holds a connection", checkTakes, o)
 				}
 			})
 		})

@@ -38,13 +38,6 @@ func (s *advisorySession) TryLock(ctx context.Context) (bool, error) {
 	return won, nil
 }
 
-func (s *advisorySession) Ping(ctx context.Context) error {
-	if err := s.conn.Ping(ctx); err != nil {
-		return fmt.Errorf("ping the lock connection: %w", err)
-	}
-	return nil
-}
-
 func (s *advisorySession) CheckHeld(ctx context.Context) error {
 	var held bool
 	err := s.conn.QueryRow(ctx, `

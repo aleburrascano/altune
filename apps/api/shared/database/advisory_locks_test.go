@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-func TestAdvisoryLocks_SessionLocksPingsUnlocksAndNamesWhatFailsOnceReleased(t *testing.T) {
+func TestAdvisoryLocks_SessionLocksChecksUnlocksAndNamesWhatFailsOnceReleased(t *testing.T) {
 	dbtest.RequireIntegration(t)
 	ctx := t.Context()
 	key := database.LockKey(dbtest.LockKey(t))
@@ -22,9 +22,6 @@ func TestAdvisoryLocks_SessionLocksPingsUnlocksAndNamesWhatFailsOnceReleased(t *
 	if err != nil || !won {
 		t.Fatalf("TryLock = %v, %v, want true, nil", won, err)
 	}
-	if err := session.Ping(ctx); err != nil {
-		t.Fatalf("Ping = %v, want nil", err)
-	}
 	if err := session.CheckHeld(ctx); err != nil {
 		t.Fatalf("CheckHeld while holding = %v, want nil", err)
 	}
@@ -36,9 +33,6 @@ func TestAdvisoryLocks_SessionLocksPingsUnlocksAndNamesWhatFailsOnceReleased(t *
 	}
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
-	if err := session.Ping(cancelled); err == nil || !strings.Contains(err.Error(), "ping the lock connection") {
-		t.Errorf("Ping on a cancelled context = %v, want an error naming the ping", err)
-	}
 	if err := session.Unlock(cancelled); err == nil || !strings.Contains(err.Error(), "advisory unlock") {
 		t.Errorf("Unlock on a cancelled context = %v, want an error naming the unlock", err)
 	}

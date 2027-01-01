@@ -11,7 +11,6 @@ type LockStore interface {
 
 type LockSession interface {
 	TryLock(ctx context.Context) (bool, error)
-	Ping(ctx context.Context) error
 	CheckHeld(ctx context.Context) error
 	Unlock(ctx context.Context) error
 	Release()

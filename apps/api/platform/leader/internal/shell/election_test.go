@@ -286,9 +286,9 @@ type fakeSession struct {
 	mu                     sync.Mutex
 	lockLost               bool
 	lockErr                error
-	pingErr                error
-	pingWaitsForDeadline   bool
-	pingHeldUntil          chan struct{}
+	checkErr               error
+	checkWaitsForDeadline  bool
+	checkHeldUntil         chan struct{}
 	lockWaitsForDeadline   bool
 	unlockWaitsForDeadline bool
 	unlockCtxErr           error
@@ -302,12 +302,12 @@ type fakeSession struct {
 	table                  *lockTable
 
 	locked     *signal
-	pinged     *signal
+	checked    *signal
 	releasedAt *signal
 }
 
 func newSession() *fakeSession {
-	return &fakeSession{locked: newSignal(), pinged: newSignal(), releasedAt: newSignal()}
+	return &fakeSession{locked: newSignal(), checked: newSignal(), releasedAt: newSignal()}
 }
 
 func (s *fakeSession) TryLock(ctx context.Context) (bool, error) {
@@ -330,14 +330,10 @@ func (s *fakeSession) TryLock(ctx context.Context) (bool, error) {
 	return won, nil
 }
 
-func (s *fakeSession) Ping(ctx context.Context) error {
-	return s.CheckHeld(ctx)
-}
-
 func (s *fakeSession) CheckHeld(ctx context.Context) error {
-	s.pinged.fire()
+	s.checked.fire()
 	s.mu.Lock()
-	waits, heldUntil, err, held := s.pingWaitsForDeadline, s.pingHeldUntil, s.pingErr, s.held
+	waits, heldUntil, err, held := s.checkWaitsForDeadline, s.checkHeldUntil, s.checkErr, s.held
 	s.mu.Unlock()
 	if heldUntil != nil {
 		<-heldUntil
@@ -423,7 +419,7 @@ func (s *fakeSession) wasDiscarded() bool {
 func (s *fakeSession) fail(err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.pingErr = err
+	s.checkErr = err
 	s.lockLost = true
 	s.endedBy = err
 	s.letGo()
@@ -432,14 +428,14 @@ func (s *fakeSession) fail(err error) {
 func (s *fakeSession) hang() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.pingWaitsForDeadline = true
+	s.checkWaitsForDeadline = true
 	s.lockLost = true
 }
 
 func (s *fakeSession) heal() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.pingErr = nil
+	s.checkErr = nil
 	s.lockLost = false
 	s.endedBy = nil
 }
@@ -936,7 +932,7 @@ func TestElection_ShutdownReleaseBudgetRunsOnTheClockItIsHanded(t *testing.T) {
 	})
 }
 
-func TestElection_VerifyDoesNotFreezeOnStuckPing(t *testing.T) {
+func TestElection_VerifyDoesNotFreezeOnAStuckCheckOfTheHold(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		session := newSession()
 		e := startLeader(t, leadertest.Deps(storeOf(session).locks(), every(fastInterval)))
@@ -973,73 +969,69 @@ func TestElection_AHungUnlockAfterALostHoldDoesNotFreezeTheLoop(t *testing.T) {
 	})
 }
 
-type blockingPingSession struct {
-	pinging *signal
-	unblock chan struct{}
+type blockingCheckSession struct {
+	checking *signal
+	unblock  chan struct{}
 
-	mu             sync.Mutex
-	midPing        bool
-	touchedMidPing bool
-	unlocked       bool
-	released       bool
+	mu              sync.Mutex
+	midCheck        bool
+	touchedMidCheck bool
+	unlocked        bool
+	released        bool
 }
 
-func newBlockingPingSession() *blockingPingSession {
-	return &blockingPingSession{pinging: newSignal(), unblock: make(chan struct{})}
+func newBlockingCheckSession() *blockingCheckSession {
+	return &blockingCheckSession{checking: newSignal(), unblock: make(chan struct{})}
 }
 
-func (s *blockingPingSession) TryLock(context.Context) (bool, error) { return true, nil }
+func (s *blockingCheckSession) TryLock(context.Context) (bool, error) { return true, nil }
 
-func (s *blockingPingSession) Ping(ctx context.Context) error {
-	return s.CheckHeld(ctx)
-}
-
-func (s *blockingPingSession) CheckHeld(context.Context) error {
-	s.setMidPing(true)
-	defer s.setMidPing(false)
-	s.pinging.fire()
+func (s *blockingCheckSession) CheckHeld(context.Context) error {
+	s.setMidCheck(true)
+	defer s.setMidCheck(false)
+	s.checking.fire()
 	<-s.unblock
 	return nil
 }
 
-func (s *blockingPingSession) Unlock(context.Context) error {
+func (s *blockingCheckSession) Unlock(context.Context) error {
 	s.touch(&s.unlocked)
 	return nil
 }
 
-func (s *blockingPingSession) Release() { s.touch(&s.released) }
+func (s *blockingCheckSession) Release() { s.touch(&s.released) }
 
-func (s *blockingPingSession) Discard(context.Context) error {
+func (s *blockingCheckSession) Discard(context.Context) error {
 	s.touch(&s.released)
 	return nil
 }
 
-func (s *blockingPingSession) setMidPing(inFlight bool) {
+func (s *blockingCheckSession) setMidCheck(inFlight bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.midPing = inFlight
+	s.midCheck = inFlight
 }
 
-func (s *blockingPingSession) touch(call *bool) {
+func (s *blockingCheckSession) touch(call *bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	*call = true
-	s.touchedMidPing = s.touchedMidPing || s.midPing
+	s.touchedMidCheck = s.touchedMidCheck || s.midCheck
 }
 
-func (s *blockingPingSession) usedWhilePinging() bool {
+func (s *blockingCheckSession) usedWhileChecking() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.touchedMidPing
+	return s.touchedMidCheck
 }
 
-func (s *blockingPingSession) releasedLock() bool {
+func (s *blockingCheckSession) releasedLock() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.unlocked && s.released
 }
 
-func (s *blockingPingSession) touchedAtAll() bool {
+func (s *blockingCheckSession) touchedAtAll() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.unlocked || s.released
@@ -1047,10 +1039,10 @@ func (s *blockingPingSession) touchedAtAll() bool {
 
 func TestElection_ShutdownReleasesOnlyAfterInFlightVerifyFinishes(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		session := newBlockingPingSession()
+		session := newBlockingCheckSession()
 		e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(fastInterval)))
 		e.Start(t.Context())
-		session.pinging.wait(t, "the first verify ping")
+		session.checking.wait(t, "the first check of the hold")
 
 		budget, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 		defer cancel()
@@ -1064,15 +1056,15 @@ func TestElection_ShutdownReleasesOnlyAfterInFlightVerifyFinishes(t *testing.T) 
 			t.Fatal("Shutdown returned on a budget the in-flight verify outlasted")
 		default:
 		}
-		if session.usedWhilePinging() {
-			t.Fatal("the held session went back to the pool while verify's Ping still owned it")
+		if session.usedWhileChecking() {
+			t.Fatal("the held session went back to the pool while verify's check still owned it")
 		}
 
 		close(session.unblock)
 
 		waitFor(t, returned, "Shutdown returning after the in-flight verify finished")
-		if session.usedWhilePinging() {
-			t.Fatal("the held session went back to the pool while verify's Ping still owned it")
+		if session.usedWhileChecking() {
+			t.Fatal("the held session went back to the pool while verify's check still owned it")
 		}
 		if !session.releasedLock() {
 			t.Fatal("shutdown left the advisory lock held although the loop had finished")
@@ -1103,11 +1095,11 @@ func TestElection_ShutdownReleasesALockWonWhileItWasRunning(t *testing.T) {
 func TestElection_ShutdownKeepsTheLockWhenTheLoopNeverStops(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		logged, logTo := captureWarnings()
-		session := newBlockingPingSession()
+		session := newBlockingCheckSession()
 		t.Cleanup(func() { close(session.unblock) })
 		e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(fastInterval), logTo))
 		e.Start(t.Context())
-		session.pinging.wait(t, "the verify ping that wedges the loop")
+		session.checking.wait(t, "the check of the hold that wedges the loop")
 
 		budget, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 		defer cancel()
@@ -1130,11 +1122,11 @@ func TestElection_ShutdownEndsWithinItsShutdownBudgetOnItsSlowestPath(t *testing
 	synctest.Test(t, func(t *testing.T) {
 		session := newSession()
 		held := make(chan struct{})
-		session.pingHeldUntil = held
+		session.checkHeldUntil = held
 		session.unlockWaitsForDeadline = true
 		e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(5*time.Second)))
 		e.Start(t.Context())
-		session.pinged.wait(t, "the verify ping that holds the loop")
+		session.checked.wait(t, "the check of the hold that holds the loop")
 		start := clock.Now()
 		go func() {
 			time.Sleep(shutdownLoopBudget - time.Nanosecond)
@@ -1151,11 +1143,11 @@ func TestElection_ShutdownEndsWithinItsShutdownBudgetOnItsSlowestPath(t *testing
 
 func TestElection_ShutdownGivesAStuckLoopOnlyItsOwnBudgetWhateverTheCallerAllows(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		session := newBlockingPingSession()
+		session := newBlockingCheckSession()
 		defer close(session.unblock)
 		e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(fastInterval)))
 		e.Start(t.Context())
-		session.pinging.wait(t, "the verify ping that wedges the loop")
+		session.checking.wait(t, "the check of the hold that wedges the loop")
 
 		budget, cancel := context.WithTimeout(t.Context(), time.Minute)
 		defer cancel()
@@ -1226,7 +1218,7 @@ func TestElection_LogsTheWinWithItsLockKeyAndItsSettleWindowInMilliseconds(t *te
 	})
 }
 
-func TestElection_FailedPingIsLoggedWithCauseAndCounted(t *testing.T) {
+func TestElection_AFailedCheckOfTheHoldIsLoggedWithItsCauseAndCounted(t *testing.T) {
 	cases := []struct {
 		name    string
 		settled bool
@@ -1254,7 +1246,7 @@ func TestElection_FailedPingIsLoggedWithCauseAndCounted(t *testing.T) {
 					t.Errorf("HoldsLost = %d, want 1", got)
 				}
 				if !strings.Contains(logged.String(), "leader.lost") || !strings.Contains(logged.String(), "connection reset by peer") {
-					t.Errorf("leader.lost warning did not carry the ping error, got: %q", logged.String())
+					t.Errorf("leader.lost warning did not carry the error of the check, got: %q", logged.String())
 				}
 			})
 		})
@@ -1266,10 +1258,10 @@ func TestElection_ShutdownDuringVerifyReleasesLockWithoutLostWarning(t *testing.
 		const interval = 500 * time.Millisecond
 		warnings, logTo := captureWarnings()
 		session := newSession()
-		session.pingWaitsForDeadline = true
+		session.checkWaitsForDeadline = true
 		e := newElection(t, leadertest.Deps(storeOf(session).locks(), every(interval), logTo))
 		e.Start(t.Context())
-		session.pinged.wait(t, "the first verify ping")
+		session.checked.wait(t, "the first check of the hold")
 
 		e.Shutdown(t.Context())
 
