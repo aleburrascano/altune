@@ -149,10 +149,16 @@ func (e *Election) loop(ctx context.Context) {
 
 func (e *Election) tick(ctx context.Context) {
 	if e.holding() {
-		e.verify(ctx)
+		e.inStage(ctx, "leader.verify", e.verify)
 		return
 	}
-	e.acquire(ctx)
+	e.inStage(ctx, "leader.acquire", e.acquire)
+}
+
+func (e *Election) inStage(ctx context.Context, name string, step func(context.Context)) {
+	ctx, stage := telemetry.StartStage(ctx, e.now, name)
+	defer stage.End(nil)
+	step(ctx)
 }
 
 func (e *Election) holding() bool {
@@ -293,7 +299,7 @@ func (e *Election) Shutdown(ctx context.Context) {
 	}
 	releaseCtx, cancel := background.DetachWith(ctx, e.timeout, shutdownReleaseBudget)
 	defer cancel()
-	e.release(releaseCtx)
+	e.inStage(releaseCtx, "leader.release", e.release)
 }
 
 func (e *Election) cancelLoop(ctx context.Context) {
