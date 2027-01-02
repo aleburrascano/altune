@@ -6,10 +6,10 @@ Drawn from the code by `go run ./scripts/diagrams .` in `apps/api`. `apps/api/ch
 
 ```mermaid
 flowchart LR
-  m_app["app"] -->|22| m_platform_monitoring["platform/monitoring"]
-  m_platform_monitoring -->|3| m_platform_outbound["platform/outbound"]
-  m_platform_monitoring -->|82| shared["shared"]
-  m_platform_monitoring --> h_api_resend_com(["api.resend.com"])
+  m_app["app"] -->|22| m_platform_2Fmonitoring["platform/monitoring"]
+  m_platform_2Fmonitoring -->|3| m_platform_2Foutbound["platform/outbound"]
+  m_platform_2Fmonitoring -->|82| shared["shared"]
+  m_platform_2Fmonitoring --> h_api_2Eresend_2Ecom(["api.resend.com"])
 ```
 
 | Shared package | Import lines |
@@ -45,9 +45,9 @@ flowchart LR
   adapters -->|23| core
   contracttest["contracttest"] -->|4| ports
   contracttest -->|4| core
-  test_door["test door"] -->|1| shell
-  test_door -->|1| core
-  test_door -->|2| adapters
+  test_20door["test door"] -->|1| shell
+  test_20door -->|1| core
+  test_20door -->|2| adapters
 ```
 
 | Port | Filled by |

@@ -7,7 +7,7 @@ Drawn from the code by `go run ./scripts/diagrams .` in `apps/api`. `apps/api/ch
 ```mermaid
 flowchart LR
   m_overseer["overseer"]
-  m_overseer -->|4| m_platform_outbound["platform/outbound"]
+  m_overseer -->|4| m_platform_2Foutbound["platform/outbound"]
   m_overseer -->|54| shared["shared"]
 ```
 

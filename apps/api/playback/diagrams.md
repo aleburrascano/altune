@@ -7,11 +7,11 @@ Drawn from the code by `go run ./scripts/diagrams .` in `apps/api`. `apps/api/ch
 ```mermaid
 flowchart LR
   m_app["app"] -->|6| m_playback["playback"]
-  m_playback -->|2| m_platform_outbound["platform/outbound"]
+  m_playback -->|2| m_platform_2Foutbound["platform/outbound"]
   m_playback -->|53| shared["shared"]
-  m_playback --> h_api_deezer_com(["api.deezer.com"])
-  m_playback --> h_auth_deezer_com(["auth.deezer.com"])
-  m_playback --> h_pipe_deezer_com(["pipe.deezer.com"])
+  m_playback --> h_api_2Edeezer_2Ecom(["api.deezer.com"])
+  m_playback --> h_auth_2Edeezer_2Ecom(["auth.deezer.com"])
+  m_playback --> h_pipe_2Edeezer_2Ecom(["pipe.deezer.com"])
 ```
 
 | Shared package | Import lines |
@@ -48,10 +48,10 @@ flowchart LR
   adapters -->|11| core
   contracttest["contracttest"] -->|2| ports
   contracttest -->|1| core
-  test_door["test door"] -->|1| shell
-  test_door -->|1| ports
-  test_door -->|2| core
-  test_door -->|1| adapters
+  test_20door["test door"] -->|1| shell
+  test_20door -->|1| ports
+  test_20door -->|2| core
+  test_20door -->|1| adapters
 ```
 
 | Port | Filled by |

@@ -6,8 +6,8 @@ Drawn from the code by `go run ./scripts/diagrams .` in `apps/api`. `apps/api/ch
 
 ```mermaid
 flowchart LR
-  m_app["app"] -->|6| m_platform_requestmetrics["platform/requestmetrics"]
-  m_platform_requestmetrics -->|15| shared["shared"]
+  m_app["app"] -->|6| m_platform_2Frequestmetrics["platform/requestmetrics"]
+  m_platform_2Frequestmetrics -->|15| shared["shared"]
 ```
 
 | Shared package | Import lines |
@@ -38,10 +38,10 @@ flowchart LR
   adapters -->|3| core
   contracttest["contracttest"] -->|1| ports
   contracttest -->|1| core
-  test_door["test door"] -->|1| door
-  test_door -->|1| wiring
-  test_door -->|1| core
-  test_door -->|1| adapters
+  test_20door["test door"] -->|1| door
+  test_20door -->|1| wiring
+  test_20door -->|1| core
+  test_20door -->|1| adapters
 ```
 
 | Port | Filled by |

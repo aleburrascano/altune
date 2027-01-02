@@ -7,18 +7,18 @@ Drawn from the code by `go run ./scripts/diagrams .` in `apps/api`. `apps/api/ch
 ```mermaid
 flowchart LR
   m_app["app"] -->|14| m_search["search"]
-  m_search -->|15| m_platform_outbound["platform/outbound"]
+  m_search -->|15| m_platform_2Foutbound["platform/outbound"]
   m_search -->|203| shared["shared"]
-  m_search --> h_api_genius_com(["api.genius.com"])
-  m_search --> h_api_listenbrainz_org(["api.listenbrainz.org"])
-  m_search --> h_coverartarchive_org(["coverartarchive.org"])
-  m_search --> h_data_metabrainz_org(["data.metabrainz.org"])
-  m_search --> h_itunes_apple_com(["itunes.apple.com"])
-  m_search --> h_metabrainz_org(["metabrainz.org"])
-  m_search --> h_music_youtube_com(["music.youtube.com"])
-  m_search --> h_musicbrainz_org(["musicbrainz.org"])
-  m_search --> h_sheets_googleapis_com(["sheets.googleapis.com"])
-  m_search --> h_www_wikidata_org(["www.wikidata.org"])
+  m_search --> h_api_2Egenius_2Ecom(["api.genius.com"])
+  m_search --> h_api_2Elistenbrainz_2Eorg(["api.listenbrainz.org"])
+  m_search --> h_coverartarchive_2Eorg(["coverartarchive.org"])
+  m_search --> h_data_2Emetabrainz_2Eorg(["data.metabrainz.org"])
+  m_search --> h_itunes_2Eapple_2Ecom(["itunes.apple.com"])
+  m_search --> h_metabrainz_2Eorg(["metabrainz.org"])
+  m_search --> h_music_2Eyoutube_2Ecom(["music.youtube.com"])
+  m_search --> h_musicbrainz_2Eorg(["musicbrainz.org"])
+  m_search --> h_sheets_2Egoogleapis_2Ecom(["sheets.googleapis.com"])
+  m_search --> h_www_2Ewikidata_2Eorg(["www.wikidata.org"])
 ```
 
 | Shared package | Import lines |
@@ -64,10 +64,10 @@ flowchart LR
   adapters -->|121| core
   contracttest["contracttest"] -->|14| ports
   contracttest -->|29| core
-  test_door["test door"] -->|1| shell
-  test_door -->|1| ports
-  test_door -->|4| core
-  test_door -->|3| adapters
+  test_20door["test door"] -->|1| shell
+  test_20door -->|1| ports
+  test_20door -->|4| core
+  test_20door -->|3| adapters
 ```
 
 | Port | Filled by |
@@ -123,7 +123,7 @@ flowchart LR
 
 | Step | Takes | Gives | Tests |
 |---|---|---|---|
-| ask | album.Request | album.Known | none |
+| ask | album.Request | album.Known | TestAlbum_AFailingLibraryStillAnswersTheTracksWithoutOwnership, TestAlbum_AFailingStoreStillAnswersWhatYouTubeFound, TestAlbum_AStoredAlbumAnswersItsTypeLabelGenresRatingAndCopyright, TestAlbum_ATrackTheListenerOwnsAnswersItsLibraryIDAndStatus, TestAlbum_AValueNotKnownIsLeftOutAndTheListsAreNeverNull, TestAlbum_AnAlbumYouTubeDoesNotKnowIsContentUnserved, TestAlbum_AnIDThatIsNotMPREbAndElevenCharactersIsAnInvalidParameter, TestAlbum_AnotherListenersLibraryOwnsNothingHere, TestAlbum_AnswersTheAlbumAndItsTracksFromYouTube, TestAlbum_TheAlbumCarriesTheKeyItsFavouriteIsStoredUnder, TestAlbum_ThePageQueuesTheAlbumAndNoTrack, TestAlbum_YouTubeRefusingTimingOutOrFailingGivesTheErrorsSearchGives, TestView_AnUnknownAlbumIsTheUnknownAlbumErrorAndNothingIsRemembered, TestView_TheStoreAndTheLibraryFillThePageBeforeTheViewIsRemembered |
 | recall | album.Known | album.Known | TestAlbum_AFailingLibraryStillAnswersTheTracksWithoutOwnership, TestAlbum_AFailingStoreStillAnswersWhatYouTubeFound, TestAlbum_AStoredAlbumAnswersItsTypeLabelGenresRatingAndCopyright, TestAlbum_ATrackTheListenerOwnsAnswersItsLibraryIDAndStatus, TestAlbum_AValueNotKnownIsLeftOutAndTheListsAreNeverNull, TestAlbum_AnAlbumYouTubeDoesNotKnowIsContentUnserved, TestAlbum_AnIDThatIsNotMPREbAndElevenCharactersIsAnInvalidParameter, TestAlbum_AnotherListenersLibraryOwnsNothingHere, TestAlbum_AnswersTheAlbumAndItsTracksFromYouTube, TestAlbum_TheAlbumCarriesTheKeyItsFavouriteIsStoredUnder, TestAlbum_ThePageQueuesTheAlbumAndNoTrack, TestAlbum_YouTubeRefusingTimingOutOrFailingGivesTheErrorsSearchGives, TestView_AnUnknownAlbumIsTheUnknownAlbumErrorAndNothingIsRemembered, TestView_TheStoreAndTheLibraryFillThePageBeforeTheViewIsRemembered |
 | own | album.Known | album.Known | TestAlbum_AFailingLibraryStillAnswersTheTracksWithoutOwnership, TestAlbum_AFailingStoreStillAnswersWhatYouTubeFound, TestAlbum_AStoredAlbumAnswersItsTypeLabelGenresRatingAndCopyright, TestAlbum_ATrackTheListenerOwnsAnswersItsLibraryIDAndStatus, TestAlbum_AValueNotKnownIsLeftOutAndTheListsAreNeverNull, TestAlbum_AnAlbumYouTubeDoesNotKnowIsContentUnserved, TestAlbum_AnIDThatIsNotMPREbAndElevenCharactersIsAnInvalidParameter, TestAlbum_AnotherListenersLibraryOwnsNothingHere, TestAlbum_AnswersTheAlbumAndItsTracksFromYouTube, TestAlbum_TheAlbumCarriesTheKeyItsFavouriteIsStoredUnder, TestAlbum_ThePageQueuesTheAlbumAndNoTrack, TestAlbum_YouTubeRefusingTimingOutOrFailingGivesTheErrorsSearchGives, TestView_AnUnknownAlbumIsTheUnknownAlbumErrorAndNothingIsRemembered, TestView_TheStoreAndTheLibraryFillThePageBeforeTheViewIsRemembered |
 | view | album.Known | album.View | TestAlbum_AFailingLibraryStillAnswersTheTracksWithoutOwnership, TestAlbum_AFailingStoreStillAnswersWhatYouTubeFound, TestAlbum_AStoredAlbumAnswersItsTypeLabelGenresRatingAndCopyright, TestAlbum_ATrackTheListenerOwnsAnswersItsLibraryIDAndStatus, TestAlbum_AValueNotKnownIsLeftOutAndTheListsAreNeverNull, TestAlbum_AnAlbumYouTubeDoesNotKnowIsContentUnserved, TestAlbum_AnIDThatIsNotMPREbAndElevenCharactersIsAnInvalidParameter, TestAlbum_AnotherListenersLibraryOwnsNothingHere, TestAlbum_AnswersTheAlbumAndItsTracksFromYouTube, TestAlbum_TheAlbumCarriesTheKeyItsFavouriteIsStoredUnder, TestAlbum_ThePageQueuesTheAlbumAndNoTrack, TestAlbum_YouTubeRefusingTimingOutOrFailingGivesTheErrorsSearchGives, TestMemory_RememberAlbumQueuesTheAlbumAndNoTrackOffTheRequestWithinItsWriteTimeout, TestViewOf_ALiveReleaseGroupIsLiveWhateverEitherTypeSays, TestViewOf_AStaleStoredLinkShowsYouTubeOnly, TestViewOf_AStoredAlbumShowsItsLabelGenresRatingAndCopyright, TestViewOf_AStoredCompilationIsACompilation, TestViewOf_ATrackTheListenerOwnsCarriesItsLibraryTrackAndStatus, TestViewOf_AYearOrCoverYouTubeLacksComesFromTheStoreAndYouTubesWinOtherwise, TestViewOf_AnAlbumTheStoreFoundNothingForShowsYouTubeOnly, TestViewOf_TheAlbumShowsYouTubesTitleArtistsYearTypeExplicitFlagCoverAndLink, TestViewOf_TheStoresMusicBrainzTypeWinsOverYouTubes, TestViewOf_TheTracksComeInYouTubesOrderWithTheirNumbersLengthsArtistsAndLinks, TestViewOf_YouTubesTypeStandsWhenTheStoreKnowsNone, TestView_AnUnknownAlbumIsTheUnknownAlbumErrorAndNothingIsRemembered, TestView_TheStoreAndTheLibraryFillThePageBeforeTheViewIsRemembered, TestWantedOf_AStoredAlbumIsQueuedAgainOnlyOnceItsLinkIsStale, TestWantedOf_QueuesTheAlbumOnlyNeverItsTracks |

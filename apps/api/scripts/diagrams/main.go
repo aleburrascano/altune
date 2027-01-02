@@ -3,87 +3,178 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
-const Usage = "usage: go run ./scripts/diagrams [--check] [<go-api dir>]\n  writes <module>/diagrams.md for every module of the go-api (each folder of the api root or of platform/ with a door file <name>.go): the outside view (the modules that import its door, the modules and shared packages it imports, and the outside hosts its adapters call, read from the texts and constants they use that are a URL, leaving out the in-memory fakes of adapters/memory and the names RFC 6761 keeps from resolving), the inside view (door, wiring, shell, core, ports and adapters, with the count of import lines on each arrow, and a table of which type fills which port), and one pipeline view for each chain built with shared/pipeline (its steps in order, what each takes and gives, and the tests that reach each step); with --check nothing is written, and the run exits 1 naming each diagrams.md that is missing or differs from a fresh generation"
+const usage = `usage: go run ./scripts/diagrams [--check] [<go-api dir>]
+  Writes <module>/diagrams.md for every module of the go-api: its outside view,
+  its inside view and one view for each shared/pipeline chain (see README.md).
+  --check  writes nothing, and names each diagrams.md that is stale or missing
+  --help   prints this
+Exit 0 written or fresh, 1 stale or left over, 2 a bad call or code it cannot read.
+`
 
 const (
 	diagramsFile = "diagrams.md"
 	regenerate   = "(cd apps/api && go run ./scripts/diagrams .)"
+	loadLimit    = 5 * time.Minute
 )
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+	os.Exit(run(os.Args[1:], terminal{out: os.Stdout, err: os.Stderr}, loadLimit))
 }
 
 func say(w io.Writer, format string, a ...any) {
 	_, _ = fmt.Fprintf(w, format, a...)
 }
 
-func run(args []string, stdout, stderr io.Writer) int {
-	check := false
-	root := "."
-	var rest []string
+func diagramCount(n int) string {
+	if n == 1 {
+		return "1 diagram"
+	}
+	return fmt.Sprintf("%d diagrams", n)
+}
+
+type mode int
+
+const (
+	writeMode mode = iota
+	checkMode
+	helpMode
+)
+
+type request struct {
+	mode mode
+	root string
+}
+
+func parseArgs(args []string) (request, error) {
+	r := request{root: "."}
+	var check, help bool
+	var folders []string
 	for _, arg := range args {
 		switch {
 		case arg == "--check":
 			check = true
+		case arg == "--help" || arg == "-h":
+			help = true
 		case strings.HasPrefix(arg, "-"):
-			say(stderr, "%s\n", Usage)
-			return 2
+			return r, fmt.Errorf("unknown flag %s", arg)
 		default:
-			rest = append(rest, arg)
+			folders = append(folders, arg)
 		}
 	}
-	switch len(rest) {
+	switch len(folders) {
 	case 0:
 	case 1:
-		root = rest[0]
+		r.root = folders[0]
 	default:
-		say(stderr, "%s\n", Usage)
-		return 2
+		return r, fmt.Errorf("give one folder, got %s", strings.Join(folders, " and "))
 	}
-	drawn, err := drawAll(context.Background(), root)
+	switch {
+	case help:
+		r.mode = helpMode
+	case check:
+		r.mode = checkMode
+	}
+	return r, nil
+}
+
+type terminal struct {
+	out io.Writer
+	err io.Writer
+}
+
+func run(args []string, term terminal, limit time.Duration) int {
+	r, err := parseArgs(args)
 	if err != nil {
-		say(stderr, "diagrams: %v\n", err)
+		say(term.err, "diagrams: %v\n%s", err, usage)
 		return 2
 	}
-	if check {
-		return checkAll(root, drawn, stdout, stderr)
+	if r.mode == helpMode {
+		say(term.out, "%s", usage)
+		return 0
 	}
-	for _, d := range drawn {
-		if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(d.module), diagramsFile), []byte(d.text), 0o600); err != nil {
-			say(stderr, "diagrams: write %s/%s: %v\n", d.module, diagramsFile, err)
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	defer cancel()
+	found, err := drawAll(ctx, r.root)
+	if errors.Is(err, errPastLoadLimit) {
+		say(term.err, "diagrams: the packages under %s gave no answer within %s, the load limit\n", r.root, limit)
+		return 2
+	}
+	if err != nil {
+		say(term.err, "diagrams: %v\n", err)
+		return 2
+	}
+	if r.mode == checkMode {
+		return checkAll(r.root, found, term)
+	}
+	return writeAll(r.root, found, term)
+}
+
+func writeAll(root string, found drawn, term terminal) int {
+	for _, d := range found.drawings {
+		path := string(d.module) + "/" + diagramsFile
+		if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(path)), []byte(d.text), 0o600); err != nil {
+			say(term.err, "diagrams: write %s: %v\n", path, err)
 			return 2
 		}
 	}
-	say(stdout, "diagrams: wrote %d diagrams\n", len(drawn))
+	say(term.out, "diagrams: wrote %s\n", diagramCount(len(found.drawings)))
+	return leftovers(found.leftovers, term)
+}
+
+func leftovers(paths []string, term terminal) int {
+	for _, path := range paths {
+		say(term.err, "diagrams: %s is left in a folder that is no module; delete it\n", path)
+	}
+	if len(paths) > 0 {
+		return 1
+	}
 	return 0
 }
 
-func checkAll(root string, drawn []drawing, stdout, stderr io.Writer) int {
+func checkAll(root string, found drawn, term terminal) int {
 	stale := 0
-	for _, d := range drawn {
-		path := d.module + "/" + diagramsFile
+	for _, d := range found.drawings {
+		path := string(d.module) + "/" + diagramsFile
 		saved, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(path)))
 		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			say(term.err, "diagrams: %s is missing\n", path)
+			stale++
 		case err != nil:
-			say(stderr, "diagrams: %s is missing\n", path)
+			say(term.err, "diagrams: cannot read %s: %v\n", path, err)
 			stale++
 		case !bytes.Equal(saved, []byte(d.text)):
-			say(stderr, "diagrams: %s differs from the code it shows\n", path)
+			say(term.err, "diagrams: %s differs from the code it shows\n", path)
 			stale++
 		}
 	}
+	left := leftovers(found.leftovers, term)
 	if stale > 0 {
-		say(stderr, "diagrams: %d of %d diagrams are stale; regenerate them with: %s, then commit them\n", stale, len(drawn), "go run ./scripts/diagrams . in apps/api, that is "+regenerate)
+		verb, them := agreement(stale)
+		say(term.err, "diagrams: %d of %s %s stale; regenerate %s with %s, then commit %s\n", stale, diagramCount(len(found.drawings)), verb, them, regenerate, them)
 		return 1
 	}
-	say(stdout, "diagrams: %d diagrams are fresh\n", len(drawn))
+	if left != 0 {
+		return left
+	}
+	verb, _ := agreement(len(found.drawings))
+	say(term.out, "diagrams: %s %s fresh\n", diagramCount(len(found.drawings)), verb)
 	return 0
+}
+
+func agreement(n int) (verb, pronoun string) {
+	if n != 1 {
+		return "are", "them"
+	}
+	return "is", "it"
 }
