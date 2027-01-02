@@ -18,109 +18,44 @@ import (
 
 var hostPattern = regexp.MustCompile(`^https?://([A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z]{2,})`)
 
-var nodeIDPattern = regexp.MustCompile(`[^A-Za-z0-9]+`)
-
 var partOrder = []string{"door", "wiring", "jobs", "server", "shutdown", "shell", "ports", "core", "adapters", "contracttest", "learning", "test door"}
 
-type mermaid struct {
-	lines    []string
-	declared map[string]bool
+type drawer struct {
+	*tree
+	imports map[moduleName]moduleImports
 }
 
-func newMermaid() *mermaid {
-	return &mermaid{lines: []string{"flowchart LR"}, declared: map[string]bool{}}
+func newDrawer(t *tree) drawer {
+	return drawer{tree: t, imports: importsByModule(t)}
 }
 
-func (m *mermaid) node(id, shape string) string {
-	if m.declared[id] {
-		return id
+func (d drawer) draw(module moduleName) (string, error) {
+	pipelines, err := newPipelineFinder(d.tree).pipelines(module)
+	if err != nil {
+		return "", err
 	}
-	m.declared[id] = true
-	return id + shape
-}
-
-func (m *mermaid) edge(from, fromShape, label, to, toShape string) {
-	arrow := " --> "
-	if label != "" {
-		arrow = " -->|" + label + "| "
+	doc := newDocument(string(module))
+	doc.section("Outside", d.outside(module))
+	doc.section("Inside", d.inside(module))
+	for _, p := range pipelines {
+		doc.section("Pipeline "+p.title, p.body)
 	}
-	m.lines = append(m.lines, "  "+m.node(from, fromShape)+arrow+m.node(to, toShape))
+	return doc.text(), nil
 }
 
-func (m *mermaid) alone(id, shape string) {
-	if !m.declared[id] {
-		m.lines = append(m.lines, "  "+m.node(id, shape))
-	}
+func moduleNode(module moduleName) node {
+	return node{id: nodeID("m_", string(module)), label: string(module)}
 }
 
-func (m *mermaid) block() string {
-	return "```mermaid\n" + strings.Join(m.lines, "\n") + "\n```\n"
-}
+type counted[K ~string] map[K]int
 
-func box(label string) string { return `["` + label + `"]` }
-
-func nodeID(prefix, name string) string {
-	return prefix + strings.Trim(nodeIDPattern.ReplaceAllString(name, "_"), "_")
-}
-
-type drawer struct{ *code }
-
-func (c drawer) draw(module string) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "# %s diagrams\n\nDrawn from the code by `go run ./scripts/diagrams .` in `apps/api`. `apps/api/checks/diagrams.sh` fails when this file is stale.\n\n", module)
-	b.WriteString("## Outside\n\n")
-	b.WriteString(c.outside(module))
-	b.WriteString("\n## Inside\n\n")
-	b.WriteString(c.inside(module))
-	for _, p := range newPipelineFinder(c).pipelines(module) {
-		b.WriteString("\n" + p)
-	}
-	return b.String()
-}
-
-type counted map[string]int
-
-func (n counted) sorted() []string {
-	keys := make([]string, 0, len(n))
-	for k := range n {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
+func (n counted[K]) sorted() []K {
+	keys := slices.Collect(maps.Keys(n))
+	slices.Sort(keys)
 	return keys
 }
 
-type moduleImports struct {
-	callers counted
-	uses    counted
-	shared  counted
-}
-
-func (c drawer) importsOf(module string) moduleImports {
-	found := moduleImports{callers: counted{}, uses: counted{}, shared: counted{}}
-	for _, pkg := range c.prod {
-		from := c.moduleOf(pkg.PkgPath)
-		for _, line := range productionImports(pkg) {
-			c.countImport(module, from, line.to, found)
-		}
-	}
-	return found
-}
-
-func (c drawer) countImport(module, from, toPath string, found moduleImports) {
-	to := c.moduleOf(toPath)
-	switch {
-	case from == module && to != "" && to != module:
-		found.uses[to]++
-	case from == module && to == "":
-		if name, ok := c.sharedName(toPath); ok {
-			found.shared[name]++
-		}
-	case from != "" && from != module && to == module:
-		found.callers[from]++
-	}
-}
-
-func (n counted) total() int {
+func (n counted[K]) total() int {
 	sum := 0
 	for _, count := range n {
 		sum += count
@@ -128,35 +63,65 @@ func (n counted) total() int {
 	return sum
 }
 
-func (c drawer) outside(module string) string {
-	found := c.importsOf(module)
-	m := newMermaid()
-	self := nodeID("m_", module)
-	for _, caller := range found.callers.sorted() {
-		m.edge(nodeID("m_", caller), box(caller), strconv.Itoa(found.callers[caller]), self, box(module))
-	}
-	m.alone(self, box(module))
-	for _, used := range found.uses.sorted() {
-		m.edge(self, "", strconv.Itoa(found.uses[used]), nodeID("m_", used), box(used))
-	}
-	if len(found.shared) > 0 {
-		m.edge(self, "", strconv.Itoa(found.shared.total()), "shared", box("shared"))
-	}
-	for _, host := range c.hosts(module) {
-		m.edge(self, "", "", nodeID("h_", host), `(["`+host+`"])`)
-	}
-	return m.block() + sharedTable(found.shared)
+type moduleImports struct {
+	module  moduleName
+	callers counted[moduleName]
+	uses    counted[moduleName]
+	shared  counted[string]
 }
 
-func sharedTable(shared counted) string {
-	if len(shared) == 0 {
-		return ""
+func importsByModule(t *tree) map[moduleName]moduleImports {
+	out := map[moduleName]moduleImports{}
+	for _, m := range t.modules {
+		out[m] = moduleImports{module: m, callers: counted[moduleName]{}, uses: counted[moduleName]{}, shared: counted[string]{}}
 	}
-	out := "\n| Shared package | Import lines |\n|---|---|\n"
-	for _, name := range shared.sorted() {
-		out += fmt.Sprintf("| %s | %d |\n", name, shared[name])
+	for path, pkg := range t.prod {
+		from := t.moduleOf(path)
+		if from == "" {
+			continue
+		}
+		for _, toPath := range productionImports(pkg) {
+			to := t.moduleOf(toPath)
+			switch {
+			case to != "" && to != from:
+				out[from].uses[to]++
+				out[to].callers[from]++
+			case to == "":
+				if name, ok := t.sharedName(toPath); ok {
+					out[from].shared[name]++
+				}
+			}
+		}
 	}
 	return out
+}
+
+func (d drawer) outside(module moduleName) string {
+	found := d.imports[module]
+	f := newFlowchart()
+	self := moduleNode(module)
+	for _, caller := range found.callers.sorted() {
+		f.link(edge{from: moduleNode(caller), to: self, label: strconv.Itoa(found.callers[caller])})
+	}
+	f.alone(self)
+	for _, used := range found.uses.sorted() {
+		f.link(edge{from: self, to: moduleNode(used), label: strconv.Itoa(found.uses[used])})
+	}
+	if len(found.shared) > 0 {
+		f.link(edge{from: self, to: node{id: "shared", label: "shared"}, label: strconv.Itoa(found.shared.total())})
+	}
+	for _, host := range d.hosts(module) {
+		f.link(edge{from: self, to: node{id: nodeID("h_", host), label: host, shape: hostShape}})
+	}
+	return f.text() + sharedTable(found.shared).text()
+}
+
+func sharedTable(shared counted[string]) table {
+	t := table{header: []string{"Shared package", "Import lines"}}
+	for _, name := range shared.sorted() {
+		t.rows = append(t.rows, []string{name, strconv.Itoa(shared[name])})
+	}
+	return t
 }
 
 func isAdapter(rel string) bool { return strings.Contains(rel, "/internal/adapters/") }
@@ -168,16 +133,17 @@ func neverResolves(host string) bool {
 }
 
 func callsOut(rel string) bool {
-	return isAdapter(rel) && !strings.Contains(rel, "/internal/adapters/memory")
+	name, ok := adapterName(rel)
+	return ok && name != "memory"
 }
 
-func (c drawer) hosts(module string) []string {
-	found := counted{}
-	for _, pkg := range c.prodOf(module) {
-		if rel, _ := c.rel(pkg.PkgPath); !callsOut(rel) {
+func (d drawer) hosts(module moduleName) []string {
+	found := counted[string]{}
+	for _, pkg := range d.prodOf(module) {
+		if rel, _ := d.rel(importPath(pkg.PkgPath)); !callsOut(rel) {
 			continue
 		}
-		for _, file := range productionFiles(pkg) {
+		for _, file := range pkg.Syntax {
 			for _, text := range stringsIn(pkg.TypesInfo, file) {
 				noteHost(text, found)
 			}
@@ -186,7 +152,7 @@ func (c drawer) hosts(module string) []string {
 	return found.sorted()
 }
 
-func noteHost(text string, found counted) {
+func noteHost(text string, found counted[string]) {
 	for _, match := range hostPattern.FindAllStringSubmatch(text, -1) {
 		if host := strings.ToLower(match[1]); !neverResolves(host) {
 			found[host]++
@@ -221,13 +187,13 @@ func stringOf(info *types.Info, n ast.Node) (string, bool) {
 	return "", false
 }
 
-func (c drawer) partOf(module, pkgPath string) string {
-	rel, _ := c.rel(pkgPath)
-	inner := strings.TrimPrefix(strings.TrimPrefix(rel, module), "/")
+func partOf(module moduleName, rel string) string {
+	inner := strings.TrimPrefix(strings.TrimPrefix(rel, string(module)), "/")
+	testDoor := path.Base(string(module)) + "test"
 	switch {
 	case inner == "":
 		return "door"
-	case inner == path.Base(module)+"test" || strings.HasPrefix(inner, path.Base(module)+"test/"):
+	case inner == testDoor || strings.HasPrefix(inner, testDoor+"/"):
 		return "test door"
 	}
 	parts := strings.Split(strings.TrimPrefix(inner, "internal/"), "/")
@@ -245,30 +211,35 @@ func partRank(part string) int {
 
 type pair struct{ from, to string }
 
-func (c drawer) partEdges(module string) (map[pair]int, map[string]bool, int) {
-	edges := map[pair]int{}
-	present := map[string]bool{}
-	adapters := map[string]bool{}
-	for _, pkg := range c.prodOf(module) {
-		from := c.partOf(module, pkg.PkgPath)
-		present[from] = true
-		if name, ok := c.adapterName(pkg.PkgPath); ok {
-			adapters[name] = true
+type partImports struct {
+	edges    map[pair]int
+	present  map[string]bool
+	adapters map[string]bool
+}
+
+func (d drawer) partImports(module moduleName) partImports {
+	found := partImports{edges: map[pair]int{}, present: map[string]bool{}, adapters: map[string]bool{}}
+	for _, pkg := range d.prodOf(module) {
+		rel, _ := d.rel(importPath(pkg.PkgPath))
+		from := partOf(module, rel)
+		found.present[from] = true
+		if name, ok := adapterName(rel); ok {
+			found.adapters[name] = true
 		}
-		for _, line := range productionImports(pkg) {
-			if c.moduleOf(line.to) != module {
+		for _, to := range productionImports(pkg) {
+			if d.moduleOf(to) != module {
 				continue
 			}
-			if to := c.partOf(module, line.to); to != from {
-				edges[pair{from, to}]++
+			toRel, _ := d.rel(to)
+			if toPart := partOf(module, toRel); toPart != from {
+				found.edges[pair{from, toPart}]++
 			}
 		}
 	}
-	return edges, present, len(adapters)
+	return found
 }
 
-func (c drawer) adapterName(pkgPath string) (string, bool) {
-	rel, _ := c.rel(pkgPath)
+func adapterName(rel string) (string, bool) {
 	_, after, ok := strings.Cut(rel, "/internal/adapters/")
 	if !ok {
 		return "", false
@@ -281,109 +252,32 @@ func byPart(a, b string) int {
 	return cmp.Or(cmp.Compare(partRank(a), partRank(b)), strings.Compare(a, b))
 }
 
-func (c drawer) inside(module string) string {
-	edges, present, adapterCount := c.partEdges(module)
-	label := func(part string) string {
+func (d drawer) inside(module moduleName) string {
+	found := d.partImports(module)
+	partNode := func(part string) node {
 		if part == "adapters" {
-			return box(fmt.Sprintf("adapters (%d)", adapterCount))
+			return node{id: nodeID("", part), label: fmt.Sprintf("adapters (%d)", len(found.adapters))}
 		}
-		return box(part)
+		return node{id: nodeID("", part), label: part}
 	}
-	pairs := slices.Collect(maps.Keys(edges))
+	pairs := slices.Collect(maps.Keys(found.edges))
 	slices.SortFunc(pairs, func(a, b pair) int { return cmp.Or(byPart(a.from, b.from), byPart(a.to, b.to)) })
-	m := newMermaid()
+	f := newFlowchart()
 	for _, p := range pairs {
-		m.edge(nodeID("", p.from), label(p.from), strconv.Itoa(edges[p]), nodeID("", p.to), label(p.to))
+		f.link(edge{from: partNode(p.from), to: partNode(p.to), label: strconv.Itoa(found.edges[p])})
 	}
-	parts := slices.Collect(maps.Keys(present))
+	parts := slices.Collect(maps.Keys(found.present))
 	slices.SortFunc(parts, byPart)
 	for _, part := range parts {
-		m.alone(nodeID("", part), label(part))
+		f.alone(partNode(part))
 	}
-	return m.block() + c.portTable(module)
+	return f.text() + d.portTable(module).text()
 }
 
-type port struct {
-	name  string
-	iface *types.Interface
-}
-
-func (c drawer) ports(module string) []port {
-	var out []port
-	for _, pkg := range c.prodOf(module) {
-		if c.partOf(module, pkg.PkgPath) != "ports" {
-			continue
-		}
-		for _, name := range pkg.Types.Scope().Names() {
-			if iface, ok := portInterface(pkg.Types.Scope().Lookup(name)); ok {
-				out = append(out, port{name: pkg.Types.Name() + "." + name, iface: iface})
-			}
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
-	return out
-}
-
-func portInterface(obj types.Object) (*types.Interface, bool) {
-	name, ok := obj.(*types.TypeName)
-	if !ok || !name.Exported() {
-		return nil, false
-	}
-	if named, ok := name.Type().(*types.Named); ok && named.TypeParams().Len() > 0 {
-		return nil, false
-	}
-	iface, ok := name.Type().Underlying().(*types.Interface)
-	if !ok || iface.NumMethods() == 0 || !iface.IsMethodSet() {
-		return nil, false
-	}
-	return iface, true
-}
-
-type concrete struct {
-	name  string
-	typ   types.Type
-	named *types.Named
-}
-
-func (c drawer) concreteTypes(module string, keep func(rel string) bool) []concrete {
-	var out []concrete
-	for _, pkg := range c.prodOf(module) {
-		if rel, _ := c.rel(pkg.PkgPath); !keep(rel) {
-			continue
-		}
-		for _, name := range pkg.Types.Scope().Names() {
-			if named, ok := concreteNamed(pkg.Types.Scope().Lookup(name)); ok {
-				out = append(out, concrete{name: pkg.Types.Name() + "." + name, typ: named, named: named})
-			}
-		}
-	}
-	return out
-}
-
-func concreteNamed(obj types.Object) (*types.Named, bool) {
-	name, ok := obj.(*types.TypeName)
-	if !ok || name.IsAlias() {
-		return nil, false
-	}
-	named, ok := name.Type().(*types.Named)
-	if !ok || named.TypeParams().Len() > 0 {
-		return nil, false
-	}
-	if _, isIface := named.Underlying().(*types.Interface); isIface {
-		return nil, false
-	}
-	return named, true
-}
-
-func fills(t types.Type, iface *types.Interface) bool {
-	return types.Implements(t, iface) || types.Implements(types.NewPointer(t), iface)
-}
-
-func (c drawer) portTable(module string) string {
-	ports := c.ports(module)
-	adapters := c.concreteTypes(module, isAdapter)
-	var rows []string
-	for _, p := range ports {
+func (d drawer) portTable(module moduleName) table {
+	adapters := d.concreteTypes(module, isAdapter)
+	t := table{header: []string{"Port", "Filled by"}}
+	for _, p := range d.ports(module) {
 		var by []string
 		for _, a := range adapters {
 			if fills(a.typ, p.iface) {
@@ -394,10 +288,7 @@ func (c drawer) portTable(module string) string {
 			by = []string{"none"}
 		}
 		sort.Strings(by)
-		rows = append(rows, fmt.Sprintf("| %s | %s |\n", p.name, strings.Join(by, ", ")))
+		t.rows = append(t.rows, []string{p.name, strings.Join(by, ", ")})
 	}
-	if len(rows) == 0 {
-		return ""
-	}
-	return "\n| Port | Filled by |\n|---|---|\n" + strings.Join(rows, "")
+	return t
 }
