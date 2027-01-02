@@ -7,11 +7,11 @@ Drawn from the code by `go run ./scripts/diagrams .` in `apps/api`. `apps/api/ch
 ```mermaid
 flowchart LR
   m_app["app"] -->|2| m_auth["auth"]
-  m_auth -->|1| m_platform_outbound["platform/outbound"]
+  m_auth -->|1| m_platform_2Foutbound["platform/outbound"]
   m_auth -->|13| shared["shared"]
-  m_auth --> h_accounts_google_com(["accounts.google.com"])
-  m_auth --> h_oauth2_googleapis_com(["oauth2.googleapis.com"])
-  m_auth --> h_www_googleapis_com(["www.googleapis.com"])
+  m_auth --> h_accounts_2Egoogle_2Ecom(["accounts.google.com"])
+  m_auth --> h_oauth2_2Egoogleapis_2Ecom(["oauth2.googleapis.com"])
+  m_auth --> h_www_2Egoogleapis_2Ecom(["www.googleapis.com"])
 ```
 
 | Shared package | Import lines |
@@ -41,9 +41,9 @@ flowchart LR
   adapters -->|3| shell
   adapters -->|5| ports
   adapters -->|22| core
-  test_door["test door"] -->|1| ports
-  test_door -->|1| core
-  test_door -->|2| adapters
+  test_20door["test door"] -->|1| ports
+  test_20door -->|1| core
+  test_20door -->|2| adapters
 ```
 
 | Port | Filled by |

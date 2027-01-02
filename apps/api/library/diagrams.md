@@ -7,7 +7,7 @@ Drawn from the code by `go run ./scripts/diagrams .` in `apps/api`. `apps/api/ch
 ```mermaid
 flowchart LR
   m_app["app"] -->|16| m_library["library"]
-  m_library -->|1| m_platform_outbound["platform/outbound"]
+  m_library -->|1| m_platform_2Foutbound["platform/outbound"]
   m_library -->|139| shared["shared"]
 ```
 
@@ -47,11 +47,11 @@ flowchart LR
   adapters -->|29| core
   contracttest["contracttest"] -->|5| ports
   contracttest -->|5| core
-  test_door["test door"] -->|1| shell
-  test_door -->|1| ports
-  test_door -->|5| core
-  test_door -->|13| adapters
-  test_door -->|1| contracttest
+  test_20door["test door"] -->|1| shell
+  test_20door -->|1| ports
+  test_20door -->|5| core
+  test_20door -->|13| adapters
+  test_20door -->|1| contracttest
 ```
 
 | Port | Filled by |

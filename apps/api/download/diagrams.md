@@ -7,13 +7,13 @@ Drawn from the code by `go run ./scripts/diagrams .` in `apps/api`. `apps/api/ch
 ```mermaid
 flowchart LR
   m_app["app"] -->|20| m_download["download"]
-  m_download -->|7| m_platform_outbound["platform/outbound"]
+  m_download -->|7| m_platform_2Foutbound["platform/outbound"]
   m_download -->|338| shared["shared"]
-  m_download --> h_api_acoustid_org(["api.acoustid.org"])
-  m_download --> h_api_deezer_com(["api.deezer.com"])
-  m_download --> h_api_soundcloud_com(["api.soundcloud.com"])
-  m_download --> h_music_youtube_com(["music.youtube.com"])
-  m_download --> h_www_youtube_com(["www.youtube.com"])
+  m_download --> h_api_2Eacoustid_2Eorg(["api.acoustid.org"])
+  m_download --> h_api_2Edeezer_2Ecom(["api.deezer.com"])
+  m_download --> h_api_2Esoundcloud_2Ecom(["api.soundcloud.com"])
+  m_download --> h_music_2Eyoutube_2Ecom(["music.youtube.com"])
+  m_download --> h_www_2Eyoutube_2Ecom(["www.youtube.com"])
 ```
 
 | Shared package | Import lines |
@@ -59,11 +59,11 @@ flowchart LR
   contracttest["contracttest"] -->|12| ports
   contracttest -->|12| core
   contracttest -->|1| adapters
-  test_door["test door"] -->|5| shell
-  test_door -->|6| ports
-  test_door -->|10| core
-  test_door -->|14| adapters
-  test_door -->|1| contracttest
+  test_20door["test door"] -->|5| shell
+  test_20door -->|6| ports
+  test_20door -->|10| core
+  test_20door -->|14| adapters
+  test_20door -->|1| contracttest
 ```
 
 | Port | Filled by |

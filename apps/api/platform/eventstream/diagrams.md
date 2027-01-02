@@ -6,8 +6,8 @@ Drawn from the code by `go run ./scripts/diagrams .` in `apps/api`. `apps/api/ch
 
 ```mermaid
 flowchart LR
-  m_app["app"] -->|1| m_platform_eventstream["platform/eventstream"]
-  m_platform_eventstream -->|15| shared["shared"]
+  m_app["app"] -->|1| m_platform_2Feventstream["platform/eventstream"]
+  m_platform_2Feventstream -->|15| shared["shared"]
 ```
 
 | Shared package | Import lines |

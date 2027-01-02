@@ -6,9 +6,9 @@ Drawn from the code by `go run ./scripts/diagrams .` in `apps/api`. `apps/api/ch
 
 ```mermaid
 flowchart LR
-  m_app["app"] -->|5| m_platform_auth["platform/auth"]
-  m_platform_auth -->|2| m_platform_outbound["platform/outbound"]
-  m_platform_auth -->|21| shared["shared"]
+  m_app["app"] -->|5| m_platform_2Fauth["platform/auth"]
+  m_platform_2Fauth -->|2| m_platform_2Foutbound["platform/outbound"]
+  m_platform_2Fauth -->|21| shared["shared"]
 ```
 
 | Shared package | Import lines |
@@ -35,8 +35,8 @@ flowchart LR
   ports -->|1| core
   adapters -->|3| ports
   adapters -->|4| core
-  test_door["test door"] -->|1| core
-  test_door -->|2| adapters
+  test_20door["test door"] -->|1| core
+  test_20door -->|2| adapters
 ```
 
 | Port | Filled by |
